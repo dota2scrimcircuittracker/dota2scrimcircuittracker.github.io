@@ -149,6 +149,27 @@ async function unlocked(src, d, load = wrappedSrcData) {
 }
 // Locally (the dev server) a locked Wrapped still opens, under a note, so it can be tested.
 const isLocal = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+// Preview link (Fav, 2026-11-28: media team review before the awards banquet): a locked Wrapped
+// also opens with ?wrapped-preview=<key> anywhere in the address. Only the key's SHA-256 is here.
+// The key is remembered on this browser, so links inside Wrapped keep working. Not real security:
+// the season data is public JSON either way; this only keeps the review off the menus.
+const PREVIEW_HASH = "2e232074210c674528c4c823879d6ae5412ea9eb3aaa5058c7ca5efb34363b68";
+const PREVIEW_STORE = "wrapped-preview";
+async function previewKeyOk() {
+  try {
+    const m = location.href.match(/[?&]wrapped-preview=([^&#]+)/);
+    if (m) localStorage.setItem(PREVIEW_STORE, decodeURIComponent(m[1]));
+    const key = localStorage.getItem(PREVIEW_STORE);
+    if (!key || !crypto?.subtle) return false;
+    const hex = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (hex === PREVIEW_HASH) return true;
+    localStorage.removeItem(PREVIEW_STORE);
+  } catch { /* storage or crypto blocked */ }
+  return false;
+}
+const isPreview = typeof location === "undefined" ? false : await previewKeyOk();
+// Locked Wrapped shown anyway: on the dev server, or through the preview link.
+const canPreview = () => isLocal() || isPreview;
 
 // ---------- Cards ----------
 // Each card: { key, tone (colour scheme 1–6), hero (background art, or null), kicker, body }.
@@ -1107,7 +1128,7 @@ export async function pinnedCardHtml(pin, account) {
   if (!src || pin.season !== SEASON.name) return "";
   addStyles();
   const data = await wrappedData(src), { games, cuts, awards, results, open } = data;
-  if (!open && !isLocal()) return "";
+  if (!open && !canPreview()) return "";
   const story = pin.card === "story", want = story ? "intro" : pin.card;
   let key = keyFor(games, account), c = null, sig = null;
   if (key && (PLAYER_CARDS.includes(want) || want.startsWith("award:"))) {
@@ -1238,7 +1259,7 @@ async function cupCards(src) {
   }).filter(Boolean);
 }
 // The note over a story shown on the dev server that the live site would still lock.
-const localNote = (names) => (names.length ? `<p class="wr-local-note">Local preview. On the live site ${names.join(" and ")} ${names.length > 1 ? "stay" : "stays"} locked until ${names.length > 1 || names[0] === "AD2L" ? "the grand finals are" : "the grand final is"} played.</p>` : "");
+const localNote = (names) => (names.length ? `<p class="wr-local-note">${isLocal() ? "Local preview. On the live site" : "Private preview, not public yet. For everyone else"} ${names.join(" and ")} ${names.length > 1 ? "stay" : "stays"} locked until ${names.length > 1 || names[0] === "AD2L" ? "the grand finals are" : "the grand final is"} played.</p>` : "");
 
 // A player's story by category (the new version's rail, Fav 2026-11-24): each slide's category,
 // the order they come in, and each slide's name in the rail.
@@ -1611,7 +1632,7 @@ async function playerStory(key) {
   const pre = await playerFile(key);
   if (pre) {
     const home = SOURCES[pre.home], div = await wrappedData(home);
-    const divShown = div.open || isLocal(), leagueShown = pre.allOpen || isLocal();
+    const divShown = div.open || canPreview(), leagueShown = pre.allOpen || canPreview();
     const wDiv = divShown && div.d.updated === pre.updated ? playerWrapped(div.games, key, { cuts: div.cuts, awards: div.awards, results: div.results }) : null;
     if (wDiv) {
       knownTiers.set(String(key), pre.tier ?? null);
@@ -1626,7 +1647,7 @@ async function playerStory(key) {
   }
   const [all, home] = await Promise.all([wrappedData(SOURCES.all), homeOf(key)]);
   const div = home ? await wrappedData(home) : null;
-  const divShown = !!div && (div.open || isLocal()), leagueShown = all.open || isLocal();
+  const divShown = !!div && (div.open || canPreview()), leagueShown = all.open || canPreview();
   const wDiv = divShown ? playerWrapped(div.games, key, { cuts: div.cuts, awards: div.awards, results: div.results }) : null;
   const wAll = playerWrapped(all.games, key, { cuts: all.cuts, awards: all.awards, results: all.results });
   if (!wDiv && !(leagueShown && wAll)) return null;
@@ -1878,7 +1899,7 @@ async function renderTeamWrapped(src, id) {
   app.innerHTML = loading(`AD2L · ${SEASON.name}`, "Team Wrapped");
   let div;
   try { div = await wrappedData(src); } catch (e) { app.innerHTML = `${pageHead(`AD2L · ${SEASON.name}`, "Team Wrapped")}${errorBox(e)}`; return; }
-  const shown = div.open || isLocal(), t = shown ? teamWrapped(div.games, id) : null;
+  const shown = div.open || canPreview(), t = shown ? teamWrapped(div.games, id) : null;
   const dname = leagueName(src);
   if (!t) {
     app.innerHTML = `${pageHead(`AD2L · ${SEASON.name}`, "Team Wrapped")}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">${shown ? "Not enough games" : "Locked"}</p><h3>No team Wrapped here yet</h3><p>${shown ? "A team needs 3 parsed games for its Wrapped." : `${dname}'s team Wrappeds open once its grand final is played.`}</p><p><a href="${src.root}">Back to ${dname}</a></p></div></section>`;
@@ -2019,7 +2040,7 @@ async function renderReview(src) {
   let all, div = null;
   // A division's review shows its own awards only: it doesn't wait on every division's (All's review does).
   try { [all, div] = await Promise.all([src.all ? wrappedData(SOURCES.all) : null, src.all ? null : wrappedData(src)]); } catch (e) { app.innerHTML = `${pageHead(kicker, title)}${errorBox(e)}`; return; }
-  const divShown = !!div && (div.open || isLocal()), leagueShown = !!all && (all.open || isLocal());
+  const divShown = !!div && (div.open || canPreview()), leagueShown = !!all && (all.open || canPreview());
   const dname = src.all ? null : leagueName(src);
   if (src.all ? !leagueShown : !divShown) {
     app.innerHTML = `${pageHead(kicker, title)}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">Locked</p><h3>The ${esc(SEASON.name)} review opens when the season ends</h3><p>${dname ? `${dname}'s awards unlock once its grand final is played.` : "The league's awards unlock once every division's grand final is played."} Every player's own Wrapped opens on their profile then too.</p><p><a href="#/wrapped">Back to every Wrapped</a></p></div></section>`;
@@ -2076,7 +2097,7 @@ async function renderHub(src) {
   try { [datas, all] = await Promise.all([Promise.all(divs.map((d) => wrappedSrcData(SOURCES[d.key]))), wrappedSrcData(SOURCES.all)]); }
   catch (e) { app.innerHTML = `${pageHead(kicker, title)}${errorBox(e)}`; return; }
   const done = divs.map((d, i) => seasonDone(SOURCES[d.key], datas[i]));
-  const local = isLocal();
+  const local = canPreview();
   // Each card's background: the league's most-picked hero this season, on its hero art. No two
   // cards share one: a hero an earlier card took goes to that league's next most picked.
   const used = new Set();
@@ -2094,7 +2115,7 @@ async function renderHub(src) {
       <b class="wr-tile-name">${esc(name)}</b>
       <span class="wr-tile-mark">Wrapped</span>
       <span class="wr-tile-sub">${sub}</span>
-      <span class="wr-tile-state">${open ? "Open ›" : local ? "Locked · local preview ›" : "Opens when the season ends"}</span>
+      <span class="wr-tile-state">${open ? "Open ›" : local ? `Locked · ${isLocal() ? "local " : ""}preview ›` : "Opens when the season ends"}</span>
     </a>`;
   const seasonGamesOf = (d) => seasonGames(d.games).length;
   const tiles = [

@@ -3,6 +3,7 @@
 //   /wrapped/                     the Wrapped hub (every division's tile), each open league's
 //                                 champions in its description; image img/og/wrapped/hub.jpg
 //   /wrapped/review/              All AD2L's review (opens once every division is done), same image
+//   /all/wrapped/, /all/wrapped/review/  the same two again at All's own addresses (the app forwards them)
 //   /<league>/wrapped/            the old hub address, with that league's award winners: the app
 //                                 forwards it to /wrapped/ (app.js route), the preview stays
 //   /<league>/wrapped/review/     the league's season review (img/og/wrapped/<league>/league.jpg)
@@ -53,7 +54,7 @@ const app = await readFile(path.join(OUT, "index.html"), "utf8");
 
 async function write(p, head) {
   await mkdir(path.join(OUT, p), { recursive: true });
-  await writeFile(path.join(OUT, p, "index.html"), appPage(app, { ...head, url: `${SITE}/${p}/` }));
+  await writeFile(path.join(OUT, p, "index.html"), appPage(app, { url: `${SITE}/${p}/`, ...head }));
 }
 
 const jobs = [];
@@ -179,16 +180,22 @@ for (const dv of DIVISIONS) {
 // The hub's image: S48 WRAPPED over every division's tile, once any league is open.
 if (leagues) {
   const allOpen = hubTiles.every((t) => t.open);
-  await write("wrapped", {
+  const hubHead = {
     title: `AD2L ${SEASON.name} Wrapped`,
     description: `The ${SEASON.name} season in review, every division. ${champions.length ? `Champions: ${champions.join(" · ")}. ` : ""}Find any player's or team's own Wrapped.`,
     color: "#e8b64c", image: hubImg, alt: `AD2L ${SEASON.name} Wrapped: every division's season in review`,
-  });
-  await write("wrapped/review", {
+  };
+  await write("wrapped", hubHead);
+  const reviewHead = {
     title: `AD2L ${SEASON.name} season review · All divisions`,
     description: allOpen ? `Every division's ${SEASON.name} awards together. ${champions.join(" · ")}.` : `Every division's ${SEASON.name} awards together. Opens once every division's grand final is played.`,
     color: "#e8b64c", image: hubImg, alt: `AD2L ${SEASON.name} Wrapped: every division's season in review`,
-  });
+  };
+  await write("wrapped/review", reviewHead);
+  // The All league's own addresses (/all/wrapped/, /all/wrapped/review/, what an All page links to):
+  // the same preview, so a pasted link unfurls instead of hitting 404.html. The app forwards both.
+  await write("all/wrapped", { ...hubHead, url: `${SITE}/wrapped/` });
+  await write("all/wrapped/review", { ...reviewHead, url: `${SITE}/wrapped/review/` });
 }
 if (leagues) jobs.push({ hub: true, out: path.join(OUT, "img", "og", "wrapped", "hub.jpg"), season: SEASON.name, tiles: [...hubTiles].reverse() });
 
