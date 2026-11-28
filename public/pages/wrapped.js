@@ -744,6 +744,7 @@ function assignWalls(cards, pool = []) {
     return open.length ? open[hash(key) % open.length] : null;
   };
   for (const c of cards) {
+    if (c.ad2l) continue;
     let h = [...(c.wallHeroes ?? []), c.hero, c.pc?.hero, c.wall].find((x) => x && free(x));
     if (!h && c.flex && c.hero) {
       h = spare(c.key);
@@ -915,6 +916,7 @@ async function matchBorders(cards) {
   });
 }
 function cardHtml(c, { pin = null, index = null, still = false } = {}) {
+  if (c.ad2l) return ad2lCardHtml(c, { pin, index, still });
   // A background chosen up front (assignWalls) is the wall; a hero's return still drops the model.
   const backdrop = c.repeat && c.hero ? (c.bg ?? backdropOf(c)) : null;
   // "Season in one line" (the rating chart) keeps the hero for its wall but shows no model.
@@ -934,6 +936,25 @@ function cardHtml(c, { pin = null, index = null, still = false } = {}) {
       <footer class="wr-foot"><span>AD2L ${esc(SEASON.name)} Wrapped</span>${pin ?? ""}</footer>
     </div>
     ${favBorderHtml(wall, c.border)}
+  </article>`;
+}
+// The All AD2L review's opening (c.ad2l; Fav, 2026-11-28): the league's S48 art on its own grey,
+// carried up and down the slide, with black smoke drifting over it (two tiles, img/wrapped/
+// wrapped-smoke-*.webp, scripts/gen/wrapped-smoke.py: tileable warped noise). Dark words under the art.
+// No hero wall, finish, signature or border.
+const imgUrl = (p) => new URL(`../${p}`, import.meta.url).href;
+function ad2lCardHtml(c, { pin, index, still }) {
+  return `<article class="wr-card wr-card-ad2l${still ? " wr-still" : ""}" data-card="${esc(c.key)}"${index != null ? ` data-index="${index}"` : ""} style="--smoke-a:url('${imgUrl("img/wrapped/wrapped-smoke-a.webp")}');--smoke-b:url('${imgUrl("img/wrapped/wrapped-smoke-b.webp")}')">
+    <div class="wr-ad2l-bg" aria-hidden="true">
+      <img class="wr-ad2l-art" src="${esc(imgUrl("img/wrapped/ad2l-s48.webp"))}" alt="" decoding="async">
+      <div class="wr-ad2l-smoke wr-ad2l-smoke-a"></div>
+      <div class="wr-ad2l-smoke wr-ad2l-smoke-b"></div>
+    </div>
+    <div class="wr-inner">
+      <p class="wr-kicker">${c.kicker}</p>
+      <div class="wr-body">${c.body ?? ""}</div>
+      <footer class="wr-foot"><span>AD2L ${esc(SEASON.name)} Wrapped</span>${pin ?? ""}</footer>
+    </div>
   </article>`;
 }
 // Switch cards: c.views ([{ id, label, body }]) shows one view at a time behind a switch (Fav,
@@ -2080,7 +2101,7 @@ async function renderReview(src) {
   fullPage("#/wrapped", "Every Wrapped").innerHTML = `<section class="wr-review"></section>`;
   mountStory(app.querySelector(".wr-review"), {
     title, railTitle: esc(title), share: { url: pageUrl(src.all ? "#/wrapped/review" : `${src.root}/wrapped/review`), title: `${title} · ${src.all ? "AD2L" : `AD2L ${dname}`}` }, extra: localNote([divShown && !div.open && dname, src.all && leagueShown && !all.open && "AD2L"].filter(Boolean)),
-    opening: { key: "open", tone: 1, hero: null, kicker: `AD2L ${esc(SEASON.long)}`, body: `${big("Wrapped")}${line("The season in review")}${line(dname ? `${dname}'s awards.` : "The awards across every division.")}${line('<span class="wr-hint">Tap or press → to go on</span>')}` },
+    opening: { key: "open", tone: 1, hero: null, ...(src.all ? { ad2l: true } : {}), kicker: `AD2L ${esc(SEASON.long)}`, body: `${big("Wrapped")}${dname ? `${line("The season in review")}${line(`${dname}'s awards.`)}` : ""}${line('<span class="wr-hint">Tap or press → to go on</span>')}` },
     parts: FAV_WALLS ? slideParts(parts) : parts,
     ending: { key: "end", tone: 5, hero: null, kicker: "That's a wrap", body: `${big(`GG, ${esc(SEASON.name)}`)}${line(myRecap ? `<a href="${myRecap}">Open your own Wrapped</a>` : "Every player's own Wrapped is on their profile. Sign in with Steam to find yours.")}` },
   });

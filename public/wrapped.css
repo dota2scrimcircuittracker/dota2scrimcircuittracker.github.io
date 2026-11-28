@@ -572,3 +572,33 @@ html.wr-lite .wr-border *, html.wr-lite .wr-border *::before, html.wr-lite .wr-b
 @media (prefers-reduced-motion: no-preference) {
   html.wr-lite .wr-stage .wr-wall img { animation: wr-wall 6s ease-out both !important; }
 }
+
+/* The All AD2L review's opening (pages/wrapped.js ad2lCardHtml): the S48 art on its own light grey,
+   the grey carried to the top and bottom of the slide, black smoke drifting across. Dark words. */
+.wr-card-ad2l { --wr-ad2l-ink: #141414; color: var(--wr-ad2l-ink); background: linear-gradient(180deg, #d8d8d8 0%, #d6d6d6 30%, #cbcbcb 70%, #c6c6c6 100%); box-shadow: 0 18px 50px rgba(0, 0, 0, .45); }
+.wr-ad2l-bg { position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+/* The art: full width (AD2L and S.48 at its sides stay in), above the middle so the words fit under it, its top and bottom edges faded into the grey. */
+.wr-ad2l-art { position: absolute; left: 50%; top: 37%; width: 100%; max-width: none; transform: translate(-50%, -50%); display: block;
+  -webkit-mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%); mask-image: linear-gradient(180deg, transparent 0%, #000 14%, #000 86%, transparent 100%); }
+.wr-ad2l-smoke { position: absolute; inset: -20%; background-repeat: repeat; will-change: background-position; }
+.wr-ad2l-smoke-a { background-image: var(--smoke-a); background-size: 520px 520px; opacity: .16; }
+.wr-ad2l-smoke-b { background-image: var(--smoke-b); background-size: 760px 760px; opacity: .11; transform: scaleX(-1); }
+@media (prefers-reduced-motion: no-preference) {
+  /* One tile's width a loop, so the drift never jumps. */
+  .wr-ad2l-smoke-a { animation: wr-smoke-a 60s linear infinite; }
+  .wr-ad2l-smoke-b { animation: wr-smoke-b 90s linear infinite; }
+  .wr-card-ad2l .wr-ad2l-art { animation: wr-ad2l-in 1.6s cubic-bezier(.2, .7, .2, 1) both; }
+}
+@keyframes wr-smoke-a { from { background-position: 0 0; } to { background-position: 520px -520px; } }
+@keyframes wr-smoke-b { from { background-position: 0 0; } to { background-position: 760px 760px; } }
+@keyframes wr-ad2l-in { from { opacity: 0; transform: translate(-50%, -48%) scale(1.03); } to { opacity: 1; transform: translate(-50%, -50%); } }
+.wr-still .wr-ad2l-smoke, html.wr-lite .wr-ad2l-smoke { animation: none; }
+.wr-card-ad2l .wr-body { margin: auto 0 4px; }
+.wr-card-ad2l .wr-kicker { color: #3a3a3a; }
+.wr-card-ad2l .wr-big { color: var(--wr-ad2l-ink); text-shadow: 0 2px 18px rgba(255, 255, 255, .55); }
+.wr-card-ad2l .wr-line { color: #2c2c2c; text-shadow: 0 1px 10px rgba(255, 255, 255, .6); }
+.wr-card-ad2l .wr-foot { color: #3a3a3a; }
+.wr-card-ad2l .wr-share { color: #141414; background: rgba(255, 255, 255, .55); border-color: rgba(0, 0, 0, .25); }
+/* The story's progress dashes and play button sit on this slide's light grey: dark ones. */
+.wr-story:has(.wr-card-ad2l) .wr-progress span { background: rgba(0, 0, 0, .18); }
+.wr-story:has(.wr-card-ad2l) .wr-progress span i { background: #141414; }
