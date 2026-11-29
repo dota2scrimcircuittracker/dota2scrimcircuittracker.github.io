@@ -45,7 +45,7 @@ test("chip text for the owner, visitors and after the lock", () => {
 test("strip text", () => {
   assert.equal(stripText({ locked: false, count: 2 }, { closesText: "Mon Nov 23" }), "Winter pack cards · Cards lock Mon Nov 23");
   assert.equal(stripText({ locked: true, count: 2 }, { closesText: "x" }), "Winter pack cards are locked.");
-  assert.equal(stripText({ locked: true, count: 2, tiedCount: 1, tiebreak: false }, { closesText: "x" }), "Winter pack cards are locked · Tied cards pick a rarity Wed Nov 25");
+  assert.equal(stripText({ locked: true, count: 2, tiedCount: 1, tiebreak: false }, { closesText: "x" }), "Winter pack cards are locked · Tied cards pick a rarity Fri Dec 4");
   assert.equal(stripText({ locked: true, count: 2, tiedCount: 1, tiebreak: true }, { closesText: "x" }), "Winter pack cards are locked · Tied cards: pick a rarity today");
 });
 

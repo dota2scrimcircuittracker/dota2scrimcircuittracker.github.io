@@ -61,9 +61,16 @@ const pullKey=(at,account,requestId)=>`pull:${String(at).padStart(15,'0')}:${acc
 // One serialized vault for this league. Inventory, receipts, daily grants and appearance
 // writes commit together. Browser input never supplies drop odds, items or counts.
 // Refusals while a Winter pack card is locked (pack-lock), until packs open.
-const LOCKED_DESIGN='This card is locked for Winter packs until Nov 26.',LOCKED_CARD='That card is locked.';
+const LOCKED_DESIGN='This card is locked for Winter packs until Dec 5.',LOCKED_CARD='That card is locked.';
 // Refusal once pack cards lock for the first Winter mini (WINTER.lockAt).
-const PACKS_LOCKED='Pack cards locked on Mon Nov 23.';
+const PACKS_LOCKED='Pack cards locked on Thu Dec 3.';
+// One player's stored pack card freeze, if it belongs to the current lock. The lock was moved later
+// (Mon Nov 23 to Thu Dec 3), so a freeze made before WINTER.lockAt is from the old lock: ignored, and
+// the cards follow votes live again until the new lock freezes them afresh.
+async function freezeOf(storage,account) {
+  const stored=await storage.get(`packslots:${account}`);
+  return stored&&stored.frozenAt>=WINTER.lockAt?stored:null;
+}
 // A freeze's rarity slots from its designs (packSlots): each seat holds the design as it was.
 function frozenSlots(designs) {
   const slots={};
@@ -148,12 +155,12 @@ export class CosmeticsVault {
     return mine.map(c=>({...c,main:typeof mains[c.entry]==='string'?mains[c.entry]:null}));
   }
   // One player's pack card per rarity (lib/player-cards.js assignSlots). Before the lock (end of Mon
-  // Nov 23) it follows votes live: { common|rare|epic|legendary: slot | "default" | null }.
+  // Thu Dec 3) it follows votes live: { common|rare|epic|legendary: slot | "default" | null }.
   // After the lock it's frozen: worked out once, stored as packslots:<account>, and read from there
   // ever after, so later edits and votes change nothing. Votes keep counting after the lock, but every
   // vote, edit or self-rating that could touch a player's pack cards freezes them first, so a late
   // freeze equals one at the lock. The freeze keeps each design's votes and self-rating as they were
-  // (designs), so a tiebreak pick (self-rate on Wed Nov 25) can work the slots out again. Only the
+  // (designs), so a tiebreak pick (self-rate on Fri Dec 4) can work the slots out again. Only the
   // four voted slots freeze; arcana cards are read from the Cup (arcanaFor). Pass a transaction's
   // storage when writing.
   // A player with no pack cards (or no account) gets the default common and no stored freeze, unless
@@ -161,7 +168,7 @@ export class CosmeticsVault {
   // after the close never becomes a pack card.
   async packSlots(storage,account,keep=false) {
     if(beforeLock(this.now()))return assignSlots(await this.packDesigns(storage,account));
-    const k=`packslots:${account}`,stored=await storage.get(k);
+    const k=`packslots:${account}`,stored=await freezeOf(storage,account);
     if(stored)return stored;
     const designs=await this.packDesigns(storage,account);
     if(!designs.length&&!keep)return {frozenAt:null,slots:{common:'default',rare:null,epic:null,legendary:null}};
@@ -175,7 +182,7 @@ export class CosmeticsVault {
   // slot (or a cup entry of it) shares its votes. Arcana cards aren't voted, so they don't count.
   // ownerState: the owner's user row, if already read.
   async nominatedKeys(storage,owner,ownerState) {
-    const frozen=await storage.get(`packslots:${owner}`);
+    const frozen=await freezeOf(storage,owner);
     if(frozen)return new Set(Object.entries(frozen.slots).filter(([r,x])=>r!=='arcana'&&x&&typeof x==='object'&&!Array.isArray(x)).map(([,x])=>x.designKey));
     const state=ownerState??await storage.get(`user:${owner}`);
     if(!state)return new Set();
@@ -934,10 +941,10 @@ export class CosmeticsVault {
         else if(body.action==='self-rate') {
           // The owner's own rating of one of their designs: only breaks ties in the rarity slots.
           // Kept apart from votes:, so it's never counted as a community vote. Before the lock it
-          // changes the live slots. After it, only in the tiebreak window (Wed Nov 25) and only on a
+          // changes the live slots. After it, only in the tiebreak window (Fri Dec 4) and only on a
           // tied card (selfDecides): the pick goes into the freeze and the slots are worked out again.
           const now=this.now();
-          if(!beforeLock(now)&&!tiebreakOpen(now))throw new Error(now<WINTER.tiebreakAt?'Tied cards pick their rarity on Wed Nov 25.':'Pack cards are set: packs are open.');
+          if(!beforeLock(now)&&!tiebreakOpen(now))throw new Error(now<WINTER.tiebreakAt?'Tied cards pick their rarity on Fri Dec 4.':'Pack cards are set: packs are open.');
           if(!Number.isInteger(body.cardSlot)||body.cardSlot<0||body.cardSlot>=slotCount(saved))throw new Error('Choose one of your cards.');
           const rating=body.rating??null;
           if(rating!=null&&!RATINGS.includes(rating))throw new Error('Choose common, rare, epic or legendary.');

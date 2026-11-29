@@ -4,7 +4,7 @@
 // and a "Manage pack cards" button, which opens a dialog listing the four (rarity now, bonus stat,
 // their own rating, lock), the designs sitting out (Card 5+, swap in) and any arcana pack cards from
 // the Arcana Cup podium (lib/arcana-cup.js arcanaCards). After the lock (end of Mon Nov 23) the
-// dialog is read-only, except that on Wed Nov 25 tied cards can pick their rarity. Visitors see nothing. Lives under parts/collection.js mountProfileCollection's cards.
+// dialog is read-only, except that on Fri Dec 4 tied cards can pick their rarity. Visitors see nothing. Lives under parts/collection.js mountProfileCollection's cards.
 import { esc } from "../core.js";
 import { WINTER } from "../lib/winter.js";
 import { statsFor, bonusText } from "../lib/card-bonus.js";
@@ -15,9 +15,9 @@ import { packCardView, stripText, withMain, withArcanaMain, swapIn, swapTargets,
 
 const statLabel = (s) => METRICS[s]?.label ?? s;
 const ALL_STATS = [...new Set([1, 2, 3, 4, 5].flatMap(statsFor))];
-const CLOSES = "Mon Nov 23";
+const CLOSES = "Thu Dec 3";
 const HELP = "Votes set each card's rarity. Your rating breaks ties. Changing a pack card's design starts its votes over.";
-const LOCK_CONFIRM = "Lock this card? You can't change its design, bonus or swap it out until packs open on Nov 26.";
+const LOCK_CONFIRM = "Lock this card? You can't change its design, bonus or swap it out until packs open on Dec 5.";
 const PADLOCK = `<svg class="pc-padlock" viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5"/><path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2"/></svg>`;
 
 // The player's main position from the Winter player pool, or null if they aren't in it.
@@ -76,8 +76,8 @@ export async function mountPackCards(section, { account, own, designs, nameOf = 
     dialog.querySelector(".tm-title small").textContent = picking && view.tiedCount ? "Tiebreak picks today" : locked ? "Locked" : `Cards lock ${CLOSES}`;
     const now = Date.now(), targets = locked ? [] : swapTargets(view);
     const tieHelp = !view.tiedCount ? "" : picking
-      ? " Cards marked Tied are yours to settle: pick the rarity with your rating by the end of today (Wed Nov 25)."
-      : " Cards marked Tied pick their rarity on Wed Nov 25.";
+      ? " Cards marked Tied are yours to settle: pick the rarity with your rating by the end of today (Fri Dec 4)."
+      : " Cards marked Tied pick their rarity on Fri Dec 4.";
     const help = locked
       ? `<p class="pc-help">Winter pack cards are locked for the first mini. These are the cards and bonuses going into packs. Votes still count for later minis.${tieHelp}</p>`
       : `<p class="pc-help">${esc(HELP)}${pos ? "" : " Every stat is listed for now: you'll get a position once you've played league games."}${view.defaultCommon ? " Your common is the default card." : ""}</p>`;

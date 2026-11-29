@@ -19,7 +19,7 @@ function show(go) {
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", "Winter player packs");
   card.innerHTML = `<b>Get your cards ready for the Winter mini</b>
-    <span>Fantasy for the Winter mini (starts Dec 3) is played with player packs. Your first ${PACK_CARDS_MAX} card designs are your pack cards: pick each one's bonus on your profile, and rate cards in the Gallery, since votes set rarity. Cards lock Mon Nov 23. Packs open Nov 26.</span>
+    <span>Fantasy for the Winter mini (starts Dec 3) is played with player packs. Your first ${PACK_CARDS_MAX} card designs are your pack cards: pick each one's bonus on your profile, and rate cards in the Gallery, since votes set rarity. Cards lock Thu Dec 3. Packs open Dec 5.</span>
     <div class="tour-btns"><button type="button" class="tour-btn winter-later">Later</button><button type="button" class="tour-btn tour-primary winter-go">Set up my cards</button></div>`;
   card.querySelector(".winter-later").onclick = close;
   // Pack cards are managed from your own profile (Manage pack cards, above your cards). Signed out: the Gallery asks you to sign in.

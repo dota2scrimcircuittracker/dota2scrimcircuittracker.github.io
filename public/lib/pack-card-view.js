@@ -1,6 +1,6 @@
 // Winter pack cards as a profile shows them (parts/pack-cards.js): which saved designs are pack
 // cards (lib/pack-card-list.js: the first four designs unless the owner swapped), the rarity each
-// holds right now (or froze at when cards locked on Mon Nov 23), which are tied, which are locked, the player's arcana cards from
+// holds right now (or froze at when cards locked on Thu Dec 3), which are tied, which are locked, the player's arcana cards from
 // the Arcana Cup podium, and the chip text.
 // Pure: res is the public /player-cards answer (workers/steam-auth/src/cosmetics.js).
 import { assignSlots, votesFromCounts } from "./player-cards.js";
@@ -63,7 +63,7 @@ export const arcanaPlaceText = ({ category, place }) => `Arcana Cup · ${CATEGOR
 // The owner's strip above their cards.
 export function stripText(view, { closesText }) {
   if (view.locked && view.tiedCount && view.tiebreak) return "Winter pack cards are locked · Tied cards: pick a rarity today";
-  if (view.locked && view.tiedCount) return "Winter pack cards are locked · Tied cards pick a rarity Wed Nov 25";
+  if (view.locked && view.tiedCount) return "Winter pack cards are locked · Tied cards pick a rarity Fri Dec 4";
   if (view.locked) return "Winter pack cards are locked.";
   return `Winter pack cards · Cards lock ${closesText}`;
 }

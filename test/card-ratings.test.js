@@ -175,8 +175,7 @@ test('pack cards: lock for the mini and freeze once; votes keep counting',async(
   assert.equal(rows.has('packslots:601'),false);
   // After the close.
   clock=WINTER.lockAt;
-  assert.equal((await as(601,{action:'pack-cards',cards:[{slot:2,main:'kills'}]})).error,'Pack cards locked on Mon Nov 23.');
-  assert.equal((await as(601,{action:'self-rate',cardSlot:1,rating:'common'})).error,'Tied cards pick their rarity on Wed Nov 25.');
+  assert.equal((await as(601,{action:'pack-cards',cards:[{slot:2,main:'kills'}]})).error,'Pack cards locked on Thu Dec 3.');
   // Votes keep counting (for later minis), but the first one freezes the pack cards as they stood.
   assert.ok((await as(603,{action:'rate',target:601,cardSlot:0,rating:'common'})).rating);
   assert.ok((await as(603,{action:'rate',target:601,cardSlot:2,rating:'rare'})).rating); // entered automatically
@@ -258,7 +257,7 @@ test('pack cards after the close: cup votes, duplicate designs and lookups can\'
   assert.equal(rows.has('packslots:799'),false);assert.equal(rows.has('packslots:702'),false);
 });
 
-test('pack cards tiebreak: tied cards pick their rarity on Wed Nov 25 only',async()=>{
+test('pack cards tiebreak: tied cards pick their rarity on Fri Dec 4 only',async()=>{
   const {WINTER}=await import('../public/lib/winter.js');
   const rows=new Map(),storage={get:async k=>structuredClone(rows.get(k)),put:async(k,v)=>rows.set(k,structuredClone(v)),delete:async k=>rows.delete(k),list:async({prefix})=>new Map([...rows].filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k,structuredClone(v)]))};storage.transaction=fn=>fn(storage);
   const vault=new CosmeticsVault({storage});let n=0,clock=WINTER.lockAt-864e5;vault.clock=()=>clock;
@@ -270,13 +269,13 @@ test('pack cards tiebreak: tied cards pick their rarity on Wed Nov 25 only',asyn
   await as(1202,{action:'rate',target:1201,cardSlot:0,rating:'legendary'});
   await as(1202,{action:'rate',target:1201,cardSlot:1,rating:'epic'});
   await as(1202,{action:'rate',target:1201,cardSlot:2,rating:'epic'});
-  // Locked: Tue Nov 24 is not for picks yet.
-  clock=WINTER.lockAt+36e5;
+  // Before the lock (and before the tiebreak window): no picks on a frozen card yet.
+  if(WINTER.tiebreakAt>WINTER.lockAt){clock=WINTER.lockAt+Math.min(36e5,(WINTER.tiebreakAt-WINTER.lockAt)/2);assert.equal((await get(1201)).tiebreak,false);}
+  clock=WINTER.lockAt;
   let pc=await get(1201);
-  assert.equal(pc.locked,true);assert.equal(pc.tiebreak,false);assert.deepEqual(pc.tied,[1,2]);
+  assert.equal(pc.locked,true);assert.deepEqual(pc.tied,[1,2]);
   assert.equal(pc.slots.legendary.slot,0);assert.equal(pc.slots.epic.slot,1);assert.equal(pc.slots.rare.slot,2);
-  assert.equal((await as(1201,{action:'self-rate',cardSlot:2,rating:'epic'})).error,'Tied cards pick their rarity on Wed Nov 25.');
-  // Wed Nov 25: only tied cards, and the pick moves the frozen slots.
+  // Fri Dec 4 (the tiebreak opens as the cards lock): only tied cards, and the pick moves the frozen slots.
   clock=WINTER.tiebreakAt+36e5;
   pc=await get(1201);
   assert.equal(pc.tiebreak,true);
@@ -292,4 +291,25 @@ test('pack cards tiebreak: tied cards pick their rarity on Wed Nov 25 only',asyn
   // Packs open: picks are over.
   clock=WINTER.opensAt;
   assert.equal((await as(1201,{action:'self-rate',cardSlot:1,rating:'epic'})).error,'Pack cards are set: packs are open.');
+});
+test('pack cards reopened: a freeze from before the moved lock is ignored, then refrozen at the new lock',async()=>{
+  const rows=new Map(),storage={get:async k=>structuredClone(rows.get(k)),put:async(k,v)=>rows.set(k,structuredClone(v)),delete:async k=>rows.delete(k),list:async({prefix})=>new Map([...rows].filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k,structuredClone(v)]))};storage.transaction=fn=>fn(storage);
+  const vault=new CosmeticsVault({storage});let n=0,clock=WINTER.lockAt-864e5;vault.clock=()=>clock;
+  const as=async(account,body)=>(await vault.fetch(new Request(`https://vault/action?account=${account}`,{method:'POST',body:JSON.stringify({requestId:`tg-request-${String(++n).padStart(6,'0')}`,...body})}))).json();
+  const get=async a=>JSON.parse(await (await vault.fetch(new Request(`https://vault/player-cards?account=${a}`))).text());
+  for(const a of [1301,1302])await as(a,{action:'session'});
+  await as(1301,{action:'equip',equipment:{...DEFAULT_EQUIPMENT,hue:40},cardSlot:0});
+  // A freeze left by the old lock (Mon Nov 23), holding a design the player has since replaced.
+  const stale={frozenAt:Date.parse('2026-11-24T05:00:00Z')+36e5,slots:{common:'default',rare:null,epic:null,legendary:null},designs:[]};
+  rows.set('packslots:1301',stale);
+  // Before the new lock: live again, and pack-card edits work.
+  assert.equal((await get(1301)).locked,false);
+  assert.ok((await as(1301,{action:'pack-cards',cards:[{slot:0,main:'kills'}]})).state);
+  assert.ok((await as(1301,{action:'equip',equipment:{...DEFAULT_EQUIPMENT,hue:41},cardSlot:0})).state);
+  // At the new lock: the stale freeze is replaced by one from now, with the current design.
+  clock=WINTER.lockAt+36e5;
+  assert.ok((await as(1302,{action:'rate',target:1301,cardSlot:0,rating:'rare'})).rating);
+  const frozen=rows.get('packslots:1301');
+  assert.equal(frozen.frozenAt,WINTER.lockAt+36e5);
+  assert.equal(frozen.designs.length,1);assert.equal(frozen.designs[0].design.hue,41);assert.equal(frozen.designs[0].main,'kills');
 });

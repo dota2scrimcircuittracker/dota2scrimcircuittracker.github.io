@@ -154,7 +154,7 @@ test('arcana pack cards come only from the Arcana Cup podium: owners, mains, GET
   assert.deepEqual(pc.arcana.map(c=>[c.entry,c.main]),[['1002-1','gpm']]);
   assert.deepEqual(pc.slots,{common:'default',rare:null,epic:null,legendary:null});
   assert.equal(rows.has('packslots:1002'),false); // arcana alone stores no freeze
-  assert.equal((await as(1001,{action:'pack-cards',cards,arcana:[{entry:'1001-1',main:'gpm'}]})).error,'Pack cards locked on Mon Nov 23.');
+  assert.equal((await as(1001,{action:'pack-cards',cards,arcana:[{entry:'1001-1',main:'gpm'}]})).error,'Pack cards locked on Thu Dec 3.');
   // Saving a pack card after the close freezes the four and nothing else (equip does no Cup work).
   assert.ok((await as(1001,{action:'equip',equipment:eq(32),cardSlot:0})).state);
   assert.deepEqual(Object.keys(rows.get('packslots:1001')).sort(),['designs','frozenAt','slots']);
@@ -228,7 +228,7 @@ test('pack card locks: final until packs open; refuse design, stat and swap chan
   ok=await as(1101,{action:'pack-lock',slot:2}); // idempotent
   assert.deepEqual(ok.state.packLocks,[2]);
   assert.deepEqual((await get(1101)).locks,[2]);
-  const lockedDesign='This card is locked for Winter packs until Nov 26.',lockedCard='That card is locked.';
+  const lockedDesign='This card is locked for Winter packs until Dec 5.',lockedCard='That card is locked.';
   // The design can't be re-saved, made plain or given a twin.
   assert.equal((await as(1101,{action:'equip',equipment:eq(99),cardSlot:2})).error,lockedDesign);
   assert.equal((await as(1101,{action:'equip',equipment:eq(0),cardSlot:2})).error,lockedDesign);
@@ -263,10 +263,10 @@ test('pack card locks: final until packs open; refuse design, stat and swap chan
   clock=WINTER.lockAt+36e5;
   assert.equal((await as(1101,{action:'equip',equipment:eq(97),cardSlot:2})).error,lockedDesign);
   // No new locks after the close (the four are frozen anyway), nor once packs open.
-  assert.equal((await as(1101,{action:'pack-lock',slot:3})).error,'Pack cards locked on Mon Nov 23.');
+  assert.equal((await as(1101,{action:'pack-lock',slot:3})).error,'Pack cards locked on Thu Dec 3.');
   // ...and ignored from opensAt on: the design saves again and GET shows no locks.
   clock=WINTER.opensAt;
   assert.deepEqual((await get(1101)).locks,[]);
   assert.ok((await as(1101,{action:'equip',equipment:eq(96),cardSlot:2})).state);
-  assert.equal((await as(1101,{action:'pack-lock',slot:2})).error,'Pack cards locked on Mon Nov 23.');
+  assert.equal((await as(1101,{action:'pack-lock',slot:2})).error,'Pack cards locked on Thu Dec 3.');
 });
