@@ -9,7 +9,7 @@ import { isAdmin, ADMIN_ACCOUNT, giftPacks, clearGifts, sendPack } from '../../.
 import { claimAchievement, fantasyFacts } from '../../../public/lib/achievements.js';
 import { checkImages } from './image-check.js';
 import { CLAUDE_ACCOUNT, CLAUDE_ACTIONS } from '../../../public/lib/claude-account.js';
-import { isPostId, postOwner, toggleReaction, reactionTally, addComment, deleteComment, reactToComment, pushNotice, markNoticesSeen, cardPostId, FEED_PAGE, COMMENT_GAP, POST_GAP, MAX_IMAGES, MAX_IMAGE_BYTES, userPostId, buildUserPost, canRemovePost, feedAutoOf, setFeedAuto, pullPost, dedupePulls, mergePull, mergePulls, PULL_MERGE_MS, packHistory, setFollow, setBlock, setBan, isBanned, feedTypesOf, feedExcludesOf, feedShows, feedSortOf, feedRangeOf, FEED_RANGES, FEED_TYPES, postScore, sortFeed, castPollVote, pollTally } from '../../../public/lib/feed.js';
+import { isPostId, postOwner, toggleReaction, reactionTally, addComment, deleteComment, dropCommenter, reactToComment, pushNotice, markNoticesSeen, cardPostId, FEED_PAGE, COMMENT_GAP, POST_GAP, MAX_IMAGES, MAX_IMAGE_BYTES, userPostId, buildUserPost, canRemovePost, feedAutoOf, setFeedAuto, pullPost, dedupePulls, mergePull, mergePulls, PULL_MERGE_MS, packHistory, setFollow, setBlock, setBan, isBanned, feedTypesOf, feedExcludesOf, feedShows, feedSortOf, feedRangeOf, FEED_RANGES, FEED_TYPES, postScore, sortFeed, castPollVote, pollTally } from '../../../public/lib/feed.js';
 import { pingTargets, plainMentions } from '../../../public/lib/mentions.js';
 import { CUP, PRIZES, CATEGORIES, MAX_STRIKES, categoryOf, entryId, seedBracket, buildBracket, dueMatches, forfeits, isVotable, decideMatch, placings, podium, arcanaCards, phaseAt, threadAccess, lateSeats, lateOpen, roundLength } from '../../../public/lib/arcana-cup.js';
 import { buyItem, creditTokens, tokensForPayment, bundleFor, reverseTokens, giftItem, buySlot, orderCommission, refundCommission, refundable, REFUND_WINDOW_MS } from '../../../public/lib/shop.js';
@@ -823,6 +823,32 @@ export class CosmeticsVault {
           if(await txn.get('feed-pin')===post)await txn.delete('feed-pin');
           result={state:saved,removed:post};
         }
+        // The Claude account clears itself out of the Feed: its posts and pulls (with their images,
+        // reactions and comments), its comments, its reactions on posts and comments, its poll votes.
+        else if(body.action==='feed-purge') {
+          if(String(account)!==CLAUDE_ACCOUNT)throw new Error('Only the Claude account can do that.');
+          const a=CLAUDE_ACCOUNT,pin=await txn.get('feed-pin'),removed={posts:0,comments:0,reactions:0,votes:0};
+          const drop=async(post,row)=>{
+            const stored=await txn.get(row);
+            for(let i=0;i<(stored?.images?.length??0);i++)await txn.delete(`media:${post}:${i}`);
+            for(const c of await txn.get(`comments:${post}`)??[])if(c.image)await txn.delete(`cmedia:${post}:${c.id}`);
+            for(const k of [row,`react:${post}`,`comments:${post}`,`poll:${post}`])await txn.delete(k);
+            if(pin===post)await txn.delete('feed-pin');
+            removed.posts++;
+          };
+          for(const p of [`post:c:${a}:`,`post:u:${a}:`])for(const k of [...(await txn.list({prefix:p})).keys()])await drop(k.slice(5),k);
+          for(const k of [...(await txn.list({prefix:'pull:'})).keys()])if(k.split(':')[2]===a)await drop(`p:${k.slice(5)}`,k);
+          for(const [k,r] of await txn.list({prefix:'react:'}))if(r&&a in r){const {[a]:_,...rest}=r;await txn.put(k,rest);removed.reactions++;}
+          for(const [k,list] of await txn.list({prefix:'comments:',limit:20000})) {
+            const mine=(list??[]).filter(c=>String(c.account)===a&&!c.removed).length,reacted=(list??[]).filter(c=>c.reactions&&a in c.reactions).length;
+            if(!mine&&!reacted)continue;
+            const next=dropCommenter(list,a),post=k.slice(9);
+            for(const c of list)if(c.image&&!next.find(x=>x.id===c.id)?.image)await txn.delete(`cmedia:${post}:${c.id}`);
+            await txn.put(k,next);removed.comments+=mine;removed.reactions+=reacted;
+          }
+          for(const [k,v] of await txn.list({prefix:'poll:'}))if(v&&a in v){const {[a]:_,...rest}=v;await txn.put(k,rest);removed.votes++;}
+          result={state:{...saved,lastPosts:(saved.lastPosts??[]).map(()=>null)},removed};
+        }
         // Fav pins one post to the top of the Feed, or unpins it (body.pinned false).
         else if(body.action==='post-pin') {
           if(!isAdmin(account))throw new Error('Only Fav can pin posts.');
@@ -1101,8 +1127,8 @@ export class CosmeticsVault {
         const openedAt=Date.now();
         // Feed receipts keep only the post: its comments can be long and are read fresh anyway.
         await txn.put(receipt,{action:body.action,result:['react','comment','comment-delete','comment-react','poll-vote'].includes(body.action)?{post:result.post}:body.action==='post'?{post:result.post.id}:body.action==='post-delete'?{post:result.removed}:result,...(body.action==='open'?{openedAt,packType:saved.packs[body.packIndex]}:{})});
-        // The Claude account can open a pack quietly (body.quiet): no Feed post. Players can't.
-        const pull=body.action==='open'&&!(body.quiet===true&&String(account)===CLAUDE_ACCOUNT)&&autoPullRow(saved,account,openedAt,saved.packs[body.packIndex],result);
+        // The Claude account's pulls never go in the Feed.
+        const pull=body.action==='open'&&String(account)!==CLAUDE_ACCOUNT&&autoPullRow(saved,account,openedAt,saved.packs[body.packIndex],result);
         // A pack opened soon after the player's last pull post joins that post (lib/feed.js mergePull).
         if(pull){
           const recent=[...(await txn.list({prefix:'pull:',reverse:true,limit:100}))].find(([,v])=>String(v.account)===String(account));

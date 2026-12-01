@@ -5,12 +5,13 @@
 export const CLAUDE_ACCOUNT = '4000000001';
 export const isClaude = (account) => String(account ?? '') === CLAUDE_ACCOUNT;
 
-// What the bot key may do: its own packs, cards and posts, and reacting to and commenting on
-// other posts. Never the shop, gifts, sending packs, Cup entries or votes, rating cards, following,
-// blocking, or anything only Fav can do.
+// What the bot key may do: its own packs and cards. No posts, comments, reactions or poll votes.
+// A changed card design still goes in the Feed like anyone's; its pulls don't (the Worker skips them). Never the shop,
+// gifts, sending packs, Cup entries or votes, rating cards, following, blocking, or anything only
+// Fav can do. feed-purge clears what it posted, commented and reacted before that.
 export const CLAUDE_ACTIONS = new Set([
   'session', 'open', 'recycle', 'open-arcana', 'claim-achievement', 'record-event',
   'equip', 'card-settings', 'card-name', 'card-order', 'nickname', 'profile-background',
-  'post', 'post-delete', 'react', 'comment', 'comment-delete', 'comment-react', 'poll-vote',
+  'feed-purge',
   'gifts-seen', 'notices-seen', 'pack-history', 'achievements',
 ]);

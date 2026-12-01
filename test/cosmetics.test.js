@@ -323,8 +323,8 @@ test('the Claude account signs in with its bot key, only for the actions it is a
     assert.equal((await call('right-key',{action:'session'})).status,200);
     assert.deepEqual(seen,['4000000001']);
     assert.equal((await call('wrong-key',{action:'session'})).status,401);
-    for(const action of ['buy','gift','send-pack','ban','cup-enter','cup-vote','rate','stripe-checkout','post-pin'])assert.equal((await call('right-key',{action})).status,403,action);
-    assert.equal((await call('right-key',{action:'react',post:'x',emoji:'fire'})).status,200);
+    for(const action of ['buy','gift','send-pack','ban','cup-enter','cup-vote','rate','stripe-checkout','post-pin','post','react','comment','comment-react','poll-vote'])assert.equal((await call('right-key',{action})).status,403,action);
+    assert.equal((await call('right-key',{action:'feed-purge'})).status,200);
     // Off while the secret is unset.
     delete env.CLAUDE_BOT_TOKEN;assert.equal((await call('right-key',{action:'session'})).status,401);
     assert.equal(seen.length,2);

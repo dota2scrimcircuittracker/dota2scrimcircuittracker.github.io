@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DEFAULT_EQUIPMENT} from '../public/lib/cosmetics-catalog.js';
 import {existsSync} from 'node:fs';
-import {isPostId,postOwner,toggleReaction,reactionTally,topReaction,rankedReactions,cleanComment,addComment,deleteComment,reactToComment,commentThreads,pushNotice,unreadNotices,markNoticesSeen,cardPostId,REACTIONS,REACTION_ART,MAX_COMMENT,MAX_NOTICES,REPOST_WINDOW} from '../public/lib/feed.js';
+import {isPostId,postOwner,toggleReaction,reactionTally,topReaction,rankedReactions,cleanComment,addComment,deleteComment,dropCommenter,reactToComment,commentThreads,pushNotice,unreadNotices,markNoticesSeen,cardPostId,REACTIONS,REACTION_ART,MAX_COMMENT,MAX_NOTICES,REPOST_WINDOW} from '../public/lib/feed.js';
 import {DOTA_EMOTICONS,emoticonParts,emoticonCompletion,insertEmoticon} from '../public/lib/dota-emoticons.js';
 import {CosmeticsVault} from '../workers/steam-auth/src/cosmetics.js';
 
@@ -511,4 +511,26 @@ test('pulls opened back to back join one post',async()=>{
   // A pull someone reacted to keeps its own post.
   assert.equal(mergePulls([{id:'p:1',account:'1',at:1,items:['a']},{id:'p:2',account:'1',at:2,items:['b'],reactions:{'5':['🔥']}}]).length,2);
   assert.deepEqual(mergePull({account:'1',at:1,items:['a']},{account:'1',at:5,items:['b'],screens:['s']}),{account:'1',at:5,packs:2,items:['a','b'],screens:['s']});
+});
+
+test('dropCommenter removes one account from a post\'s comments and comment reactions',()=>{
+  const list=[
+    {id:'a',account:'4000000001',at:1,text:'mine, with a reply'},
+    {id:'b',account:'101',at:2,text:'reply',reply:'a',reactions:{'4000000001':['🔥'],'102':['😂']}},
+    {id:'c',account:'4000000001',at:3,text:'mine, alone'},
+    {id:'d',account:'102',at:4,text:'theirs'},
+    {id:'e',account:'4000000001',at:5,text:'my reply',reply:'d'},
+  ];
+  const out=dropCommenter(list,'4000000001');
+  assert.deepEqual(out.map(c=>c.id),['a','b','d']);
+  assert.equal(out[0].removed,true);assert.equal(out[0].text,undefined);
+  assert.deepEqual(out[1].reactions,{'102':['😂']});
+  assert.deepEqual(dropCommenter(null,'4000000001'),[]);
+  assert.deepEqual(dropCommenter([{id:'x',account:'101',at:1,text:'hi'}],'4000000001'),[{id:'x',account:'101',at:1,text:'hi'}]);
+});
+
+test('the Claude account can no longer post, comment, react or vote',async()=>{
+  const {CLAUDE_ACTIONS}=await import('../public/lib/claude-account.js');
+  for(const a of ['post','post-delete','react','comment','comment-delete','comment-react','poll-vote'])assert.ok(!CLAUDE_ACTIONS.has(a),a);
+  assert.ok(CLAUDE_ACTIONS.has('open')&&CLAUDE_ACTIONS.has('equip')&&CLAUDE_ACTIONS.has('feed-purge'));
 });

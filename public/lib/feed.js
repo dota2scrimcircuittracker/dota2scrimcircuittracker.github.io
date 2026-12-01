@@ -181,6 +181,19 @@ export function deleteComment(comments, commentId, account, { owner, admin = fal
   const rest = comments.filter((x) => x !== c);
   return c.reply ? rest.filter((x) => !(x.id === c.reply && x.removed && !hasReplies(x.id, rest))) : rest;
 }
+// One account gone from a post's comments: its comments removed the way deleteComment removes
+// them (a top-level one with others' replies stays as a "removed" stub), and its reactions on
+// the rest dropped.
+export function dropCommenter(comments, account) {
+  const a = String(account);
+  let list = comments ?? [];
+  for (let c; (c = list.find((x) => String(x.account) === a && !x.removed));) list = deleteComment(list, c.id, c.account, { owner: null, admin: true });
+  return list.map((x) => {
+    if (!x.reactions || !(a in x.reactions)) return x;
+    const { [a]: _, ...reactions } = x.reactions;
+    return { ...x, reactions };
+  });
+}
 // Comment reactions work like a post's: account → emojis, stored on the comment.
 export function reactToComment(comments, commentId, account, emoji) {
   const c = (comments ?? []).find((x) => x.id === commentId);
