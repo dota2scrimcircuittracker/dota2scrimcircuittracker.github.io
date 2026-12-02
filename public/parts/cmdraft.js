@@ -16,7 +16,9 @@ export const draftData = (key) => (cache[key] ??= fetch(DIVISIONS[key].file.repl
 export async function draftDataFor(keys) {
   const all = (await Promise.all([...new Set(keys)].filter((k) => DIVISIONS[k]).map(draftData))).filter(Boolean);
   if (!all.length) return null;
-  return { ...all[0], history: Object.assign({}, ...all.map((d) => d.history)), totals: Object.assign({}, ...all.map((d) => d.totals ?? {})) };
+  return { ...all[0], history: Object.assign({}, ...all.map((d) => d.history)), totals: Object.assign({}, ...all.map((d) => d.totals ?? {})),
+    // Wrapped's ranked pubs (Most sandbagged, Biggest thrower): every division's, not just the first.
+    ranked: Object.assign({}, ...all.map((d) => d.ranked ?? {})) };
 }
 
 // Hero name <-> id from the draft file, and every hero id, A–Z.

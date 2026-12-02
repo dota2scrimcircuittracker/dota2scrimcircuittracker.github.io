@@ -5,6 +5,7 @@
 // final is settled: the bracket's top 3, who become Arcana player cards. Fav sees every entry and
 // can remove one (it counts as a strike against its owner).
 import { esc, SOURCES, allLoad } from '../core.js';
+import { readableName } from '../lib/nicknames.js';
 import { divisionTiers } from './tiers.js';
 import { listCards } from '../lib/store.js';
 import { collectionState, collectionAction, cupView, myCardVotes, galleryCards } from '../lib/cosmetics.js';
@@ -165,7 +166,7 @@ export async function drawCup(body, { viewer, signIn }) {
   const everyone = [...CATS.flatMap((c) => view.categories[c].entries), ...(mine?.entries ?? []), ...(admin?.entries ?? [])];
   const strangers = await strangerNames([...new Set(everyone.map((e) => String(e.account)))].filter((a) => !roster.has(a))).catch(() => new Map());
   if (!body.isConnected) return;
-  const nameOf = (e) => nicknames[e.account] ?? roster.get(String(e.account))?.name ?? strangers.get(String(e.account)) ?? steamName(Number(e.account)) ?? `Player ${e.account}`;
+  const nameOf = (e) => readableName(nicknames[e.account]) ?? roster.get(String(e.account))?.name ?? strangers.get(String(e.account)) ?? steamName(Number(e.account)) ?? `Player ${e.account}`;
   const cat = view.categories[tab], byId = new Map(cat.entries.map((e) => [e.id, e]));
   // The card's name, or #1/#2 when a player has two unnamed entries here, so the bracket tells them apart.
   const cardTag = (e) => e.name ? ` · ${esc(e.name)}` : cat.entries.filter((x) => x.account === e.account).length > 1 ? ` · #${esc(e.id.split('-')[1])}` : '';
@@ -292,7 +293,7 @@ export async function drawCup(body, { viewer, signIn }) {
   // Threads. The voting stage shows one matchup at a time and loads its thread when you land on it;
   // the bracket (and the results) open any matchup's thread in a dialog. A live thread stays shut
   // until you have voted in it, which the Worker decides.
-  const threadOpts = (m, extra = {}) => ({ act: (action, details) => src.act(action, details), category: tab, match: m, me, fav, signIn, label: labelOf, who: (account, nick) => nick?.[account] ?? nicknames[account] ?? nameOf({ account }), ...extra });
+  const threadOpts = (m, extra = {}) => ({ act: (action, details) => src.act(action, details), category: tab, match: m, me, fav, signIn, label: labelOf, who: (account, nick) => readableName(nick?.[account]) ?? nameOf({ account }), ...extra });
   const stageEl = body.querySelector('[data-stage]');
   if (stageEl) {
     const sections = [...stageEl.querySelectorAll('.cup-match')], dots = [...stageEl.querySelectorAll('.cup-dot')], loaded = new Set();

@@ -118,6 +118,7 @@
 .wr-sig { position: absolute; inset: 0; z-index: -2; container-type: size; pointer-events: none; opacity: .9; }
 .wr-sig .card-autograph { position: absolute; left: auto !important; right: 5%; max-width: 62%; } /* right-anchored: a long player name grows left, not off the slide */
 .wr-has-pc .wr-sig { display: none; } /* the player card sits top right and has its own */
+.wr-card:has(.wr-big .np) .wr-sig { display: none; } /* a name in its nameplate is styled already: a signature behind it doubles it */
 .wr-has-wall .wr-bg { background:
   radial-gradient(85% 55% at 0% 0%, color-mix(in srgb, var(--glow) 50%, transparent), transparent 72%),
   radial-gradient(80% 50% at 100% 100%, color-mix(in srgb, var(--c1) 34%, transparent), transparent 70%); }
@@ -602,3 +603,19 @@ html.wr-lite .wr-border *, html.wr-lite .wr-border *::before, html.wr-lite .wr-b
 /* The story's progress dashes and play button sit on this slide's light grey: dark ones. */
 .wr-story:has(.wr-card-ad2l) .wr-progress span { background: rgba(0, 0, 0, .18); }
 .wr-story:has(.wr-card-ad2l) .wr-progress span i { background: #141414; }
+
+/* Series of the season (pages/wrapped.js seriesDrafts): one row per game, each team's five picks,
+   kills and length between them. The winner's picks at full colour, the loser's dimmed. */
+.wr-sd { display: grid; gap: 6px; margin: 12px 0 4px; }
+.wr-sd-game { display: grid; grid-template-columns: minmax(0, 1fr) 3.6em minmax(0, 1fr); align-items: center; gap: 6px; padding: 4px; border-radius: 8px; background: rgba(12, 11, 10, .45); color: inherit; text-decoration: none; }
+.wr-sd-game:hover, .wr-sd-game:focus-visible { background: rgba(12, 11, 10, .7); box-shadow: 0 0 0 2px var(--wr-bone); }
+.wr-sd-side { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 2px; padding-bottom: 3px; border-bottom: 2px solid transparent; }
+.wr-sd-side.is-w { border-bottom-color: #3ccf6e; }
+.wr-sd-side img, .wr-sd-side span { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 3px; background: rgba(255, 255, 255, .08); }
+.wr-sd-side:not(.is-w) img { filter: saturate(.25) brightness(.55); }
+.wr-sd-mid { display: grid; justify-items: center; line-height: 1.15; }
+.wr-sd-mid b { font: 700 .9rem/1.2 var(--mono); }
+.wr-sd-mid small { font: .62rem/1.2 var(--mono); color: var(--wr-dust); letter-spacing: .04em; }
+
+/* A team name in a slide's big title: its logo at the title's size, not the 17px inline one. */
+.wr-big .team-logo.inline-team-logo { width: .95em; height: .95em; margin-right: .18em; vertical-align: -.1em; border-radius: .12em; object-fit: contain; }

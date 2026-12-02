@@ -3,6 +3,10 @@
 // uploads and scrims under those names get this one too.
 export const NICKNAMES = { 19192564: "[REDACTED]" };
 
+// A chosen nickname with no Latin letter or digit (all Japanese, all symbols) is not shown: the
+// site falls back to the AD2L name so everyone can read it. Null for those.
+export const readableName = n => (n && /[p{Script=Latin}0-9]/u.test(n) ? n : null);
+
 const chosen = new Map(), loaded = new Set(), steamIds = new Set();
 // Every account that has used the site with Steam (the Worker keeps its card), from loadNicknames.
 export const steamAccountIds = () => [...steamIds];
@@ -13,6 +17,7 @@ export const playerNames = p => [...new Set([nicknameOf(accountOf(p)), p.name, p
 export const displayName = p => nicknameOf(accountOf(p)) ?? p.inGameName ?? p.name;
 export function setPlayerNickname(id, name) {
   if ((chosen.get(String(id)) ?? null) === (name ?? null)) return;
+  name = readableName(name);
   if (name) chosen.set(String(id), name); else chosen.delete(String(id));
   for (const d of loaded) applyNames(d);
   globalThis.dispatchEvent?.(new Event('player-names-change'));

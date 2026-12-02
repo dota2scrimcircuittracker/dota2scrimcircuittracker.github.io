@@ -1,7 +1,7 @@
 // AD2L Wrapped: a season in review. The league's awards and each player's own recap, worked out
 // from a division's (or All's) withDerived games. No page code: pages/wrapped.js draws it, and a
 // player's profile shows the one card they pinned (lib/cosmetics-engine.js setWrappedPin).
-import { playerKey, mainAccount, gameMvp, mvpRate, hasDetails, isRemake } from "./stats.js";
+import { playerKey, mainAccount, gameMvp, mvpRate, hasDetails, isRemake, playerStreak } from "./stats.js";
 import { laneBoard } from "./lanes.js";
 import { postseason, playoffPicture, TBD } from "./playoffs.js";
 import { fitRatings, gameSeriesOdds, gamePostOdds } from "./predict.js";
@@ -67,6 +67,8 @@ const SKIP = { lh10: [4, 5], heal: [], wards: [1, 2], stacks: [], dewards: [] };
 
 // Players with at least min games, the bar for awards and ranks.
 export const MIN_GAMES = 3;
+// The bar for the league awards (MVP, support, laner, duo, sandbagged): 8 season games.
+export const AWARD_MIN_GAMES = 8;
 const mainPos = (rows) => {
   const n = {};
   for (const { p } of rows) if (p.position) n[p.position] = (n[p.position] ?? 0) + 1;
@@ -222,8 +224,8 @@ export function highlightsOf(rows) {
   let streak = 0, firstBloods = 0;
   for (const { p } of xs) {
     p.multi.forEach((n, i) => { if (i < 4) multi[i] += n ?? 0; });
-    const top = Array.isArray(p.streaks) ? p.streaks.findLastIndex((n) => n > 0) : -1;
-    if (top >= 0) streak = Math.max(streak, top + 3);
+    const top = playerStreak(p);
+    if (top >= 3) streak = Math.max(streak, top);
     if (p.first_blood === 1) firstBloods++;
   }
   return { games: xs.length, multi, streak, firstBloods };
@@ -820,7 +822,11 @@ const START_GAMES = 10;
 // no smurfs; flat groups of 3: start time, won, the lobby's average rank_tier, 0 unknown).
 // ranks: main account -> current rank_tier (the roster's). The starting medal is a guess: the
 // median lobby average of their first START_GAMES ranked games (matchmaking puts them with their
-// own medal); needs 3. Most stars gained first, then net wins, then games.
+// own medal); needs 3. mmr: +25 a win, -25 a loss (MMR_PER_GAME), the one number every player has
+// (an Immortal has no stars to gain or lose). Most MMR first, then stars, then games.
+export const MMR_PER_GAME = 25;
+// Fewer ranked games than this and the start medal is mostly noise: left out.
+export const MIN_RANKED = 20;
 export function rankedRecords(field, ranked, since, ranks = new Map()) {
   const out = [];
   for (const e of field) {
@@ -833,13 +839,19 @@ export function rankedRecords(field, ranked, since, ranks = new Map()) {
       h[i + 1] ? w++ : l++;
       if (h[i + 2] > 0 && lobbies.length < START_GAMES) lobbies.push(h[i + 2]);
     }
-    if (!(w + l)) continue;
+    if (w + l < MIN_RANKED) continue;
     const sorted = lobbies.sort((a, b) => a - b), from = sorted.length >= 3 ? sorted[Math.floor(sorted.length / 2)] : null;
     const to = ranks.get(acct) ?? null;
     const climb = from && to ? medalStars(to) - medalStars(from) : null;
-    out.push({ key: e.key, p: e.p, wins: w, losses: l, net: w - l, from, to, climb, hero: mostPlayed(e.rows) });
+    out.push({ key: e.key, p: e.p, wins: w, losses: l, net: w - l, mmr: (w - l) * MMR_PER_GAME, from, to, climb, hero: mostPlayed(e.rows) });
   }
-  return out.sort((a, b) => (b.climb ?? -99) - (a.climb ?? -99) || b.net - a.net || b.wins + b.losses - (a.wins + a.losses));
+  return out.sort((a, b) => b.mmr - a.mmr || (b.climb ?? -99) - (a.climb ?? -99) || b.wins + b.losses - (a.wins + a.losses));
+}
+// rankedRecords split for Most sandbagged and Biggest thrower: up (best first) and down (worst
+// first). Stars must agree, as the start medal is a guess: up lost no stars, down gained none;
+// an Immortal, with no stars to move, goes on MMR alone.
+export function rankedSplit(records) {
+  return { up: records.filter((r) => r.mmr > 0 && !(r.climb < 0)), down: records.filter((r) => r.mmr < 0 && !(r.climb > 0)).reverse() };
 }
 
 // The MVP race: the first 4 with at least one game MVP (the winner + the next 3), each on their most played hero.
@@ -855,7 +867,8 @@ function raceOf(sorted, n) {
 // results (seasonResults): adds Playoff MVP and the champions. ranked, since, ranks: Most sandbagged.
 export function seasonAwards(games, { series = [], teams = [], reads = [], cuts = null, results = null, ranked = null, since = null, ranks = new Map() } = {}) {
   const players = byPlayer(games);
-  const field = [...players.values()].filter((e) => e.rows.length >= MIN_GAMES);
+  const field = [...players.values()].filter((e) => e.rows.length >= AWARD_MIN_GAMES);
+  const enough = (key) => (players.get(key)?.rows.length ?? 0) >= AWARD_MIN_GAMES;
   const out = [];
   const winRate = (e) => e.rows.filter(({ m, p }) => won(m, p)).length / e.rows.length;
 
@@ -902,7 +915,7 @@ export function seasonAwards(games, { series = [], teams = [], reads = [], cuts 
 
   // Best laner: the best average lane score over 4+ judged lanes (fewer if nobody has 4).
   if (cuts) {
-    const board = laneBoard(games, cuts, playerKey).filter((r) => r.lanes);
+    const board = laneBoard(games, cuts, playerKey).filter((r) => r.lanes && enough(r.key));
     const rank = (n) => board.filter((r) => r.lanes >= n).sort((a, b) => b.score - a.score || b.lanes - a.lanes);
     const ranked = rank(4).length ? rank(4) : rank(2), l = ranked[0];
     if (l) out.push({ key: "laner", title: "Best laner", player: l.key, p: l.p, group: l.group, lanes: l.lanes, won: l.won, margin: l.margin,
@@ -912,7 +925,7 @@ export function seasonAwards(games, { series = [], teams = [], reads = [], cuts 
   // Strongest duo: a player on one hero, 3+ games, by win rate with one win and one loss added
   // (so 3–0 doesn't beat 7–1), then games.
   const duos = [];
-  for (const e of players.values()) {
+  for (const e of field) {
     const by = new Map();
     for (const { m, p } of e.rows) {
       const d = by.get(p.hero) ?? { n: 0, w: 0, k: 0, dth: 0, a: 0 };
@@ -925,12 +938,15 @@ export function seasonAwards(games, { series = [], teams = [], reads = [], cuts 
   if (duo) out.push({ key: "duo", title: "Strongest player + hero", player: duo.key, p: duo.p, hero: duo.hero, games: duo.n, wins: duo.w, kda: (duo.k + duo.a) / Math.max(duo.dth, 1),
     top: duos.slice(0, 4).map((d) => ({ key: d.key, p: d.p, hero: d.hero, games: d.n, wins: d.w, kda: (d.k + d.a) / Math.max(d.dth, 1) })) });
 
-  // Most sandbagged: the most medal stars gained in ranked since the season began (rankedRecords
-  // above), with the top 5. ranked: the draft file's; since: the season's first series; ranks:
-  // current medals.
+  // Most sandbagged: the most MMR gained in ranked since the season began (rankedRecords above),
+  // with the top 5. Biggest thrower, right after it: the most lost, worst first. Stars must agree
+  // (the start medal is a guess): a sandbagger lost none, a thrower gained none; an Immortal, with
+  // no stars to move, goes on MMR. ranked: the draft file's; since: the season's first series;
+  // ranks: current medals.
   if (ranked && since) {
-    const top = rankedRecords(field, ranked, since, ranks);
-    if (top[0]?.climb > 0) out.push({ ...top[0], key: "sandbagged", title: "Most sandbagged", player: top[0].key, top: top.slice(0, 5) });
+    const { up: best, down: worst } = rankedSplit(rankedRecords(field, ranked, since, ranks));
+    if (best.length) out.push({ ...best[0], key: "sandbagged", title: "Most sandbagged", player: best[0].key, top: best.slice(0, 5) });
+    if (worst.length) out.push({ ...worst[0], key: "thrower", title: "Biggest thrower", player: worst[0].key, top: worst.slice(0, 5) });
   }
 
   // Best series: seriesCloseness above. Sweeps (2-0, 3-0) only win when no series had a game

@@ -1,4 +1,5 @@
 import { esc, fmt, SOURCES, allLoad, pageList, navigate } from '../core.js';
+import { readableName } from '../lib/nicknames.js';
 import { divisionTiers } from './tiers.js';
 import { steamAccount, steamLoginUrl, listCards } from '../lib/store.js';
 import { CATALOG, DEFAULT_EQUIPMENT, PARTICLE_FINISHES, particleLayerHtml, hasParticleAmount, isFxBorder, collectionState, collectionAction, publicCollection, applyEquipment, cardRatings, galleryCards, myCardVotes, playerCards } from '../lib/cosmetics.js';
@@ -1035,7 +1036,7 @@ export async function mountProfileCollection(host,{account,name,matches,team,tie
   try {
     const [data,cards]=await Promise.all([publicCollection(account).catch(()=>({inventory:{},unavailable:true})),listCards().catch(()=>new Map())]);if(!section.isConnected)return;
     if(data.equipment)cards.set(account,{...cards.get(account),cosmetics:{...data.equipment,nickname:data.nickname??null}});
-    profileTitle(data.nickname,name);profileFollows(data);showProfileBackground(data.background,data.nickname??name);showWrappedPin(host,data.wrappedPin,account);
+    profileTitle(readableName(data.nickname),name);profileFollows(data);showProfileBackground(data.background,readableName(data.nickname)??name);showWrappedPin(host,data.wrappedPin,account);
     const count=CATALOG.filter(i=>data.inventory[i.key]>0).length+new Set(data.screens??[]).size,renderer=createPlayerCards(matches,{cards,tiers:new Map(tier?[[String(account),tier]]:[])});
     const preferences=cardDesignState(data),player={account,name,team:team??'AD2L'};
     const cardHtml=PAINT_FILTER+renderer.card(player,null,{own:true,equipmentOverride:preferences.cardDesigns[preferences.primaryCard]});
@@ -1081,7 +1082,7 @@ export async function mountProfileCollection(host,{account,name,matches,team,tie
       const state=collectionState()??(await collectionAction('session')).state;
       const info=document.createElement('div');info.className='profile-collection-info';section.querySelector('.profile-collection-main').after(info);
       const host=document.createElement('div');info.append(host);
-      mountNameEditor(host,{state,inGame:name,onSaved:next=>profileTitle(next.showNickname?next.nickname:null,name)});
+      mountNameEditor(host,{state,inGame:name,onSaved:next=>profileTitle(next.showNickname?readableName(next.nickname):null,name)});
       const bg=document.createElement('div');info.append(bg);mountBackgroundButton(bg,{state,name:shownNickname(state)??name});
     }).catch(()=>{});
   } catch {if(section.isConnected)section.innerHTML='<h3>Card collection</h3><p>Collection service is unavailable. Try again shortly.</p><button type="button">View designs</button>';section.querySelector('button')?.addEventListener('click',()=>openCollection({tab:'collection',viewAccount:account,name}));}
@@ -1192,7 +1193,7 @@ async function drawGallery(body,{viewer,signIn}) {
   const renderer=createPlayerCards(matches,{cards:overrides,teams,tiers:await divisionTiers().catch(()=>new Map())});
   // Players on no roster go by their Steam name (lib/scout.js).
   const strangers=await strangerNames(cards.map(c=>String(c.account)).filter(a=>!roster.has(a))).catch(()=>new Map());if(!body.isConnected)return;
-  const nameOf=c=>c.nickname??roster.get(c.account)?.name??strangers.get(String(c.account))??steamName(Number(c.account))??c.design.layout?.name??`Player ${c.account}`;
+  const nameOf=c=>readableName(c.nickname)??roster.get(c.account)?.name??strangers.get(String(c.account))??steamName(Number(c.account))??c.design.layout?.name??`Player ${c.account}`;
   const share=c=>c.total?c.counts[c.pick]/c.total:0;
   // A card changed since this browser last opened the Gallery is new (highlighted), except your own.
   let lastSeen=0;

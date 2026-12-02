@@ -3,10 +3,10 @@
 // cards (and any award you won) can be pinned to your profile; the profile draws it with
 // pinnedCardHtml. The maths is lib/wrapped.js.
 import { app, wrappedSrcData, esc, pageHead, playerLink, teamLink, heroLink, fmt, pct, signedK, setTitle, SOURCES, playerHref, DIVISIONS, floorOf, divLite, setRoutedAt, addressOf } from "../core.js";
-import { loadNicknames, nicknameOf } from "../lib/nicknames.js";
+import { loadNicknames, nicknameOf, readableName } from "../lib/nicknames.js";
 import { hasDetails, playerKey, mainAccount } from "../lib/stats.js";
 import { laneCuts, LANE_GROUPS } from "../lib/lanes.js";
-import { seasonGames, seasonAwards, playerWrapped, byPlayer, PLAYER_CARDS, MIN_GAMES, seasonOver, seasonResults, mergeResults, leaguePersonalities, mainTeamOf } from "../lib/wrapped.js";
+import { seasonGames, seasonAwards, playerWrapped, byPlayer, PLAYER_CARDS, MIN_GAMES, seasonOver, seasonResults, mergeResults, leaguePersonalities, mainTeamOf, rankedRecords, rankedSplit, MIN_RANKED } from "../lib/wrapped.js";
 import { heroImg, HERO_META } from "../lib/hero-meta.js";
 import { heroArt } from "../lib/hero-art.js";
 import { screenArt, cardArtwork } from "../lib/card-art.js";
@@ -96,12 +96,13 @@ export async function wrappedData(src) {
     // roster's current medals.
     const ranked = src.ad2l ? await pubRanked(src, d) : null;
     const since = Math.min(...d.series.map((s) => s.time).filter(Boolean));
-    const awards = seasonAwards(games, { series: d.series, teams: d.teams, reads, cuts, results, ranked, since: Number.isFinite(since) ? since : null,
-      ranks: new Map(d.teams.flatMap((t) => t.players.filter((q) => q.rank_tier).map((q) => [String(q.account_id), q.rank_tier]))) });
+    const ranks = new Map(d.teams.flatMap((t) => t.players.filter((q) => q.rank_tier).map((q) => [String(q.account_id), q.rank_tier])));
+    const awards = seasonAwards(games, { series: d.series, teams: d.teams, reads, cuts, results, ranked, since: Number.isFinite(since) ? since : null, ranks });
     const teamName = new Map(d.teams.map((t) => [t.id, t.name]));
     for (const [id, n] of teamName) wrappedTeamName.set(id, n);
     for (const t of d.teams) if (t.league) wrappedTeamLeague.set(t.id, t.league);
-    return { d, games, cuts, awards, results, teamName, open: await unlocked(src, d).catch(() => false) };
+    // ranked, since, ranks: kept for team Wrapped's ranked slide (teamRankedCard).
+    return { d, games, cuts, awards, results, teamName, ranked, since: Number.isFinite(since) ? since : null, ranks, open: await unlocked(src, d).catch(() => false) };
   })();
   cache.set(srcId(src), job);
   job.catch(() => cache.delete(srcId(src)));
@@ -659,14 +660,18 @@ function awardCardOf(src, a, teamName) {
     case "support": return { tone: 3, hero: a.p.hero, pc, kicker: "Best support", body: `${big(p)}${line(`${pct(a.kp)} kill participation · ${a.wards.toFixed(1)} wards a game · ${a.dewards.toFixed(1)} dewards`)}${line(`${pct(a.winRate)} wins`)}` };
     case "laner": return { tone: 6, hero: a.p.hero, pc, kicker: "Best laner", body: `${big(p)}${line(`${esc(lane(a.group))} · won ${a.won} of ${a.lanes} lanes`)}${a.margin != null ? line(`${signedK(a.margin)} gold + XP at 10 minutes`) : ""}` };
     case "duo": return { tone: 4, hero: a.hero, pc, kicker: "Strongest player + hero", body: `${big(`${p} <span class="wr-amp">+</span> ${heroLink(src, a.hero)}`)}${line(`<b>${recP({ n: a.games, w: a.wins })}</b> together · ${a.kda.toFixed(1)} KDA`)}` };
-    case "sandbagged": {
-      const med = (rt) => esc(rankLabel(rt) ?? "?"), up = (n) => `${n > 0 ? "+" : ""}${n}`;
-      return { tone: 1, hero: a.p.hero, pc, kicker: "Most sandbagged", body: `${big(p, `${up(a.climb)} ★`)}${line(`<b>${med(a.from)}</b> → <b>${med(a.to)}</b> · ${a.wins + a.losses} ranked games (${a.wins}–${a.losses}, ${winPct({ n: a.wins + a.losses, w: a.wins })} won) since the season started`)}<table class="wr-table"><tr><th></th><th>Player</th><th>Start → now</th><th>Ranked</th><th>Stars</th></tr>${a.top.map((t, i) => `<tr class="${i ? "" : "me"}"><td>#${i + 1}</td><td>${playerLink(src, t.p)}</td><td>${med(t.from)} → ${med(t.to)}</td><td>${t.wins}–${t.losses}</td><td class="${i ? "" : "wr-best"}">${up(t.climb)}</td></tr>`).join("")}</table>${line(`<span class="wr-hint">Start: the average medal of their first ranked lobbies this season. Now: their medal today. Main account only.</span>`)}` };
+    // Most sandbagged and Biggest thrower: MMR at +25 a win, -25 a loss (lib/wrapped.js rankedRecords),
+    // stars beside it. An Immortal has no stars to move, so theirs shows "–".
+    case "sandbagged": case "thrower": {
+      const med = (rt) => esc(rankLabel(rt) ?? "?"), up = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
+      const stars = (t) => t.climb == null || (t.from >= 80 && t.to >= 80) ? "–" : `${up(t.climb)} ★`;
+      const kicker = a.key === "thrower" ? "Biggest thrower" : "Most sandbagged";
+      return { tone: 1, hero: a.p.hero, pc, kicker, body: `${big(p, `${up(a.mmr)} MMR`)}${line(`<b>${med(a.from)}</b> → <b>${med(a.to)}</b> · ${stars(a)} · ${a.wins + a.losses} ranked games (${a.wins}–${a.losses}, ${winPct({ n: a.wins + a.losses, w: a.wins })} won) since the season started`)}<table class="wr-table"><tr><th></th><th>Player</th><th>Start → now</th><th>Ranked</th><th>Stars</th><th>MMR</th></tr>${a.top.map((t, i) => `<tr class="${i ? "" : "me"}"><td>#${i + 1}</td><td>${playerLink(src, t.p)}</td><td>${med(t.from)} → ${med(t.to)}</td><td>${t.wins}–${t.losses}</td><td>${stars(t)}</td><td class="${i ? "" : "wr-best"}">${up(t.mmr)}</td></tr>`).join("")}</table>${line(`<span class="wr-hint">MMR: +25 a win, −25 a loss. Start: the average medal of their first ranked lobbies this season. Now: their medal today. Main account only.</span>`)}` };
     }
     case "series": {
       const s = a.s, t = a.games[0];
       const title = s ? `${tn(s.home)} vs ${tn(s.away)}` : `${esc(t.team_a)} vs ${esc(t.team_b)}`;
-      return { tone: 2, hero: null, kicker: "Series of the season", body: `${big(title)}${s ? line(`<b>${s.home_score}–${s.away_score}</b>`) : ""}${line(`${a.swings} lead changes · ${a.kills} kills over ${a.games.length} games`)}${a.notes?.length ? line(esc(a.notes.slice(0, 3).join(" · "))) : ""}${line(a.games.map((g, i) => `<a href="${src.root}/game/${esc(g.id)}">Game ${i + 1}</a>`).join(" · "))}${seriesRunnerUp(src, a.runnerUp, tn)}` };
+      return { tone: 2, hero: null, kicker: "Series of the season", body: `${big(title)}${line([s ? `<b>${s.home_score}–${s.away_score}</b>` : "", `${a.swings} lead changes`, `${a.kills} kills`, ...(a.notes ?? []).slice(0, 2).map(esc)].filter(Boolean).join(" · "))}${seriesDrafts(src, a.games, s?.home)}${seriesRunnerUp(src, a.runnerUp, tn)}` };
     }
     case "upset": return { tone: 1, hero: null, kicker: "Biggest upset, per the model", body: `${big(teamLink(src, teamName?.get(a.team) ?? "?", a.team))}${line(`beat <b>${tn(a.loser)}</b> ${seriesScore(a.s)}`)}${line(`The model gave that <b>${pct(a.chance)}</b>`)}` };
     case "overachiever": return { tone: 6, hero: null, kicker: "Biggest overachiever", body: `${big(teamLink(src, teamName?.get(a.team) ?? "?", a.team))}${line(`Won <b>${a.upsets}</b> series the model had them losing`)}${a.best ? line(`Longest odds: beat <b>${tn(a.best.opp)}</b> at <b>${pct(a.best.chance)}</b>`) : ""}` };
@@ -801,7 +806,8 @@ function favFinishHtml(wall, still) {
 const SIG_STYLES = ["silver-ink", "gold-ink", "brush-ink", "violet-ink", "gold-foil", "rose-foil", "spectral-script",
   "starlit-signature", "solar-signature", "ancient-signature", "kana-brush", "phoenix-stroke", "orbit-tag",
   "architect", "engraver", "afterimage", "draft", "contour", "continuous", "fountain-pen", "blackletter",
-  "liquid-chrome", "enso-ink-sig", "lightning-script", "soulfire", "smoke-script"];
+  "liquid-chrome", "lightning-script", "soulfire", "smoke-script"];
+// Never the Enso signature (enso-ink-sig): its "ENSO" lettering reads as a word, not a name (Fav, 2026-12-01).
 // Elemental letterings draw over a plain (non-expansion) style's lettering only (lib/signatures.js).
 const SIG_PLAIN = SIG_STYLES.filter((id) => !itemByKey(`autograph:${id}`)?.expansion);
 const SIG_ELEMENTS = ["inferno", "frost", "storm", "tidal", "arcs", "solar", "fireice", "void", "toxic", "spirit"];
@@ -1249,7 +1255,25 @@ function seriesRunnerUp(src, r, tn) {
   const t = r.games[0];
   const title = r.s ? `${tn(r.s.home)} vs ${tn(r.s.away)} <b>${r.s.home_score}–${r.s.away_score}</b>` : `${esc(t.team_a)} vs ${esc(t.team_b)}`;
   const why = [`${r.swings} lead changes`, `${r.kills} kills`, ...(r.notes ?? []).slice(0, 2)].map(esc).join(" · ");
-  return `<p class="wr-next">Runner-up · ${title}</p>${line(why)}${line(r.games.map((g, i) => `<a href="${src.root}/game/${esc(g.id)}">Game ${i + 1}</a>`).join(" · "))}`;
+  return `<p class="wr-next">Runner-up · ${title}</p>${line(why)}`;
+}
+// Series of the season: each game as a row of its picks, the home team's left, kills and length
+// in the middle; the loser's side dimmed. Each row links to its game. homeId: the series' home
+// team, so a side swap between games keeps each team on its side.
+function seriesDrafts(src, games, homeId) {
+  const icon = (h) => heroImg(h) ? `<img src="${esc(heroImg(h))}" alt="${esc(h)}" title="${esc(h)}" loading="lazy">` : `<span title="${esc(h)}"></span>`;
+  const picks = (g, side) => {
+    const d = (g.draft ?? []).filter((x) => x.pick && x.side === side).map((x) => x.hero);
+    return (d.length ? d : g.players.filter((p) => p.team === side).map((p) => p.hero)).slice(0, 5);
+  };
+  const mins = (sec) => sec ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}` : "";
+  const row = (g, i) => {
+    const left = homeId != null && String(g.team_b_id) === String(homeId) ? "b" : "a", right = left === "a" ? "b" : "a";
+    const score = (side) => g[`score_${side}`] ?? g.players.filter((p) => p.team === side).reduce((n, p) => n + (p.kills ?? 0), 0);
+    const side = (k) => `<span class="wr-sd-side${g.winner === k ? " is-w" : ""}">${picks(g, k).map(icon).join("")}</span>`;
+    return `<a class="wr-sd-game" href="${src.root}/game/${esc(g.id)}" aria-label="Game ${i + 1}">${side(left)}<span class="wr-sd-mid"><small>G${i + 1}</small><b>${score(left)}–${score(right)}</b><small>${mins(g.duration_sec)}</small></span>${side(right)}</a>`;
+  };
+  return `<div class="wr-sd">${games.map(row).join("")}</div>`;
 }
 function runnersUp(src, a) {
   const r = RACES[a.key], rest = a.top?.slice(1, 4) ?? [];
@@ -1269,7 +1293,7 @@ async function cupCards(src) {
   const teams = !needRoster || listed ? [] : src.all ? (await wrappedSrcData(SOURCES.all)).teams
     : (await Promise.all(Object.keys(DIVISIONS).filter((k) => SOURCES[k]).map((k) => divLite(k).catch(() => ({ teams: [] }))))).flatMap((d) => d.teams);
   const roster = listed ? new Map(Object.entries(listed)) : new Map(teams.flatMap((t) => t.players.map((q) => [String(q.account_id), q.name])));
-  const nameOf = (e) => view.nicknames?.[e.account] ?? roster.get(String(e.account)) ?? `Player ${e.account}`;
+  const nameOf = (e) => readableName(view.nicknames?.[e.account]) ?? roster.get(String(e.account)) ?? `Player ${e.account}`;
   const heroName = (id) => HERO_META.find(([n]) => n === id)?.[1] ?? null;
   return Object.entries(CUP_CATEGORIES).map(([cat, info], i) => {
     const c = view.categories?.[cat], top = c?.phase === "done" ? cupPodium(c.order, c.entries) : [];
@@ -1302,7 +1326,7 @@ const RAIL_LABEL = { intro: "Their season", finish: "Team result", heroes: "Top 
   "m-vision": "Vision", "m-map": "The work nobody sees", "m-siege": "Siege mode",
   dead: "Time in the grey", "m-hands": "Hands and mouth", personality: "Personality",
   "perf-team": "In the team", "perf-division": "In the division", "perf-league": "Across AD2L", summary: "Summary", end: "That's a wrap",
-  "t-record": "The record", "t-heroes": "Heroes", "t-map": "The work nobody sees", showdown: "Division showdown" };
+  "t-record": "The record", "t-series": "Series of the season", "t-ranked": "Ranked season", "t-heroes": "Heroes", "t-map": "The work nobody sees", showdown: "Division showdown" };
 const plainText = (s) => String(s).replace(/<[^>]*>/g, "");
 // Leaderboards and cup slides sit under a part already named for their scope: drop "AD2L · ".
 const railLabel = (c) => RAIL_LABEL[c.key] ?? c.rail ?? (c.key.startsWith("award:") ? plainText(c.kicker).replace(/^.* won /, "") : /^(board-|cup-)/.test(c.key) ? plainText(c.kicker).replace(/^.*? · /, "") : plainText(c.kicker));
@@ -1916,6 +1940,22 @@ function styleCards(src, t) {
   return cards;
 }
 
+// Team Wrapped: the roster's ranked season, as Most sandbagged / Biggest thrower (rankedRecords,
+// rankedSplit; MIN_RANKED ranked games, main account only). The roster: who played for the team,
+// stand-ins left out. Null without ranked data or nobody with enough games.
+function teamRankedCard(src, div, id) {
+  if (!div.ranked || div.since == null) return null;
+  const own = teamGames(div.games, id).map(({ m, side }) => ({ ...m, players: m.players.filter((p) => p.team === side && !p.standin) }));
+  const rows = rankedRecords([...byPlayer(own).values()], div.ranked, div.since, div.ranks);
+  if (!rows.length) return null;
+  const { up, down } = rankedSplit(rows), best = up[0], worst = down[0];
+  const med = (rt) => esc(rankLabel(rt) ?? "?"), sign = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
+  const stars = (r) => r.climb == null || (r.from >= 80 && r.to >= 80) ? "–" : `${sign(r.climb)} ★`;
+  const who = (r, label) => r ? `${label}: <b>${playerLink(src, r.p)}</b> ${sign(r.mmr)} MMR` : "";
+  return { key: "t-ranked", tone: 1, hero: (best ?? worst)?.hero ?? null, kicker: "Your ranked season",
+    body: `${big(best ? playerLink(src, best.p) : playerLink(src, worst.p), `${sign((best ?? worst).mmr)} MMR`)}${line([who(best, "Sandbagger"), who(worst, "Thrower")].filter(Boolean).join(" · "))}<table class="wr-table"><tr><th>Player</th><th>Start → now</th><th>Ranked</th><th>Stars</th><th>MMR</th></tr>${rows.map((r) => `<tr class="${r === best || r === worst ? "me" : ""}"><td>${playerLink(src, r.p)}</td><td>${med(r.from)} → ${med(r.to)}</td><td>${r.wins}–${r.losses}</td><td>${stars(r)}</td><td>${sign(r.mmr)}</td></tr>`).join("")}</table>${line(`<span class="wr-hint">Ranked since the season started, ${MIN_RANKED}+ games. MMR: +25 a win, −25 a loss. Main account only.</span>`)}` };
+}
+
 async function renderTeamWrapped(src, id) {
   setTitle("Team Wrapped", `AD2L ${SEASON.name}`);
   app.innerHTML = loading(`AD2L · ${SEASON.name}`, "Team Wrapped");
@@ -1930,7 +1970,11 @@ async function renderTeamWrapped(src, id) {
   setTitle(`${t.name} Wrapped`, `AD2L ${SEASON.name}`);
   const box = fullPage(`${src.root}/teams/${encodeURIComponent(id)}`, t.name);
   const [record, heroes, ...played] = teamCards(src, t);
-  const parts = [{ n: 1, label: "The season", cards: [partCard(1, "The season", `${t.wins}–${t.losses} in ${dname}`), record, heroes].filter(Boolean) }];
+  // Their own series of the season: the league's pick (seasonAwards) run over their games only,
+  // as the league's Series slide (draft rows per game).
+  const own = seasonAwards(teamGames(div.games, id).map((x) => x.m), { series: div.d.series }).find((a) => a.key === "series");
+  const ownSeries = own && { ...awardCardOf(src, { ...own, runnerUp: null }, div.teamName), key: "t-series", kicker: "Your series of the season" };
+  const parts = [{ n: 1, label: "The season", cards: [partCard(1, "The season", `${t.wins}–${t.losses} in ${dname}`), record, ownSeries, teamRankedCard(src, div, id), heroes].filter(Boolean) }];
   const part = (label, sub, cards) => { if (cards.length) { const n = parts.length + 1; parts.push({ n, label, cards: [partCard(n, label, sub), ...cards] }); } };
   part("The draft", "Bans, first picks, last picks", draftCards(src, t));
   part("Your style", `What kind of team you were in ${dname}`, styleCards(src, t));
@@ -1941,7 +1985,7 @@ async function renderTeamWrapped(src, id) {
   const top = t.heroes.map((h) => h.hero);
   mountStory(box, {
     title: `${t.name} Wrapped`, railTitle: `${esc(t.name)}'s ${esc(SEASON.name)}`,
-    opening: { key: "t-open", tone: 1, hero: null, wall: top[0], kicker: `${dname} · ${esc(SEASON.name)}`, body: `${big(esc(t.name))}${line("Team Wrapped")}${line('<span class="wr-hint">Tap or press → to go on</span>')}` },
+    opening: { key: "t-open", tone: 1, hero: null, wall: top[0], kicker: `${dname} · ${esc(SEASON.name)}`, body: `${big(teamLink(src, t.name, id))}${line("Team Wrapped")}${line('<span class="wr-hint">Tap or press → to go on</span>')}` },
     parts: FAV_WALLS ? slideParts(parts) : parts,
     ending: { key: "end", tone: 5, hero: null, kicker: "That's a wrap", body: `${big(`GG, ${esc(t.name)}`)}${line(t.roster.filter((r) => r.games > r.standin).slice(0, 7).map((r) => esc(r.name)).join(" · "))}${line(`<a href="${src.root}/wrapped/review">See ${dname}'s awards</a>`)}` },
     extra: localNote([!div.open && dname].filter(Boolean)),

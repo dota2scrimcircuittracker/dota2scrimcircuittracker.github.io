@@ -2,6 +2,7 @@
 // Stripe Checkout made by the Worker), a row of extras (card slots) and commissions, why tokens (folded),
 // every card item at its fixed price beside a demo card to try them on, and for Fav the orders and unmatched payments.
 import { esc } from '../core.js';
+import { readableName } from '../lib/nicknames.js';
 import { collectionAction, collectionState, applyEquipment, PARTICLE_FINISHES, hasParticleAmount, isFxBorder } from '../lib/cosmetics.js';
 import { BUNDLES, bundleBonus, PRICES, ARCANA_PRICE, SHOP_ORDER, SLOT_PRICE, MAX_EXTRA_SLOTS, COMMISSIONS, extraSlots, refundNote } from '../lib/shop.js';
 import { CARD_SLOTS } from '../lib/cosmetics-engine.js';
@@ -316,7 +317,7 @@ function featuresHtml(state) {
 // Fav only: open commission orders to finish or refund, and paid checkouts whose account had no collection.
 function adminHtml() {
   if (!adminView) return '<section class="shop-admin"><h3>Fav: orders and payments</h3><button type="button" data-admin-load>Load orders and payments</button></section>';
-  const open = adminView.orders.filter((o) => o.status === 'open'), who = (a) => esc(adminView.nicknames[a] ?? `Player ${a}`);
+  const open = adminView.orders.filter((o) => o.status === 'open'), who = (a) => esc(readableName(adminView.nicknames[a]) ?? `Player ${a}`);
   const payments = Object.entries(adminView.payments).filter(([, p]) => p.status === 'unmatched'), refunds = Object.entries(adminView.payments).filter(([, p]) => p.refundRequested && p.status === 'credited');
   return `<section class="shop-admin"><h3>Fav: orders and payments</h3>
     <h4>Open orders (${open.length})</h4>${open.map((o) => `<div class="shop-order"><strong>${who(o.account)} · ${o.kind === 'team' ? `Team set for ${esc(o.team)}` : PICKS[o.pick]} · ${plural(o.price)}</strong><span>${new Date(o.at).toLocaleString()}${o.note ? ` · “${esc(o.note)}”` : ''}</span>

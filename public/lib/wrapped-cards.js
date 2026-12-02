@@ -1,7 +1,7 @@
 // AD2L Wrapped's card names, apart from its maths (lib/wrapped.js) so the Worker can check a pin
 // without loading game code. award:<key> cards are an award the player won.
 export const PLAYER_CARDS = ["intro", "finish", "heroes", "bans", "signature", "best", "rating", "highlights", "playoffs", "mvps", "lane", "nemesis", "hit", "dead", "personality", "summary"];
-export const AWARDS = ["champions", "mvp", "playoffMvp", "support", "laner", "duo", "sandbagged", "series", "upset", "overachiever"];
+export const AWARDS = ["champions", "mvp", "playoffMvp", "support", "laner", "duo", "sandbagged", "thrower", "series", "upset", "overachiever"];
 // The rest of a player's story (pages/wrapped.js storyCardList): its clip, performance and showdown
 // slides, and the More and record cards (m-<key>). "story" is the whole Wrapped, posted from its first slide.
 export const STORY_CARDS = ["story", "clip", "perf-team", "perf-division", "perf-league", "showdown"];

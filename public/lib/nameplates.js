@@ -37,8 +37,9 @@ export function plateName(id, name) {
 }
 
 // Everywhere else: a text that is exactly one of those names becomes its plate. Not inside cards
-// (their own signature), form fields, code or an existing plate.
-const SKIP = '.np,.ft-card,input,textarea,select,option,script,style,noscript,svg,code,pre,title,[contenteditable],.no-np';
+// (their own signature), signatures shown outside a card (Wrapped's .wr-sig), form fields, code
+// or an existing plate.
+const SKIP = '.np,.ft-card,.card-autograph,input,textarea,select,option,script,style,noscript,svg,code,pre,title,[contenteditable],.no-np';
 // Where a name inside longer text gets its plate: the season in review (pages/wrapped.js).
 const INNER = '.wr-page,.wr-review';
 const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

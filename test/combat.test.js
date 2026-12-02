@@ -247,3 +247,18 @@ test("stored first blood wins over the logs; the drawing team's record", () => {
   assert.deepEqual([s.first_bloods, s.fb_deaths], [1, 1]);
   assert.ok(Math.abs(s.fb_death_rate - 1 / 3) < 1e-9);
 });
+
+test("playerStreak: OpenDota's level up to 9, the real run past 10 off the logs, never under 10 there", async () => {
+  const { playerStreak } = await import("../public/lib/stats.js");
+  const deaths = (...ts) => ts.flatMap((t) => [t, 0, -1, -1, -1, -1]);
+  // Reached Godlike (9): level 9 is the answer, whatever the logs say.
+  assert.equal(playerStreak({ streaks: [1, 1, 1, 1, 1, 1, 1, 0], kill_t: [1, 2, 3], death_log: [] }), 9);
+  // 10+: 14 kills after the one death.
+  const kill_t = [100, 200, 300, ...Array.from({ length: 14 }, (_, i) => 1000 + i)];
+  assert.equal(playerStreak({ streaks: [2, 1, 1, 1, 1, 1, 1, 1], kill_t, death_log: deaths(500) }), 14);
+  // 10+ but the logs show fewer (a death missing from the log): 10.
+  assert.equal(playerStreak({ streaks: [1, 1, 1, 1, 1, 1, 1, 1], kill_t: [1, 2, 3, 4], death_log: [] }), 10);
+  // Under 3: from the logs, capped at 2. Unparsed: null.
+  assert.equal(playerStreak({ streaks: [0, 0, 0, 0, 0, 0, 0, 0], kill_t: [1, 2], death_log: deaths(5) }), 2);
+  assert.equal(playerStreak({}), null);
+});

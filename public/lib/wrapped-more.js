@@ -2,7 +2,7 @@
 // pages/wrapped.js draws them. Everything reads parsed replay fields the game pages already use.
 // A card's numbers are null when the card wouldn't make sense for that player (a carry with three
 // wards gets no vision slide), so a story only carries the slides that say something.
-import { playerKey } from "./stats.js";
+import { playerKey, playerStreak } from "./stats.js";
 import { mainTeamOf } from "./wrapped.js";
 import { CX, CY } from "./wardmap.js";
 import { hotspot, clockRates } from "./team-wrapped.js";
@@ -354,7 +354,7 @@ const RECORDS = [
   { key: "stuns", title: "Most stun time", blurb: "Seconds of disable in one game.", tone: 6, f: (p) => p.stuns, show: (v) => `${v.toFixed(1)}s` },
   { key: "stacks", title: "Most stacks", blurb: "Camps stacked in one game.", tone: 4, f: (p) => p.camps_stacked },
   { key: "dewards", title: "Most dewards", blurb: "Enemy wards destroyed in one game.", tone: 6, f: (p) => (p.obs_killed == null ? null : p.obs_killed + (p.sen_killed ?? 0)) },
-  { key: "streak", title: "Longest kill streak", blurb: "Kills without dying, in one game.", tone: 1, f: (p) => { const a = arr(p.streaks); for (let i = a.length - 1; i >= 0; i--) if (a[i]) return i + 3; return null; } },
+  { key: "streak", title: "Longest kill streak", blurb: "Kills without dying, in one game.", tone: 1, f: (p) => { const n = playerStreak(p); return n >= 3 ? n : null; } },
   { key: "tank", title: "Most damage taken", blurb: "From heroes, in one game.", tone: 5, f: (p) => p.dmg_taken, show: k1 },
 ];
 export function gameRecords(games) {

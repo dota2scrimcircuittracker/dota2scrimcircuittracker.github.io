@@ -109,12 +109,21 @@ function runPeak(p) {
   for (const [, kill] of ev) { cur = kill ? cur + 1 : 0; best = Math.max(best, cur); }
   return best;
 }
+// One game's longest streak: OpenDota's top level (3-9). Its last level is 10+, so past 10 the
+// real number comes off the kill and death logs (never under 10: rebuilt death logs miss tower
+// and creep deaths, so they can only run long there, not short). 0-2 from the logs. Null unparsed.
+export function playerStreak(p) {
+  if (!p?.streaks && !p?.kill_t) return null;
+  const top = Array.isArray(p.streaks) ? p.streaks.findLastIndex((n) => n > 0) : -1;
+  if (top >= 0 && top < 7) return top + 3;
+  return top === 7 ? Math.max(10, runPeak(p)) : Math.min(runPeak(p), 2);
+}
 export function combatSummary(played) {
   const g = played.filter((p) => p.apm != null);
   if (!g.length) return { combat_games: 0, apm: null, tf_part: null, fb_rate: null, first_bloods: null, fb_deaths: null, fb_death_rate: null, runes_pg: null, pings_pg: null, courier_kills: null, doubles: null, triples: null, ultras: null, rampages: null, best_streak: null };
   const multi = (k) => g.reduce((s, p) => s + (p.multi?.[k] ?? 0), 0);
-  // Longest streak: the top level OpenDota counted (3-9; 10 = 10+), else 0-2 from the kill log.
-  const best = Math.max(...g.map((p) => { const i = p.streaks ? p.streaks.findLastIndex((n) => n > 0) : -1; return i >= 0 ? i + 3 : Math.min(runPeak(p), 2); }));
+  // Longest streak in one game (playerStreak above).
+  const best = Math.max(...g.map((p) => playerStreak(p) ?? 0));
   return {
     combat_games: g.length,
     apm: perGameOf(g, "apm"), tf_part: perGameOf(g, "tf_part"), fb_rate: perGameOf(g, "first_blood"),

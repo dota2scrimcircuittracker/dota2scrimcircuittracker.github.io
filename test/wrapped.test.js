@@ -110,30 +110,40 @@ test("duo award: a long winning run beats a short perfect one", () => {
   assert.equal(duo.wins, 7);
 });
 
-test("sandbagged award: most medal stars gained in ranked since the season began, top 5 on the card", () => {
+test("sandbagged and thrower: MMR (+25 a win, -25 a loss) in ranked since the season began, stars beside it", () => {
   // Each player its own account (a1 -> 101, b1 -> 201, ...).
   const stat = Object.fromEntries(["a", "b"].flatMap((t, i) => [1, 2, 3, 4, 5].map((n) => [`${t}${n}`, { account_id: (i + 1) * 100 + n }])));
-  const games = seasonGames([game("a", { stat }), game("a", { stat }), game("b", { stat })]);
+  // 8 games each: the award bar (AWARD_MIN_GAMES).
+  const games = seasonGames(Array.from({ length: 8 }, (_, k) => game(k % 3 === 2 ? "b" : "a", { stat })));
   // Main accounts' ranked games, flat groups of 3: time, won, lobby average rank.
   const pubs = (...g) => g.flatMap(([t, won, avg]) => [t, won, avg]);
-  const at = (avg, won = 1) => Array.from({ length: 5 }, (_, i) => [150 + i, won, avg]);
+  // MIN_RANKED (20) ranked games each, so everyone counts.
+  const at = (avg, won = 1, n = 20) => Array.from({ length: n }, (_, i) => [150 + i, won, avg]);
   const ranked = {
-    // Before the season is left out: Legend 2 lobbies to Legend 3, 1 star.
+    // Before the season is left out: 20-0 since, +500 MMR; Legend 2 lobbies to Legend 3, 1 star.
     101: pubs([50, 1, 31], ...at(52)),
-    // Archon 5 lobbies to Legend 3 now: 3 stars.
+    // 1-20, -475 MMR, Archon 5 lobbies to Archon 4 now, 1 star down: the thrower.
     202: pubs(...at(45, 0), [160, 1, 45]),
-    // Divine 5 lobbies to Immortal: 1 star, more net wins than a1.
+    // 40-0, +1000 MMR, only 1 star (Divine 5 to Immortal): the sandbagger.
     203: pubs(...at(75), ...at(75)),
+    // 0-19: under MIN_RANKED, left out of both.
+    204: pubs(...at(30, 0, 19)),
   };
-  const ranks = new Map([["101", 53], ["202", 53], ["203", 80]]);
+  const ranks = new Map([["101", 53], ["202", 44], ["203", 80]]);
   const s = seasonAwards(games, { ranked, since: 100, ranks }).find((a) => a.key === "sandbagged");
-  assert.equal(s.player, "b2");
-  assert.deepEqual([s.from, s.to, s.climb, s.wins, s.losses], [45, 53, 3, 1, 5]);
-  assert.deepEqual(s.top.map((t) => [t.key, t.climb]), [["b2", 3], ["b3", 1], ["a1", 1]]);
+  assert.equal(s.player, "b3");
+  assert.deepEqual([s.from, s.to, s.climb, s.wins, s.losses, s.mmr], [75, 80, 1, 40, 0, 1000]);
+  assert.deepEqual(s.top.map((t) => [t.key, t.mmr]), [["b3", 1000], ["a1", 500]]);
+  const t = seasonAwards(games, { ranked, since: 100, ranks }).find((a) => a.key === "thrower");
+  assert.deepEqual([t.player, t.mmr, t.climb], ["b2", -475, -1]);
+  assert.deepEqual(t.top.map((r) => r.key), ["b2"]);
+  // Stars must agree: down in MMR but 3 stars up (Legend 3 now) is no thrower.
+  assert.equal(seasonAwards(games, { ranked, since: 100, ranks: new Map([...ranks, ["202", 53]]) }).find((a) => a.key === "thrower"), undefined);
   assert.equal(medalStars(80) - medalStars(75), 1);
-  // Without the ranked games, or nobody up: no award.
-  assert.equal(seasonAwards(games).find((a) => a.key === "sandbagged"), undefined);
-  assert.equal(seasonAwards(games, { ranked: { 203: ranked[203] }, since: 100, ranks: new Map([["203", 75]]) }).find((a) => a.key === "sandbagged"), undefined);
+  // Without the ranked games: neither. Nobody up: no sandbagger; nobody down: no thrower.
+  assert.equal(seasonAwards(games).find((a) => a.key === "sandbagged" || a.key === "thrower"), undefined);
+  assert.equal(seasonAwards(games, { ranked: { 202: ranked[202] }, since: 100, ranks }).find((a) => a.key === "sandbagged"), undefined);
+  assert.equal(seasonAwards(games, { ranked: { 203: ranked[203] }, since: 100, ranks }).find((a) => a.key === "thrower"), undefined);
 });
 
 test("upset award needs a result the model gave under 40%", () => {

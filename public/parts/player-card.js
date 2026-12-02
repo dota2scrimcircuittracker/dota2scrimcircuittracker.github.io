@@ -1,5 +1,6 @@
 // Shared Fantasy player cards, used by the picker, saved lineups, and tier list.
 import { esc } from "../core.js";
+import { readableName } from '../lib/nicknames.js';
 import { tagOf } from "../lib/team-tags.js";
 import { playerKey, mainAccount } from "../lib/stats.js";
 import { heroById, heroImg, heroVert, HERO_META } from "../lib/hero-meta.js";
@@ -130,7 +131,7 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
     // The owner's layout (lib/card-layout.js): their own name, which front parts show and where,
     // and the back's stats. Every stat is rendered; the layout picks which show, in what order.
     // A card name of its own first, then the nickname the player shows (lib/cosmetics-engine.js).
-    const nick = playerNickname(p.account) ?? ov?.cosmetics?.nickname ?? null;
+    const nick = playerNickname(p.account) ?? readableName(ov?.cosmetics?.nickname);
     const layout = equipment?.layout ?? null, cardName = layout?.name ?? nick ?? p.name;
     const nameShown = layout?.name != null ? esc(layout.name) : nick != null ? esc(nick) : nameHtml ?? esc(p.name);
     const part = (key, cls, html, tag = "span", extra = "") => {

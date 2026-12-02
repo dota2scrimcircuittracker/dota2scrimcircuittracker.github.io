@@ -43,7 +43,7 @@ export function finishLayersHtml(e) {
 }
 import { syncPackOfferClaims } from './bonus-offers.js';
 import { applyLayout } from './card-layout.js';
-import { setPlayerNickname } from './nicknames.js';
+import { setPlayerNickname, readableName } from './nicknames.js';
 
 export const COLLECTION_API='https://steam-auth.ad2lstats.workers.dev/cosmetics';
 let account=null, state=null, pending=null;
@@ -56,7 +56,7 @@ export function playerEquipment(id,fallback) {
 }
 export const collectionState=()=>state;
 // The nickname a player shows in place of their in-game name, or null (cosmetics-engine.js).
-export const playerNickname=id=>appearances.get(String(id))?.nickname??null;
+export const playerNickname=id=>readableName(appearances.get(String(id))?.nickname);
 export async function collectionAction(action,details={}) {
   const token=await steamIdToken();if(!token)throw new Error('Sign in with Steam to collect cards.');
   account=await steamAccount();
