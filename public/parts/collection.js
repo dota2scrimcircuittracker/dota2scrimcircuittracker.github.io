@@ -2,6 +2,7 @@ import { esc, fmt, SOURCES, allLoad, pageList, navigate } from '../core.js';
 import { readableName } from '../lib/nicknames.js';
 import { divisionTiers } from './tiers.js';
 import { steamAccount, steamLoginUrl, listCards } from '../lib/store.js';
+import { repaintDesign } from '../lib/card-repaint.js';
 import { CATALOG, DEFAULT_EQUIPMENT, PARTICLE_FINISHES, particleLayerHtml, hasParticleAmount, isFxBorder, collectionState, collectionAction, publicCollection, applyEquipment, cardRatings, galleryCards, myCardVotes, playerCards } from '../lib/cosmetics.js';
 import { isThemedPack, parsePack, themedLabel, oddsText, ODDS_ROWS } from '../lib/pack-types.js';
 import { TIERS, itemByKey } from '../lib/cosmetics-catalog.js';
@@ -159,7 +160,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
   } catch(e){say(e.message);}
   // Use the site's existing shared card, including its artwork choices and crop.
   if(!cardHtml) {
-    const existing=document.querySelector(`.ft-card[data-pick="${target}"]`);
+    const existing=document.querySelector(`.ft-card[data-pick="${target}"]:not([data-frozen])`);
     if(existing)cardHtml=existing.outerHTML;
     else {
       // Your record, heroes and team from every division's games and rosters, as on Fantasy.
@@ -648,7 +649,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
       else {frontStash=equipment;equipment=structuredClone(equipment.twin.design);side='back';}
       freshHistory();drawEditor();say(JSON.stringify(whole())===initialEquipment?'':'Unsaved card changes');return true;
     };
-    body.querySelector('[data-save]').onclick=async()=>{const data=await run('equip',{equipment:whole()},()=>{initialEquipment=JSON.stringify(whole());document.querySelectorAll(`.ft-card[data-pick="${own}"]:not(.ft-twin-b)`).forEach(c=>applyEquipment(c,c.dataset.designSlot!=null?(state.cardDesigns?.[Number(c.dataset.designSlot)]??state.equipment):state.equipment,c.dataset.playerName??name));});if(data){editorDrafts.delete(selectedSlot);const back=side==='back';side='front';frontStash=null;equipment=structuredClone(selectedEquipment());initialEquipment=JSON.stringify(equipment);if(back&&equipment.twin){frontStash=equipment;equipment=structuredClone(equipment.twin.design);side='back';freshHistory();}drawEditor();say(`Card ${selectedSlot+1} saved.`);}};
+    body.querySelector('[data-save]').onclick=async()=>{const data=await run('equip',{equipment:whole()},()=>{initialEquipment=JSON.stringify(whole());document.querySelectorAll(`.ft-card[data-pick="${own}"]:not(.ft-twin-b)`).forEach(c=>{const design=repaintDesign(c,state);if(design)applyEquipment(c,design,c.dataset.playerName??name);});});if(data){editorDrafts.delete(selectedSlot);const back=side==='back';side='front';frontStash=null;equipment=structuredClone(selectedEquipment());initialEquipment=JSON.stringify(equipment);if(back&&equipment.twin){frontStash=equipment;equipment=structuredClone(equipment.twin.design);side='back';freshHistory();}drawEditor();say(`Card ${selectedSlot+1} saved.`);}};
     body.querySelector('[data-reset]').onclick=()=>{Object.assign(equipment,{x:50,y:60,size:15,rotation:-7});syncControls();update();};
     // Read-only: every control off but Show the back, which only looks.
     if(!editable)body.querySelectorAll('input,select,button:not([data-layout-flip])').forEach(n=>n.disabled=true);
@@ -1168,6 +1169,8 @@ async function mountRatings(section,account,cardHtml) {
   for(const a of extra.reverse()) {
     const fig=document.createElement('figure');fig.className='card-arcana card-arcana-only';
     fig.innerHTML=`${cardHtml(a.design)}<figcaption>Arcana card</figcaption>${arcanaRarityHtml(a)}`;
+    // Frozen: a repaint of your saved designs (lib/card-repaint.js) leaves this card's own design alone.
+    fig.querySelectorAll('.ft-card').forEach(c=>{c.dataset.frozen='';});
     const first=box.querySelector(':scope>figure');if(first)first.before(fig);else box.append(fig);
     fitDesignCards(fig);
   }

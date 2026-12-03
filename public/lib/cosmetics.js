@@ -43,6 +43,7 @@ export function finishLayersHtml(e) {
 }
 import { syncPackOfferClaims } from './bonus-offers.js';
 import { applyLayout } from './card-layout.js';
+import { repaintDesign } from './card-repaint.js';
 import { setPlayerNickname, readableName } from './nicknames.js';
 
 export const COLLECTION_API='https://steam-auth.ad2lstats.workers.dev/cosmetics';
@@ -77,7 +78,7 @@ export async function collectionAction(action,details={}) {
   syncPackOfferClaims(state);
   appearances.set(String(account),cardAppearance(state));
   setPlayerNickname(account,shownNickname(state));
-  document.querySelectorAll(`.ft-card[data-pick="${account}"]`).forEach(card=>applyEquipment(card,card.dataset.designSlot!=null?(state.cardDesigns?.[Number(card.dataset.designSlot)]??state.equipment):state.equipment,shownNickname(state)??card.dataset.playerName??'Your Name'));
+  document.querySelectorAll(`.ft-card[data-pick="${account}"]`).forEach(card=>{const design=repaintDesign(card,state);if(design)applyEquipment(card,design,shownNickname(state)??card.dataset.playerName??'Your Name');});
   document.querySelectorAll(`.fantasy-tier-chip.open[data-expanded-account="${account}"]`).forEach(panel=>applyExpandedEquipment(panel,state.equipment,panel.dataset.playerName));
   dispatchEvent(new CustomEvent('collection-change',{detail:{state,account}}));
   return data;
