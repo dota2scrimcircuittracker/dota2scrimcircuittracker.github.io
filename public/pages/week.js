@@ -11,7 +11,7 @@ import { bestLaner, loading, errorBox, weekOfFn } from "../parts/lanes.js";
 import { upNextHtml } from "./standings.js";
 import { tagContext, gameTags, tagsHtml } from "../lib/gametags.js";
 import { plusSlot } from "../lib/hero-levels.js";
-import { announcedRole, postseasonRows, SEASON, isPostseason, CONFIRMED_FINAL } from "../lib/divisions.js";
+import { announcedRole, postseasonRows, SEASON, isPostseason, regularEndOf, CONFIRMED_FINAL } from "../lib/divisions.js";
 import { postseason } from "../lib/playoffs.js";
 import { fitRatings } from "../lib/predict.js";
 
@@ -102,8 +102,10 @@ export async function renderWeek(src, back = 0) {
   const weeks = [...new Set(games.map(weekOf))].sort((a, b) => b - a);
   // A league with nothing played since the group stage ended opens on week 9, the playoffs'
   // first week, with no series yet and the bracket.
-  const postStart = ad2l && !src.all && SEASON.regularEnd != null ? weekStart(new Date((SEASON.regularEnd + 86400) * 1000)).getTime() : null;
-  if (weeks.length && postStart != null && !weeks.some((w) => w >= postStart)) weeks.unshift(postStart + 7 * 864e5);
+  const regEnd = src.mini ? null : regularEndOf(ad2l);
+  const postStart = ad2l && !src.all && regEnd != null ? weekStart(new Date((regEnd + 86400) * 1000)).getTime() : null;
+  // (A finished league never gets that empty week.)
+  if (weeks.length && postStart != null && !src.past && !weeks.some((w) => w >= postStart)) weeks.unshift(postStart + 7 * 864e5);
   if (!weeks.length) {
     app.innerHTML = `${pageHead(src.kicker, "Content")}${nextBlock}<div class="panel empty"><strong>No games yet</strong>${src.empty}</div>`;
     return;
@@ -229,14 +231,16 @@ export async function renderWeek(src, back = 0) {
       `${teamLink(src, winner, m.winner === "a" ? m.team_a_id : m.team_b_id)} came back after ${teamLink(src, loser, m.winner === "a" ? m.team_b_id : m.team_a_id)} led by ${kg(s.thrown)} at ${s.thrown_minute}'`, null, "biggest_comeback"]);
   }
   // From week 8 (the first postseason week) on: the playoffs so far.
-  const showBracket = !!ad2l && !src.all && SEASON.regularEnd != null && weeks[back] >= postStart;
+  const showBracket = !!ad2l && !src.all && regEnd != null && weeks[back] >= postStart;
   const prow = showBracket ? postseasonRows(src.key, ad2l, postseason(ad2l.teams, ad2l.series, fitRatings(ad2l.teams, ad2l.series), { split: !!DIVISIONS[src.key]?.views && !src.view }).roles) : [];
   app.innerHTML = `
     <div class="week-top">
       ${pageHead(src.kicker, "Content", `Week of ${shortDate(start)} – ${shortDate(end)} · ${inWeek.length} game${inWeek.length === 1 ? "" : "s"}${src.ad2l ? " · drafts in pick/ban order" : ""}`)}
-      ${picker}
+      <div class="week-right">
+        ${picker}
+        <div class="week-nav">${navBtn(back - 1, "← Later week", back > 0)}${navBtn(back + 1, "Earlier week →", back < weeks.length - 1)}</div>
+      </div>
     </div>
-    <div class="week-nav">${navBtn(back - 1, "← Later week", back > 0)}${navBtn(back + 1, "Earlier week →", back < weeks.length - 1)}</div>
     ${items.length ? `<h2>${src.ad2l ? "Series" : "Games"} <span class="h-note">${items.length} this week · pick one</span></h2>
     ${body}` : `<div class="panel empty"><strong>No games this week yet</strong>PlayOn hasn't posted these series.</div>`}
     ${showBracket ? playoffsHtml(src, ad2l, prow) : ""}
@@ -262,7 +266,7 @@ function playoffsHtml(src, d, rows) {
   };
   return `${rows.length ? `<h2>Playoffs <span class="h-note">played and still to play</span></h2><ul class="po-rows">${rows.map(li).join("")}</ul>
     <p class="table-note">Series PlayOn hasn't posted yet are counted from their games.</p>` : ""}
-    <section class="wkb-box"><h2>Bracket <span class="h-note">results so far, no picks</span></h2><p class="table-note">A dashed box marks a match whose teams could still change.</p><div id="wk-bracket"></div></section>`;
+    <section class="wkb-box"><h2>Bracket <span class="h-note">results so far, no picks</span></h2><p class="table-note po-maybe-note">A dashed box marks a match whose teams could still change.</p><div id="wk-bracket"></div></section>`;
 }
 
 // The bracket from Predictions with only what has happened in it (parts/playoffs.js).

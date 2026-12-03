@@ -69,7 +69,7 @@ const CORE = [
     pick: true,
     enter: async (t) => {
       document.body.classList.add("tour-pick");
-      const hub = document.querySelector("#app .hub-list");
+      const hub = document.querySelector("#app .hub-season");
       if (visible(hub)) return hub;
       const btn = document.getElementById("league-btn");
       if (document.getElementById("league-menu").hidden) await t.click(btn);

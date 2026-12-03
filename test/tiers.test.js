@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { tierList, tierModel, tierModels, rankLabel, ratingOf, MIN_GAMES, K_PRIOR, K_SPEED, TIERS, VERSIONS, LIVE } from "../public/lib/tiers.js";
+import { tierList, tierModel, tierModels, rankLabel, ratingOf, playerTier, MIN_GAMES, K_PRIOR, K_SPEED, TIERS, VERSIONS, LIVE } from "../public/lib/tiers.js";
+import { miniWeight } from "../public/lib/minis.js";
 import { parseDuration } from "../public/lib/validate.js";
 
 const game = (id = 1) => {
@@ -287,4 +288,54 @@ test("playoff is the default and the pre-playoff model remains selectable", () =
     assert.ok(Math.abs(p.score - (p.stat_points * p.mult.survival * p.mult.consistency * p.mult.opponents + p.win_points + p.podium.points)) < 1e-9);
   }
   assert.notDeepEqual(byName(current), byName(previous));
+});
+
+// ---------- weighted games (a profile's All leagues rating: past minis count for less) ----------
+
+const listed = (list, key) => [...list.tiers.flatMap((t) => t.players), ...list.unranked].find((p) => p.key === key);
+
+test("playerTier with every game at weight 1 rates a player as the tier list does", () => {
+  const ms = games(6, (g, i) => { g.players[0].kills += i; g.players[0].hero_damage += 500 * i; });
+  const model = tierModel(ms), list = tierList(ms, { model });
+  const fromList = listed(list, "player 1");
+  const p = playerTier(ms, "player 1", { model, podium: fromList.podium ?? null });
+  assert.ok(Math.abs(p.score - fromList.score) < 1e-9, `${p.score} vs ${fromList.score}`);
+  assert.equal(p.rating, fromList.rating);
+  assert.equal(p.tier, fromList.tier);
+  assert.equal(p.games, 6);
+  assert.equal(p.raw_games, 6);
+});
+
+test("a down-weighted game counts as part of a game, toward minGames too", () => {
+  const ms = games(6), model = tierModel(ms);
+  // 2 full games + 4 at a quarter = 3 games' worth: ranked at minGames 3.
+  const three = playerTier(ms.map((m, i) => (i < 2 ? m : { ...m, weight: 0.25 })), "player 1", { model, minGames: 3 });
+  assert.equal(three.raw_games, 6);
+  assert.equal(three.games, 3);
+  assert.ok(three.tier);
+  // 1 full game + 5 at a quarter = 2.25: not ranked.
+  const short = playerTier(ms.map((m, i) => (i < 1 ? m : { ...m, weight: 0.25 })), "player 1", { model, minGames: 3 });
+  assert.equal(short.games, 2.25);
+  assert.equal(short.tier, null);
+});
+
+test("a game moves a stat more the more it counts", () => {
+  // Varied games, so the league reference has a spread (identical copies score every z as 0).
+  const base = games(6, (g, i) => g.players.forEach((p, j) => { p.kills += (i * (j + 1)) % 5; p.assists += (i + 2 * j) % 4; p.hero_damage += 700 * ((i + j) % 4); }));
+  const model = tierModel(base);
+  // One game where player 1 has far more assists than usual, at different weights.
+  const big = game(99);
+  big.players[0].assists += 12;
+  const assists = (ms) => playerTier(ms, "player 1", { model, minGames: 1 }).roles[0].stats.find((x) => x.metric === "assists").score;
+  const none = assists(base), light = assists([...base, { ...big, weight: 0.2 }]), full = assists([...base, { ...big, weight: 1 }]);
+  assert.ok(full > light, `${full} > ${light}`);
+  assert.ok(light > none, `${light} > ${none}`);
+});
+
+test("a mini game counts half a game when new and less each year", () => {
+  const m = { drafted: "2026-04-15" }, at = Date.parse("2026-04-15T00:00:00Z"), year = 365.25 * 86400e3;
+  assert.equal(miniWeight(m, at), 0.5);
+  assert.ok(Math.abs(miniWeight(m, at + year) - 0.35) < 1e-9);
+  assert.ok(Math.abs(miniWeight(m, at + 2 * year) - 0.245) < 1e-9);
+  assert.equal(miniWeight(m, at - year), 0.5); // before the auction: never more than half
 });

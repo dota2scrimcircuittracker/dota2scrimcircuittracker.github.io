@@ -124,12 +124,16 @@ if (typeof document !== "undefined" && !window.__bdWired) {
 
 // The expanded card: every point of the score (stat by stat, then what each multiplier adds or
 // takes away), the rating, and each series.
+// Game and win counts: whole numbers as they are; weighted counts (a profile's All leagues
+// rating, where a past mini's game counts for less) to one decimal.
+const n1 = (x) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
+
 export function tierBreakdown(src, p) {
   // A player with games at several positions gets a tab per position (opening on their main one):
   // the same breakdown for just the games at that position.
   if (!(p.by_pos?.length > 1)) return breakdown(src, p, "");
   const sub = p.by_pos.find((q) => q.pos === tierTab.get(p.key)) ?? p.by_pos.find((q) => q.pos === p.pos) ?? p.by_pos[0];
-  const tab = (q) => `<button type="button" class="seg${q === sub ? " on" : ""}" data-key="${esc(p.key)}" data-tab="${q.pos}">Pos ${q.pos} <small>(${q.games} game${q.games === 1 ? "" : "s"})</small></button>`;
+  const tab = (q) => `<button type="button" class="seg${q === sub ? " on" : ""}" data-key="${esc(p.key)}" data-tab="${q.pos}">Pos ${q.pos} <small>(${n1(q.games)} game${q.games === 1 ? "" : "s"})</small></button>`;
   const tabs = `<div class="row segs bd-tabs">${[...p.by_pos].sort((a, b) => b.games - a.games || a.pos - b.pos).map(tab).join("")}</div>`;
   return breakdown(src, sub, tabs);
 }
@@ -165,7 +169,7 @@ function breakdown(src, p, tabs) {
       <td>${METRIC_FMT[s.metric](s.value)}</td><td class="bd-dim bd-wide">${METRIC_FMT[s.metric](s.avg)}</td>
       <td class="bd-100"><b>${Math.round(s.score)}</b>${meter(s.score)}</td><td class="bd-dim">${Math.round(s.share * 100)}%</td></tr>`;
   const roleHead = (r) => p.roles.length > 1
-    ? `<tr class="bd-role"><td class="l" colspan="5">As ${typeof r.unit === "number" ? `pos ${r.unit}` : r.role} · ${r.games} of ${p.games} games</td></tr>` : "";
+    ? `<tr class="bd-role"><td class="l" colspan="5">As ${typeof r.unit === "number" ? `pos ${r.unit}` : r.role} · ${n1(r.games)} of ${n1(p.games)} games</td></tr>` : "";
   const rows = p.roles.map((r) => roleHead(r) + sortStats(r.stats, ptsOf).map(statRow).join("")).join("");
   const main = p.roles[0];
   const multRow = (k, label, theirs, sub, of100) => `<tr class="bd-mult">
@@ -181,10 +185,10 @@ function breakdown(src, p, tabs) {
   const series = p.series.map((s) => `<div class="bd-series">
       <span class="bd-date">${s.time ? esc(new Date(s.time * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" })) : ""}</span>
       <span class="bd-vs">${s.vs ? `vs ${teamLink(src, s.vs)}` : "—"}${s.pos != null ? (s.pos !== p.pos ? ` <em>as pos ${s.pos}</em>` : "") : s.role !== p.role ? ` <em>as ${s.role}</em>` : ""}${gameLinks(s)}</span>
-      <span class="bd-wl">${s.wins}–${s.games - s.wins}</span>
+      <span class="bd-wl">${s.raw_wins ?? s.wins}–${(s.raw_games ?? s.games) - (s.raw_wins ?? s.wins)}</span>
       ${meter(s.points ?? 0)}<span class="bd-spts">${s.points == null ? "—" : s.points.toFixed(1)}</span>
       <span class="bd-opp">×${(s.opp ?? 1).toFixed(2)}</span><b>${s.score == null ? "—" : s.score.toFixed(1)}</b></div>`).join("");
-  const seriesAvg = `<div class="bd-series bd-series-avg"><span></span><span class="bd-vs">Season, weighted by games</span><span class="bd-wl">${p.wins}–${p.games - p.wins}</span>
+  const seriesAvg = `<div class="bd-series bd-series-avg"><span></span><span class="bd-vs">Season, weighted by games</span><span class="bd-wl">${n1(p.wins)}–${n1(p.games - p.wins)}</span>
       <span></span><span class="bd-spts">${p.stat_points.toFixed(1)}</span><span class="bd-opp">×${p.mult.opponents.toFixed(2)}</span><b>${(p.score_base ?? p.score).toFixed(1)}</b></div>`;
   const m = p.mult;
   // The curve row: rating − score as shown, so score + this row = the rating exactly.
@@ -209,7 +213,7 @@ function breakdown(src, p, tabs) {
       ${series}${seriesAvg}</div>
     </div>
     <div class="bd-right">
-    <h4>Stats <small>${p.games} games, against the same position</small></h4>
+    <h4>Stats <small>${n1(p.games)} games, against the same position</small></h4>
     <table class="bd-table">
       <thead><tr><th scope="col" class="l">${sortBtn("name", "Stat")}</th><th scope="col">Theirs</th><th scope="col" class="bd-wide">Pos. avg${info("tm_avg")}</th><th scope="col">${sortBtn("score", "0–100")}${tierInfo("tm_stat100", p.version)}</th><th scope="col">${sortBtn("pts", "Points")}${info("tm_points")}</th></tr></thead>
       <tbody>${rows}
@@ -220,7 +224,7 @@ function breakdown(src, p, tabs) {
           ? multRow("consistency", "Consistency", `${p.top_hits} of ${p.series_points.length}`, `series ${Math.round(p.top_cut)}+ (top 40%)`, p.consistency)
           : multRow("consistency", "Consistency", p.spread != null ? `±${p.spread.toFixed(1)}` : "—", `${p.series_points.length} series`, p.consistency)}
         ${multRow("opponents", "Opponents", `${Math.round(p.opp_rate * 100)}%`, VERSIONS[p.version ?? LIVE]?.opponents_by === "rating" ? "opp. strength" : "opp. win %", null)}
-        ${multRow("winning", "Winning", `${p.wins}–${p.games - p.wins}`, `${Math.round(p.win_shrunk * 100)}% adj.${p.win_minutes ? `<br>${Math.round(p.win_minutes)}-min wins` : ""}`, p.winning)}
+        ${multRow("winning", "Winning", `${n1(p.wins)}–${n1(p.games - p.wins)}`, `${Math.round(p.win_shrunk * 100)}% adj.${p.win_minutes ? `<br>${Math.round(p.win_minutes)}-min wins` : ""}`, p.winning)}
         ${p.podium ? `<tr class="bd-mult"><td class="l">Stat podium${tierInfo("tm_podium", p.version)}</td>
           <td class="wrap">${podPlaces ? `<small class="bd-raw">${podPlaces}</small>` : "—"}</td><td class="bd-wide"></td><td class="bd-100"></td>
           <td class="bd-pts">${Number(podShown) > 0 ? `+${podShown}` : "0.0"}</td></tr>` : ""}

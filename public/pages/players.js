@@ -94,7 +94,7 @@ function leadersSection(src, allRows) {
         <div class="ld-rows reveal">${mid.map(row).join("")}${spillRow}</div>
       </div>` : "";
     el.querySelector(".ld-lists").innerHTML = `${band("top", stat.low ? "Top 3 · fewest" : "Top 3", top, top_spill)}${midBand}${band("bottom", stat.low ? "Bottom 3 · most" : "Bottom 3", bottom, bottom_spill)}`;
-    el.querySelector(".ld-note").textContent = `${ranked.length} ${{ all: "players", core: "cores", support: "supports" }[role[0]] ?? `pos ${role[0]} players`} with ${floorOf(src)}+ games${stat.map ? " and replays" : ""}${role[0] === "all" ? "" : ", by the position each plays most"}.${src.ad2l ? overall ? ` Badges: top or bottom 3 across all ${LEAGUE_COUNT} AD2L leagues (${pool.length} players).` : " Loading the other leagues…" : ""}`;
+    el.querySelector(".ld-note").textContent = `${ranked.length} ${{ all: "players", core: "cores", support: "supports" }[role[0]] ?? `pos ${role[0]} players`} with ${floorOf(src)}+ games${stat.map ? " and replays" : ""}${role[0] === "all" ? "" : ", by the position each plays most"}.${src.ad2l && !src.past ? overall ? ` Badges: top or bottom 3 across all ${LEAGUE_COUNT} AD2L leagues (${pool.length} players).` : " Loading the other leagues…" : ""}`;
   };
   const html = `<h2 id="stat-leaders">Stat leaders${info("stat_leaders")}</h2>
     <div id="leaders">
@@ -108,7 +108,7 @@ function leadersSection(src, allRows) {
     const role = document.getElementById("ld-role");
     if (role) role.onchange = () => { leaderRole = role.value; draw(); };
     draw();
-    overallStats(src).then((o) => { overall = o; if (o) draw(); else if (src.ad2l) { const n = document.querySelector("#leaders .ld-note"); if (n) n.textContent += " (the other leagues couldn't be loaded)"; } });
+    if (!src.past) overallStats(src).then((o) => { overall = o; if (o) draw(); else if (src.ad2l) { const n = document.querySelector("#leaders .ld-note"); if (n) n.textContent += " (the other leagues couldn't be loaded)"; } });
   };
   return { html, draw: wire };
 }

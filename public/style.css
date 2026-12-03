@@ -225,6 +225,16 @@ body[data-league]:not([data-league="scrim"]) .league-btn:hover, body[data-league
 .league-menu a.current { border-left-color: var(--lc); background: rgba(var(--lc-rgb), .14); }
 .league-menu b { display: block; font: 800 18px/1.1 var(--display); text-transform: uppercase; letter-spacing: .04em; color: var(--lc); }
 .league-menu span { display: block; font-size: 12px; color: var(--dust); margin-top: 3px; }
+/* Waterfall: each AD2L season, and the minis, fold under a heading (app.js menuGroup). */
+.league-menu { max-height: calc(100vh - 90px); overflow-y: auto; }
+.league-menu .lm-group { margin-top: 6px; }
+.league-menu .lm-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 9px 10px; font: 600 12px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dust); border-top: 1px solid var(--seam); }
+.league-menu .lm-group > summary::-webkit-details-marker { display: none; }
+.league-menu .lm-group > summary::before { content: ""; width: 0; height: 0; border-left: 5px solid currentColor; border-top: 4px solid transparent; border-bottom: 4px solid transparent; transition: transform .15s; }
+.league-menu .lm-group[open] > summary::before { transform: rotate(90deg); }
+.league-menu .lm-group > summary:hover, .league-menu .lm-group[open] > summary { color: var(--bone); }
+.league-menu .lm-group > a { margin-left: 12px; }
+.league-menu .lm-group > a[data-league="all"] { margin-top: 6px; }
 /* Each AD2L division's colours (accent, brand mark, menu, search chip, both themes) come from
    public/lib/divisions.js: app.js adds them as a <style> at start. */
 .div-badge {
@@ -495,6 +505,105 @@ h1 { font: 900 clamp(44px, 7vw, 84px)/.9 var(--display); text-transform: upperca
 .hub-all:hover { background: rgba(var(--bone-rgb), .06); transform: translateY(-2px); text-decoration: none; }
 .hub-all b { display: block; font: 800 24px/1 var(--display); text-transform: uppercase; letter-spacing: .04em; }
 .hub-all span { display: block; margin-top: 6px; font: 600 12px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dust); }
+/* Home page (app.js renderHub): one column of full-width cards, all the width of Gallery. The
+   AD2L season and the minis fold open in place; their underline runs through their leagues' colours. */
+.hub-rows { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 750px; }
+.hub-rows > .hub-all { max-width: none; }
+.hub-scrim::after { background: var(--jade); }
+.hub-scrim b { color: var(--jade); }
+.hub-wrapped::after { background: var(--gold); }
+.hub-wrapped b { color: var(--gold); }
+.hub-group { position: relative; background: var(--stone-2); border: 1px solid var(--seam-2); }
+.hub-group::after { content: ""; position: absolute; left: -1px; right: -1px; bottom: -1px; height: 3px; background: var(--hg-line); }
+.hub-group > summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px 20px 21px; transition: background .15s; }
+.hub-group > summary::-webkit-details-marker { display: none; }
+.hub-group > summary:hover { background: rgba(var(--bone-rgb), .06); }
+.hub-group[open] > summary { border-bottom: 1px solid var(--seam-2); }
+.hg-text b { display: block; font: 800 24px/1 var(--display); text-transform: uppercase; letter-spacing: .04em; color: var(--bone); }
+.hg-text span { display: block; margin-top: 6px; font: 600 12px/1.4 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dust); }
+.hg-chev { flex: none; width: 9px; height: 9px; border-right: 2px solid var(--dust); border-bottom: 2px solid var(--dust); transform: translateY(-3px) rotate(45deg); transition: transform .2s; }
+.hub-group[open] > summary .hg-chev { transform: translateY(2px) rotate(-135deg); }
+.hub-group > summary:hover .hg-chev { border-color: var(--bone); }
+/* A season's state (app.js renderHub chip): a small pill above its title. */
+.hg-text .hg-tag { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 8px; padding: 3px 9px 2px; border: 1px solid currentColor; border-radius: 999px; font: 700 10px/1.3 var(--mono); font-style: normal; letter-spacing: .14em; text-transform: uppercase; }
+.hg-tag-live { color: var(--jade); background: rgba(var(--jade-rgb), .1); }
+/* The dot, and a ring that grows and fades behind it (transform and opacity only, so it never repaints). */
+.hg-tag-live { position: relative; }
+.hg-tag-live::before, .hg-tag-live::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.hg-tag-live::after { position: absolute; left: 9px; top: calc(50% - 2.5px); opacity: .6; animation: hg-pulse 2.4s ease-out infinite; }
+@keyframes hg-pulse { 70%, to { transform: scale(3); opacity: 0; } }
+.hg-tag-next { color: var(--gold); background: rgba(232, 182, 76, .08); border-style: dashed; }
+.hg-tag-done { color: var(--dust); background: rgba(var(--bone-rgb), .04); }
+@media (prefers-reduced-motion: reduce) { .hg-tag-live::after { animation: none; opacity: 0; } }
+/* A season folded inside the AD2L group: smaller title, tighter padding. */
+.hub-group .hub-group > summary { padding: 14px 16px 17px; }
+.hub-group .hub-group .hg-text b { font-size: 20px; }
+.hub-group .hub-group .hg-text span { font-size: 11px; }
+.hub-group-body { display: flex; flex-direction: column; gap: 10px; padding: 16px 16px 22px; }
+/* margin/white-space: phones give nav rows a -16px bleed and nowrap; inside a card they must sit flush and wrap. */
+.hub-group-body .hub-list { max-width: none; margin: 0; }
+.hub-group-body .hub-list a { flex: 1 1 150px; min-width: 0; padding: 16px 10px; }
+.hub-group-body .hub-list span { white-space: normal; line-height: 1.3; }
+.hub-group-body .hub-list b { font-size: 21px; }
+.hub-group-body .hub-inner { max-width: none; padding: 14px 14px 17px; }
+.hub-group-body .hub-inner b { font-size: 20px; }
+@media (max-width: 560px) {
+  .hub-group-body { padding: 12px 10px 18px; gap: 8px; }
+  .hub-group-body .hub-list { gap: 8px; }
+  .hub-group-body .hub-list a { flex-basis: 120px; padding: 14px 6px; }
+  .hub-group-body .hub-list b { font-size: 18px; }
+}
+/* Home page colour: every main card tinted in its own colours (--card-rgb, or a group's --hg-tint
+   from its leagues), lifting with a coloured glow and a sheen sweeping across on hover. */
+.hub-rows > .hub-all, .hub-group { --card-rgb: 239, 231, 218; --sheen: linear-gradient(105deg, transparent 38%, rgba(255, 255, 255, .09) 50%, transparent 62%); }
+.hub-rows > .hub-all {
+  background: linear-gradient(135deg, rgba(var(--card-rgb), .2), rgba(var(--card-rgb), .05) 65%), var(--stone-2);
+  border-color: rgba(var(--card-rgb), .3); transition: transform .15s, box-shadow .25s;
+}
+.hub-rows > .hub-all:hover { box-shadow: 0 16px 36px -16px rgba(var(--card-rgb), .6); }
+.hub-group { background: var(--hg-tint), var(--stone-2); transition: box-shadow .25s; }
+/* The hover sheen: a pseudo-element slid across with transform (composited), so hovering a card
+   doesn't repaint its whole background on every frame the way an animated background-position did.
+   The card clips it; its underline (::after) sits inside the border so the clip keeps it whole. */
+.hub-rows > .hub-all, .hub-group > summary { position: relative; overflow: hidden; isolation: isolate; }
+.hub-rows > .hub-all::after { left: 0; right: 0; bottom: 0; }
+.hub-rows > .hub-all::before, .hub-group > summary::before { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none; background: var(--sheen); transform: translateX(-100%); transition: transform .8s ease; }
+.hub-rows > .hub-all:hover::before, .hub-group > summary:hover::before { transform: translateX(100%); }
+.hub-group:hover { box-shadow: 0 16px 36px -18px rgba(232, 182, 76, .45); }
+.hub-group[open] .hub-group-body { background: rgba(12, 11, 10, .35); }
+.hub-scrim { --card-rgb: var(--jade-rgb); }
+.hub-wrapped { --card-rgb: 232, 182, 76; }
+.hub-wrapped b { text-shadow: 0 0 18px rgba(232, 182, 76, .45); }
+.hub-gallery { --card-rgb: 165, 139, 255; }
+.hub-rows > .hub-gallery { background: linear-gradient(100deg, #3cc6c62a, #ef6b732a, #9bd34a24, #ff9a3c2a, #5aa9e62a, #e8b64c2a, #a58bff2e), var(--stone-2); }
+/* League cards inside a group: tinted in the league's own colour. */
+.hub-group-body .hub-list a { background: linear-gradient(160deg, rgba(var(--lc-rgb), .2), rgba(var(--lc-rgb), .04) 75%), var(--stone-2); }
+.hub-group-body .hub-list a:hover { background: linear-gradient(160deg, rgba(var(--lc-rgb), .32), rgba(var(--lc-rgb), .08) 75%), var(--stone-2); box-shadow: 0 10px 24px -12px rgba(var(--lc-rgb), .7); }
+.hub-group-body .hub-inner { background: linear-gradient(135deg, rgba(var(--bone-rgb), .1), rgba(var(--bone-rgb), .02)), var(--stone-2); }
+html.light .hub-group[open] .hub-group-body { background: rgba(255, 255, 255, .35); }
+
+/* Home page backdrop (app.js hubBackdrop): two colour glows drifting, and a faint tilted wall of
+   hero art sliding slowly past, faded out in the middle so the cards stay easy to read. */
+.hub-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.hub-bg::before, .hub-bg::after { content: ""; position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: .2; animation: hub-orb 28s ease-in-out infinite alternate; }
+.hub-bg::before { top: -30vmax; left: -25vmax; background: radial-gradient(circle, #5aa9e6 0, #a58bff 30%, transparent 65%); }
+.hub-bg::after { bottom: -35vmax; right: -25vmax; background: radial-gradient(circle, #ff9a3c 0, #ef6b73 30%, transparent 65%); animation-delay: -14s; }
+/* The fade-out mask sits on a wrapper that never moves, and the wall has no filter: a masked,
+   filtered layer bigger than the screen was being re-composited on every frame of the drift. */
+.hub-wall-mask { position: absolute; inset: 0; -webkit-mask-image: radial-gradient(ellipse 42% 48% at 50% 46%, transparent 35%, #000 100%); mask-image: radial-gradient(ellipse 42% 48% at 50% 46%, transparent 35%, #000 100%); }
+.hub-wall {
+  position: absolute; inset: -25% -15%; display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; align-content: start;
+  transform: rotate(-9deg); opacity: .14; will-change: transform;
+  animation: hub-drift 120s linear infinite alternate;
+}
+.hub-wall img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
+@keyframes hub-drift { from { transform: rotate(-9deg) translate3d(0, 0, 0); } to { transform: rotate(-9deg) translate3d(-7%, -10%, 0); } }
+@keyframes hub-orb { to { transform: translate3d(14vmax, 10vmax, 0); } }
+.hub-bg::before, .hub-bg::after { will-change: transform; }
+html.light .hub-wall { opacity: .1; }
+html.light .hub-bg::before, html.light .hub-bg::after { opacity: .12; }
+@media (max-width: 560px) { .hub-wall { grid-template-columns: repeat(4, 1fr); gap: 8px; inset: -20% -40%; } }
+@media (prefers-reduced-motion: reduce) { .hub-wall, .hub-bg::before, .hub-bg::after { animation: none; } .hub-rows > .hub-all, .hub-group > summary, .hub-rows > .hub-all::before, .hub-group > summary::before { transition: none; } }
 .page-head p { max-width: 68ch; color: var(--dust); margin: 14px 0 0; }
 h2 {
   font: 800 22px/1 var(--display); text-transform: uppercase; letter-spacing: .06em;
@@ -935,7 +1044,7 @@ a.team-link:hover, span.team-link:hover, span.team-link:focus-visible { color: v
 .sos-sq.bye:hover { outline: 1px dashed rgba(var(--jade-rgb), .7); outline-offset: -1px; }
 
 /* standings: highlight cards, tabs, model rating, up-next odds */
-.st-cards { margin-bottom: 26px; }
+.st-cards { margin-top: 26px; }
 .st-rating { display: inline-flex; align-items: center; gap: 8px; }
 .st-track { width: 48px; height: 6px; background: var(--seam); position: relative; }
 .st-track i { position: absolute; top: 0; bottom: 0; }
@@ -951,9 +1060,11 @@ a.team-link:hover, span.team-link:hover, span.team-link:focus-visible { color: v
 @media (max-width: 760px) { .st-next { grid-template-columns: 1fr; text-align: center; } .st-next .fx-team { text-align: center; } }
 
 /* week picker: every week, top right of the Weekly page */
-.week-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px 40px; flex-wrap: wrap; margin-bottom: 28px; }
+.week-top { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px 40px; flex-wrap: wrap; margin-bottom: 18px; }
 .week-top .page-head { margin-bottom: 0; }
 .week-pick { max-width: min(100%, 760px); }
+.week-right { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; max-width: min(100%, 760px); }
+.week-right .week-nav { margin: 0; }
 .week-pick-label { font: 600 12px/1 var(--mono); letter-spacing: .22em; text-transform: uppercase; color: var(--dim); margin-bottom: 8px; text-align: right; }
 .week-chips { display: grid; grid-template-columns: repeat(var(--week-cols, 8), minmax(72px, 1fr)); gap: 6px; }
 .week-chip {
@@ -969,6 +1080,7 @@ a.team-link:hover, span.team-link:hover, span.team-link:focus-visible { color: v
 .week-chip.on .wd, .week-chip.on .wc { color: var(--on-accent); }
 @media (max-width: 760px) {
   .week-pick { max-width: 100%; }
+  .week-right { max-width: 100%; width: 100%; align-items: stretch; }
   .week-pick-label { text-align: left; }
   .week-chips { display: flex; justify-content: flex-start; flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
   .week-chip { flex: none; }
@@ -2834,6 +2946,10 @@ button.ga-go:hover:not(:disabled) { background: var(--accent); color: var(--on-a
 .pp-hero-img { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 14px; border: 1px solid var(--seam-2); box-shadow: 0 18px 40px -18px #000; }
 @media (max-width: 760px) { .pp-hero-img { width: 96px; } }
 .pp-row .pp-sub { margin: 0 0 16px; color: var(--dust); max-width: none; }
+/* Player profile: All leagues / this league only (pages/player.js scopeBar). */
+.pp-row .pp-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: -6px 0 16px; }
+.pp-row .pp-scope .segs { margin: 0; }
+.pp-row .pp-scope-note { color: var(--dust); font-size: 12px; max-width: 70ch; }
 .pp-row .pp-follows { display: flex; gap: 14px; margin: 0 0 16px; color: var(--dust); font-size: 14px; }
 .pp-row .pp-follows strong { color: var(--bone); font-variant-numeric: tabular-nums; }
 .pp-row .pp-tabs { margin-left: auto; }
@@ -3526,7 +3642,8 @@ html.light .foot a.discord-join { color: #3c46c2; }
 .kofi-join span {
   background: linear-gradient(90deg, #ff8fd0, #b9a6ff, #6ff0f0, #f2ef8f, #ff8fd0) 0 0 / 120% 100% repeat-x;
   -webkit-background-clip: text; background-clip: text; color: transparent;
-  animation: kofi-holo 4s linear infinite;
+  /* Clipped to the text, so every step is a repaint: 10 a second, and none off screen (lib/card-motion.js). */
+  animation: kofi-holo 4s steps(40) infinite;
 }
 @keyframes kofi-holo { to { background-position: 120% 0; } }
 @media (prefers-reduced-motion: reduce) { .kofi-join span { animation: none; } }
@@ -3861,8 +3978,13 @@ figure.chart .sk-multi.big circle { stroke: var(--gold); stroke-width: 2; }
 .po-settled b, .po-heroic b { color: var(--bone); }
 /* Bracket (parts/playoffs.js grid): equal rows, a match centred on the rows it spans, lines from
    the matches that feed it: a stub out of each, a rail joining them, a line into the match. */
-.po-br-wrap { overflow-x: auto; padding-bottom: 6px; }
-.po-br { --cw: 176px; --g: 28px; --line: color-mix(in srgb, var(--bone) 35%, var(--seam)); display: grid; grid-template-columns: 22px repeat(var(--cols), var(--cw)); grid-template-rows: auto repeat(var(--rows), minmax(26px, 1fr)); column-gap: var(--g); width: max-content; }
+/* The bracket sizes its columns to the box it's in (between --cw-min and --cw-max), so it fits
+   without scrolling on a desktop screen. When it still doesn't fit, its right edge fades until
+   it's scrolled to the end (Chrome's scroll timeline; elsewhere no fade). */
+@property --po-fade { syntax: "<length>"; inherits: false; initial-value: 0px; }
+@keyframes po-fade { from, 90% { --po-fade: 48px; } to { --po-fade: 0px; } }
+.po-br-wrap { overflow-x: auto; padding-bottom: 6px; container-type: inline-size; mask-image: linear-gradient(to right, #000 calc(100% - var(--po-fade)), transparent); animation: po-fade linear both; animation-timeline: scroll(self inline); }
+.po-br { --g: 28px; --cw: clamp(var(--cw-min, 150px), (100cqw - 22px - var(--cols) * var(--g)) / var(--cols), var(--cw-max, 200px)); --line: color-mix(in srgb, var(--bone) 35%, var(--seam)); display: grid; grid-template-columns: 22px repeat(var(--cols), var(--cw)); grid-template-rows: auto repeat(var(--rows), minmax(26px, 1fr)); column-gap: var(--g); width: max-content; }
 .po-wk { grid-row: 1; margin-bottom: 8px; font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); }
 .po-wk span { display: block; color: var(--dust); letter-spacing: .04em; }
 .po-lbl { grid-column: 1; writing-mode: vertical-rl; transform: rotate(180deg); text-align: center; font: 600 12px var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dust); }
@@ -3882,7 +4004,7 @@ figure.chart .sk-multi.big circle { stroke: var(--gold); stroke-width: 2; }
 .po-m.gf { border-color: var(--accent); }
 .po-m.is-bye { opacity: .55; }
 .po-mh { padding: 5px 8px; font: 600 12px/1.3 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); border-bottom: 1px solid var(--seam); }
-.po-slot { display: flex; gap: 8px; align-items: center; padding: 5px 8px; font-size: 13px; color: var(--dust); overflow-wrap: anywhere; }
+.po-slot { display: flex; gap: 8px; align-items: center; padding: 5px 8px; font-size: 13px; color: var(--dust); overflow-wrap: break-word; }
 .po-slot.win { color: var(--bone); font-weight: 600; background: rgba(var(--jade-rgb), .1); }
 .po-slot.win a { color: inherit; }
 .po-seed { flex: 0 0 auto; min-width: 14px; white-space: nowrap; font: 600 12px var(--mono); color: var(--dim); text-align: right; }
@@ -5314,7 +5436,9 @@ dialog.fp-modal { width: min(760px, 94vw); }
   box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 14px 34px rgba(0, 0, 0, .35); }
 .wkb-box > h2 { margin-top: 0; }
 :is(.wkb-box, .po-final) .po-br-wrap { padding: 6px 6px 10px; }
-:is(.wkb-box, .po-final) .po-br { --cw: 210px; --g: 44px; }
+:is(.wkb-box, .po-final) .po-br { --cw-max: 240px; --g: 24px; }
+:is(.wkb-box, .po-final) .po-mh { font-size: 11px; letter-spacing: .02em; }
+:is(.wkb-box, .po-final) .po-slot { gap: 6px; padding-inline: 7px; font-size: 12.5px; }
 :is(.wkb-box, .po-final) .po-wk { margin: 0 0 12px; text-align: center; padding: 5px 8px; border: 1px solid var(--seam); border-radius: 4px; background: color-mix(in srgb, var(--bone) 4%, transparent); }
 :is(.wkb-box, .po-final) .po-lbl { padding: 0 4px; }
 :is(.wkb-box, .po-final) .po-m { position: relative; border: 1px solid color-mix(in srgb, var(--bone) 28%, var(--seam)); border-radius: 6px; background: var(--stone); box-shadow: 0 3px 10px rgba(0, 0, 0, .3); }
@@ -5331,11 +5455,8 @@ dialog.fp-modal { width: min(760px, 94vw); }
    nothing but played matches, and the footer says who won, so its "played" tag goes. */
 .wkb-box .po-slot { padding-block: 4px; }
 .wkb-box .po-slot .team-link { min-width: 0; }
-.wkb-box .po-slot .team-link > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wkb-box .po-mh { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.wkb-box .po-m.gf .po-mh { white-space: normal; }
+.wkb-box .po-slot .team-link > span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; line-height: 1.25; }
 :is(#wk-bracket, #st-bracket) .po-who.played { display: none; }
-@media (min-width: 1500px) { .wkb-box .po-br { --cw: 240px; } }
 :is(.wkb-box, .po-final) .po-maybe { padding: 4px 8px 6px; font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); border-top: 1px dashed var(--accent); }
 
 /* Fantasy table tab (pages/fantasy.js mountFantasyTable) */
@@ -5896,3 +6017,173 @@ dialog.sk-layer-dlg { width: min(1180px, calc(100vw - 32px)); }
 .sk-frame-fx[hidden] { display: none; }
 .sk-frame-fx > .sk-title { font-size: 11px; letter-spacing: .1em; text-transform: uppercase; margin-right: 4px; }
 .sk-frame-fx label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+/* ---------- A past mini's Draft page (pages/auction.js) ---------- */
+/* Two kinds of block, told apart at a glance: charts (.au-plot) sit in a dark plotted panel with a grid
+   and a league-coloured edge; tables (.au-ledger) and teams (.au-team) sit on plain cards with a coloured top rule. */
+#app .cards.au-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; border-top: 3px solid var(--accent); border-bottom: 1px solid var(--seam-2); }
+#app .au-tiles .card { border-radius: 0; }
+.cards.au-tiles .card { background: none; border: 0; border-radius: 0; border-left: 1px solid var(--seam-2); padding: 18px 20px; min-width: 0; }
+.au-tiles .card:nth-child(3n + 1) { border-left: 0; }
+.au-tiles .card:nth-child(n + 4) { border-top: 1px solid var(--seam-2); }
+.au-tiles .v { overflow-wrap: anywhere; }
+.au-tiles .v a { color: inherit; }
+.au-tiles .card.au-champ { background: linear-gradient(120deg, rgba(232, 182, 76, .2), rgba(232, 182, 76, .03) 75%); }
+.au-tiles .au-champ .k { color: var(--gold); }
+.au-story { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); align-items: center; gap: 8px 32px; margin: 0 0 30px; padding: 22px 20px; border-bottom: 1px solid var(--seam-2); }
+.au-story b { font: 800 clamp(22px, 2.4vw, 32px)/1 var(--display); text-transform: uppercase; letter-spacing: .02em; color: var(--bone); text-wrap: balance; }
+.au-story span { color: var(--dust); max-width: 70ch; }
+.au-story em { font-style: normal; color: var(--accent); font-weight: 700; }
+.au-tabbar { margin-bottom: 14px; }
+/* Positions: the player's own 1-5 rating for each, as five cells; their top pick outlined. */
+.au-pos { display: inline-flex; gap: 2px; }
+.au-pos b { --v: 0; width: 18px; height: 18px; display: grid; place-items: center; font: 700 10px/1 var(--mono); font-style: normal; color: var(--bone); background: rgba(var(--accent-rgb), calc(var(--v) * .17)); border: 1px solid transparent; }
+.au-pos b.au-top { border-color: var(--accent); }
+.au-price { position: relative; display: inline-flex; align-items: center; min-width: 96px; padding-left: 4px; }
+.au-price .au-fill { position: absolute; left: 0; top: 2px; bottom: 2px; background: rgba(var(--accent-rgb), .22); border-radius: 0 3px 3px 0; }
+.au-price { isolation: isolate; } .au-price .au-fill { z-index: -1; }
+.au-v { font: 700 13px/1 var(--mono); }
+.au-v.up { color: var(--jade); } .au-v.down { color: var(--ember-soft); }
+.au-self { font: 600 10px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--dim); border: 1px solid var(--seam-2); padding: 1px 4px; }
+.au-name a { font-weight: 700; }
+.au-rate { display: inline-flex; align-items: center; gap: 8px; }
+/* Cards and lists */
+.au-panel-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.au-wide { grid-column: 1 / -1; }
+.au-plot { --well: color-mix(in srgb, var(--ink) 82%, var(--accent) 5%); min-width: 0; padding: 20px 22px 16px; border: 1px solid rgba(var(--accent-rgb), .28); border-top: 3px solid var(--accent);
+  background: linear-gradient(rgba(var(--accent-rgb), .045) 1px, transparent 1px) 0 0 / 100% 22px, linear-gradient(90deg, rgba(var(--accent-rgb), .045) 1px, transparent 1px) 0 0 / 22px 100%, var(--well); }
+.au-plot h3, .au-ledger h3 { margin: 0 0 6px; font: 800 24px/1.05 var(--display); text-transform: uppercase; letter-spacing: .03em; }
+.au-plot .table-note, .au-ledger .table-note { margin: 0 0 10px; }
+.au-ledger { --tone: var(--jade); --tone-rgb: var(--jade-rgb); min-width: 0; padding: 16px 18px; background: var(--stone-2); border: 1px solid var(--seam-2); border-top: 3px solid var(--tone); }
+.au-ledger.down { --tone: var(--ember); --tone-rgb: var(--ember-rgb); }
+.au-list { list-style: none; counter-reset: au; margin: 0; padding: 0; }
+.au-list li { counter-increment: au; display: grid; grid-template-columns: 30px auto 1fr auto; align-items: center; gap: 2px 8px; padding: 9px 10px 9px 0; border-top: 1px solid var(--seam-2);
+  background: linear-gradient(var(--tone), var(--tone)) left bottom / var(--w, 0) 2px no-repeat; }
+.au-list li::before { content: counter(au); grid-row: 1 / 3; font: 800 22px/1 var(--display); color: var(--dim); }
+.au-list li:hover::before { color: var(--tone); }
+.au-list li > a { font-weight: 700; color: var(--bone); min-width: 0; overflow-wrap: anywhere; }
+.au-list li > a:hover { color: var(--tone); }
+.au-list .au-v { grid-column: 4; grid-row: 1 / 3; font-size: 17px; }
+.au-list li small { grid-column: 2 / 4; grid-row: 2; color: var(--dim); font-size: 12px; }
+.au-list .rc-tier { width: 18px; height: 18px; font-size: 12px; }
+.au-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 6px 0 0; font-size: 12px; color: var(--dim); }
+.au-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
+.au-legend i.up { background: var(--jade); } .au-legend i.down { background: var(--ember); }
+.au-aka { display: block; font-size: 11px; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 220px; }
+.au-aka:empty { display: none; }
+.au-filter { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 8px; }
+.au-filter button { font: 600 12px/1 var(--mono); letter-spacing: .04em; padding: 6px 10px; border: 1px solid var(--line, rgba(255,255,255,.14)); border-radius: 3px; background: transparent; color: var(--dust); cursor: pointer; }
+.au-filter button:hover { color: var(--bone); border-color: var(--dust); }
+.au-filter button[aria-pressed="true"] { color: var(--ink); background: var(--accent); border-color: var(--accent); }
+.au-legend i.bar { border-radius: 2px; background: rgba(var(--accent-rgb), .55); } .au-legend i.avg { width: 16px; height: 2px; border-radius: 0; background: var(--bone); }
+/* Charts: recessive grid, 2px lines, dots with a surface ring. */
+.au-chart { width: 100%; height: auto; display: block; margin-top: 6px; overflow: visible; }
+.au-grid line { stroke: var(--seam); stroke-width: 1; }
+.au-grid text, .au-axis { fill: var(--dim); font: 500 11px var(--mono); }
+.au-band rect { fill: var(--band, #d9b25a); opacity: .07; }
+.au-band.odd rect { opacity: .11; }
+.au-band text { fill: var(--band, #d9b25a); opacity: .75; font: 600 9px var(--mono); letter-spacing: .04em; text-transform: uppercase; }
+.au-fit { stroke: var(--bone); stroke-width: 2; stroke-dasharray: 6 5; opacity: .55; }
+.au-dot { fill: var(--accent); stroke: var(--well); stroke-width: 1.5; transition: r .12s; }
+.au-dot.up { fill: var(--jade); } .au-dot.down { fill: var(--ember); }
+.au-mark:hover .au-dot { r: 8; stroke: var(--bone); }
+.au-zone { opacity: .07; } .au-zone.up { fill: var(--jade); } .au-zone.down { fill: var(--ember); }
+.au-zlabel { font: 700 11px var(--mono); fill: var(--dust); }
+.au-label { fill: var(--bone); font: 600 11px var(--mono); paint-order: stroke; stroke: var(--well); stroke-width: 3px; pointer-events: none; }
+.au-bar { fill: rgba(var(--accent-rgb), .55); }
+.au-mark:hover .au-bar { fill: var(--accent); }
+.au-avg { fill: none; stroke: var(--bone); stroke-width: 2; }
+.au-tip { position: fixed; left: 0; top: 0; z-index: 2147483001; pointer-events: none; max-width: 320px; padding: 7px 10px; background: var(--stone); border: 1px solid var(--seam-2); color: var(--bone); font-size: 12px; box-shadow: 0 10px 26px rgba(0, 0, 0, .5); }
+.au-tip b { display: block; font-size: 14px; margin-bottom: 2px; }
+/* Teams */
+.au-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 14px; }
+.au-team { background: linear-gradient(160deg, rgba(var(--accent-rgb), .08), transparent 60%), var(--stone-2); border: 1px solid var(--seam-2); border-top-width: 3px; padding: 14px 16px; min-width: 0; }
+.au-team.champ { border-color: var(--gold); background: linear-gradient(rgba(232, 182, 76, .16), transparent 130px), var(--stone-2); }
+.au-team:hover:not(.champ) { border-color: var(--accent); }
+.au-team header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.au-team header b { display: block; font: 800 18px/1.1 var(--display); text-transform: uppercase; letter-spacing: .03em; }
+.au-team header small { color: var(--dim); }
+.au-finish { font: 800 34px/1 var(--display); color: var(--accent); min-width: 52px; }
+.au-team.champ .au-finish { color: var(--gold); }
+.au-budget { display: flex; gap: 2px; height: 14px; width: var(--w); }
+.au-budget i { background: var(--accent); border-radius: 2px; min-width: 2px; }
+.au-budget i:nth-child(2) { opacity: .8; } .au-budget i:nth-child(3) { opacity: .62; } .au-budget i:nth-child(4) { opacity: .46; }
+.au-budget i.left { opacity: 1; background: repeating-linear-gradient(135deg, var(--seam-2) 0 3px, transparent 3px 6px); border: 1px solid var(--seam-2); }
+.au-tmeta { margin: 8px 0 6px; font-size: 12px; color: var(--dim); }
+.au-buys { list-style: none; margin: 0; padding: 0; }
+.au-buys li { display: grid; grid-template-columns: auto auto 1fr; align-items: baseline; gap: 0 8px; padding: 5px 0; border-top: 1px solid var(--seam); }
+.au-buys li > span:not(.rc-tier) { grid-column: 3; justify-self: end; font: 700 13px var(--mono); }
+.au-buys li small { grid-column: 1 / -1; color: var(--dim); font-size: 12px; }
+.au-buys li.au-cap { border-top: 0; }
+.au-buys li.au-cap > a, .au-buys li.au-cap > :first-child { color: #e6c16a; font-weight: 700; }
+.au-buys li span.au-cap-tag { font: 700 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: #e6c16a; border: 1px solid rgba(230,193,106,.45); border-radius: 4px; padding: 1px 6px; }
+.au-buys .rc-tier { width: 18px; height: 18px; font-size: 12px; }
+/* Bid wars */
+.au-wars { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(380px, 100%), 1fr)); gap: 20px; }
+.au-war { padding: 16px 18px; border: 1px solid rgba(var(--accent-rgb), .28); border-top: 3px solid var(--accent); background: color-mix(in srgb, var(--ink) 82%, var(--accent) 5%); display: grid; align-content: start; gap: 8px; min-width: 0; }
+.au-war header { display: flex; align-items: center; gap: 8px; }
+.au-war header b { font: 800 18px/1.1 var(--display); text-transform: uppercase; }
+.au-war header > span:last-child { margin-left: auto; font: 800 20px/1 var(--mono); color: var(--accent); }
+.au-war p { margin: 0; font-size: 13px; color: var(--dust); }
+.au-war small { color: var(--dim); font-size: 12px; }
+.au-spark { width: 100%; height: auto; border-bottom: 1px solid var(--seam-2); }
+.au-spark path { fill: none; stroke: var(--accent); stroke-width: 2; }
+.au-spark circle { fill: var(--accent); stroke: var(--stone-2); stroke-width: 1.5; }
+.au-spark circle.allin { fill: var(--gold); }
+/* Market */
+.au-quarters { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 8px 0 4px; }
+.au-quarters div { padding: 10px 12px; background: rgba(var(--accent-rgb), .07); border: 1px solid var(--seam); }
+.au-quarters small { display: block; font: 600 11px/1 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--dim); }
+.au-quarters b { display: block; margin: 6px 0 2px; font: 800 24px/1 var(--display); }
+.au-quarters span { font-size: 11px; color: var(--dim); }
+.au-hbars { display: grid; gap: 8px; margin-top: 10px; }
+.au-hbars div { display: grid; grid-template-columns: 130px 1fr 56px; align-items: center; gap: 10px; }
+.au-hbars span { font-weight: 700; } .au-hbars span small { color: var(--dim); font-weight: 400; display: block; font-size: 11px; }
+.au-hbars i { height: 14px; background: var(--accent); border-radius: 0 3px 3px 0; min-width: 2px; }
+.au-hbars b { font: 700 13px var(--mono); text-align: right; }
+@media (max-width: 760px) {
+  #app .cards.au-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .au-tiles .card:nth-child(n) { border-left: 0; padding: 14px 12px; }
+  .au-tiles .card:nth-child(even) { border-left: 1px solid var(--seam-2); }
+  .au-tiles .card:nth-child(n + 3) { border-top: 1px solid var(--seam-2); }
+  .au-tiles .v { font-size: 26px; }
+  .au-story { grid-template-columns: 1fr; padding: 18px 0; }
+  .au-plot { padding: 16px 12px 12px; }
+  .au-panel-grid { grid-template-columns: minmax(0, 1fr); }
+  .au-quarters { grid-template-columns: repeat(2, 1fr); }
+  .au-hbars div { grid-template-columns: 100px 1fr 48px; }
+}
+
+/* The next mini (pages/mini.js) and the next season (app.js routeNextSeason): the facts grid,
+   notes, each sign-up's past minis and blurb under their name, and the past minis' cards. The
+   next season's row on the home page is dimmed: nothing to open but its format yet. */
+.mini-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 0 0 32px; }
+.mini-facts div { padding: 14px 16px; background: var(--stone-2); border: 1px solid var(--seam); border-left: 3px solid var(--accent); }
+.mini-facts dt { font: 600 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dust); }
+.mini-facts dd { margin: 8px 0 0; color: var(--bone); overflow-wrap: anywhere; }
+.mini-note { color: var(--dust); margin: 0 0 28px; }
+#mini-signups td.l .mini-sub { display: block; max-width: 52ch; margin-top: 3px; color: var(--dust); font-size: 12px; line-height: 1.4; white-space: normal; }
+#mini-signups td.l .mini-sub a { color: var(--bone); }
+.mini-past.hub-list { justify-content: flex-start; max-width: none; margin: 0 0 28px; }
+.hub-list a.hub-next { border-style: dashed; border-bottom-style: solid; }
+/* The coming mini gets the full first row; the past minis share the row under it. */
+.hub-group-body .hub-minis a.hub-next { flex-basis: 100%; }
+/* The next season: a season row like its neighbours (same card, size and type), told apart only by
+   its Next chip, a quieter subtitle and a thin gold underline instead of the division colours. */
+.hub-group-body .hub-next-season { padding: 14px 16px 17px; border-color: var(--seam-2); background: linear-gradient(100deg, rgba(232, 182, 76, .1), rgba(232, 182, 76, .02) 70%), var(--stone-2); }
+.hub-group-body .hub-next-season:hover { background: linear-gradient(100deg, rgba(232, 182, 76, .16), rgba(232, 182, 76, .04) 70%), var(--stone-2); }
+.hub-next-season::after { background: linear-gradient(90deg, transparent, rgba(232, 182, 76, .7), transparent); height: 2px; }
+.hub-group-body .hub-next-season .hg-text span { font-size: 11px; }
+.next-season-links { margin: 0 auto; }
+
+/* Teams table on a finished league (pages/standings.js): Final standings / Group stage, the
+   champion's row in gold and the group stage winner's in jade. The tint sits over the row's own
+   background so the pinned name cell keeps it too. */
+.st-view { margin-bottom: 14px; }
+.table-wrap tr.st-champ td { background: linear-gradient(rgba(232, 182, 76, .13), rgba(232, 182, 76, .13)), var(--stone); }
+.table-wrap tr.st-gwin:not(.st-champ) td { background: linear-gradient(rgba(var(--jade-rgb), .1), rgba(var(--jade-rgb), .1)), var(--stone); }
+.table-wrap tr.st-champ td:first-child { box-shadow: inset 3px 0 var(--gold); }
+.table-wrap tr.st-gwin:not(.st-champ) td:first-child { box-shadow: inset 3px 0 var(--jade); }
+.st-badge { display: inline-block; margin-left: 8px; padding: 2px 6px; border-radius: 4px; font: 600 10px/1.3 var(--mono); letter-spacing: .05em; text-transform: uppercase; vertical-align: middle; white-space: nowrap; }
+.st-badge.champ { color: var(--gold); border: 1px solid rgba(232, 182, 76, .55); }
+.st-badge.gs { color: var(--jade); border: 1px solid rgba(var(--jade-rgb), .5); }

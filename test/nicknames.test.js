@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withNicknames, setPlayerNickname, loadNicknames } from '../public/lib/nicknames.js';
+import { withNicknames, setPlayerNickname, loadNicknames, readableName } from '../public/lib/nicknames.js';
 import { buildSearchIndex, searchIndex } from '../public/lib/search.js';
 import { asAd2l, rosterQuestions } from '../public/lib/unticketed.js';
 import { playerKey } from '../public/lib/stats.js';
@@ -52,4 +52,9 @@ test('public names load once, retry failures, and update already loaded data', a
     await loadNicknames();
     assert.equal(calls, 2);
   } finally { globalThis.fetch = original; setPlayerNickname(34567, null); }
+});
+
+test('a nickname shows when it has any Latin letter or digit', () => {
+  for (const n of ['Bob', 'Zed', 'Fog', 'BOB', '\u00c9\u00d8', '42']) assert.equal(readableName(n), n);
+  for (const n of ['\u6c34\u6676', '{=}', '***', '', null]) assert.equal(readableName(n), null);
 });

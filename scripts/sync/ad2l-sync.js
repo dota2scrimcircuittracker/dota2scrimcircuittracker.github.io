@@ -30,20 +30,36 @@ import { combatFields, gameExtras, firstDeathOf, detailOf, detailName, detailJso
 import { leagueJson } from "./league-json.js";
 import { wardLog, visionMap, visionFields } from "./vision.js";
 import { SEASON, DIVISIONS, division, ANNOUNCED, isPostseason } from "../../public/lib/divisions.js";
+import { MINIS, mini } from "../../public/lib/minis.js";
+import { PAST_SEASONS, pastSeason } from "../../public/lib/seasons-past.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CACHE = path.join(ROOT, ".cache");
 const arg = (name, dflt) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : dflt; };
-const DIV = division(arg("division") ?? "ad2l");
+// --mini <key>: a past mini (public/lib/minis.js) instead of a division. Rosters come from its player
+// auction, not PlayOn; its series are made from the games (same two teams, same day). No pubs, rank
+// refresh, hero totals or draft history: those would be today's, not the mini's.
+const MINI = process.argv.includes("--mini") ? mini(arg("mini")) : null;
+if (process.argv.includes("--mini") && !MINI) throw new Error(`Unknown mini "${arg("mini")}". One of: ${MINIS.map((m) => m.key).join(", ")}.`);
+// --past <key>: a past season's division (public/lib/seasons-past.js). Teams and series from PlayOn;
+// rosters learned from the season's games (pastRosters). No pubs, rank refresh, hero totals or
+// draft history either.
+const PAST = process.argv.includes("--past") ? pastSeason(arg("past")) : null;
+if (process.argv.includes("--past") && !PAST) throw new Error(`Unknown past season "${arg("past")}". One of: ${PAST_SEASONS.map((s) => s.key).join(", ")}.`);
+// A finished league (a mini or a past season): nothing from today goes in its file.
+const FROZEN = !!(MINI || PAST);
+const DIV = MINI ? { key: MINI.key } : PAST ? { key: PAST.key, season: PAST.playon } : division(arg("division") ?? "ad2l");
 if (!DIV) throw new Error(`Unknown division "${arg("division")}". One of: ${DIVISIONS.map((d) => d.key).join(", ")}.`);
 const OUT = path.join(ROOT, "public", "data", path.basename(arg("out", `${DIV.key}.json`)));
-const SEASON_ID = Number(arg("season", DIV.season)); // PlayOn season, e.g. "S48 Champion League"
-const LEAGUE_ID = Number(arg("league", SEASON.dotaLeague)); // Dota league, e.g. "AD2L Season 48"
+const SEASON_ID = MINI ? null : Number(arg("season", DIV.season)); // PlayOn season, e.g. "S48 Champion League"
+const LEAGUE_ID = Number(arg("league", MINI?.league ?? PAST?.league ?? SEASON.dotaLeague)); // Dota league, e.g. "AD2L Season 48"
 // --series latest (the series played in the last 2 days) or --series <id>,<id>: only those
 // series' games, found through the two teams' recent practice lobbies, merged into the existing
 // file and written after each series. No pubs, draft history or hero totals. For league night.
 const ONLY = arg("series");
-const UA = "dota-scrim-league/0.1 (AD2L fan stats page; contact: jonahbyu@gmail.com)";
+// The contact address, if any, comes from the SYNC_CONTACT environment variable (a repo secret for
+// the scheduled sync, .github/workflows/sync.yml); it isn't kept in the code.
+const UA = `dota-scrim-league/0.1 (AD2L fan stats page${process.env.SYNC_CONTACT ? `; contact: ${process.env.SYNC_CONTACT}` : ""})`;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const decode = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&nbsp;/g, " ").trim();
@@ -107,12 +123,13 @@ async function matchDetail(id) {
   const file = path.join(CACHE, "opendota", `match_${id}.json`);
   if (existsSync(file)) {
     const cached = JSON.parse(await readFile(file, "utf8"));
-    if (isParsed(cached)) return cached;
+    if (isParsed(cached) || PAST) return cached;
   }
   const d = await opendota(`/matches/${id}`);
   await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, JSON.stringify(d));
-  if (!isParsed(d)) {
+  // A past season's replays are long expired: no parse request.
+  if (!isParsed(d) && !PAST) {
     console.log(`  match ${id} not parsed by OpenDota yet; requested a parse, rerun later`);
     await opendota(`/request/${id}`, "POST").catch((e) => console.log(`  parse request failed: ${e.message}`));
   }
@@ -171,14 +188,208 @@ function parseRoster(html) {
   return players;
 }
 
+// ---------- a past season (--past): rosters from its games ----------
+
+// Every game OpenDota lists for the season's Dota league (all its divisions); buildGame keeps this
+// division's.
+const pastGames = { candidates: new Set() };
+// PlayOn shows only today's rosters, so each team's roster that season is learned from the games:
+// a side with 3+ of a team's known players is that team, and a side facing a known team on a night
+// the two had a series is the other one. Seeded with today's rosters; each pass, every account
+// belongs to the team it played most games for, until nothing moves. A team with no games found
+// keeps today's roster. Today's rosters still give names, PlayOn ids and smurfs.
+async function pastRosters(teams, series) {
+  const ids = await opendota(`/leagues/${LEAGUE_ID}/matchIds`);
+  const details = [];
+  for (const id of ids) {
+    pastGames.candidates.add(id);
+    const d = await matchDetail(id).catch((e) => (console.log(`  match ${id}: ${e.message}`), null));
+    if (d?.leagueid === LEAGUE_ID && d.players?.length === 10 && !d.players.every((p) => !p.kills && !p.deaths && !p.assists)) details.push(d);
+  }
+  console.log(`  ${ids.length} games in league ${LEAGUE_ID}, ${details.length} with lineups`);
+  const today = new Map(), mainOf = new Map();
+  for (const t of teams) for (const p of t.players) { today.set(p.account_ids[0], p); for (const a of p.account_ids) mainOf.set(a, p.account_ids[0]); }
+  const main = (a) => mainOf.get(a) ?? a;
+  const paired = new Set(series.map((s) => [s.home, s.away].sort().join("-")));
+  let owner = new Map(teams.flatMap((t) => t.players.map((p) => [p.account_ids[0], t.id])));
+  let played;
+  for (let pass = 0; pass < 6; pass++) {
+    played = new Map(); // team -> Map(main account -> { n, last, rank, persona })
+    const sideOf = (d, rad) => {
+      const c = new Map();
+      for (const p of d.players) if (p.isRadiant === rad && owner.has(main(p.account_id))) c.set(owner.get(main(p.account_id)), (c.get(owner.get(main(p.account_id))) ?? 0) + 1);
+      const [t, n] = [...c].sort((a, b) => b[1] - a[1])[0] ?? [];
+      return n >= 3 ? t : null;
+    };
+    for (const d of details) {
+      let r = sideOf(d, true), di = sideOf(d, false);
+      if ((r == null) !== (di == null)) {
+        const known = r ?? di;
+        const s = series.filter((s) => (s.home === known || s.away === known) && s.time && Math.abs(s.time - d.start_time) < 4 * 86400)
+          .sort((a, b) => Math.abs(a.time - d.start_time) - Math.abs(b.time - d.start_time))[0];
+        const other = s ? (s.home === known ? s.away : s.home) : null;
+        if (r == null) r = other; else di = other;
+      } else if (r != null && !paired.has([r, di].sort().join("-")) && d.start_time < Math.max(...series.map((s) => s.time ?? 0)) + 86400) {
+        r = di = null; // two of this division's teams that never met in its group stage: not a league game of theirs
+      }
+      if (r == null || di == null || r === di) continue;
+      for (const [team, rad] of [[r, true], [di, false]]) for (const p of d.players) {
+        if (p.isRadiant !== rad || !p.account_id) continue;
+        const m = played.get(team) ?? played.set(team, new Map()).get(team), a = main(p.account_id);
+        const e = m.get(a) ?? m.set(a, { n: 0, last: 0 }).get(a);
+        e.n++;
+        if (d.start_time >= e.last) { e.last = d.start_time; e.rank = p.rank_tier ?? e.rank ?? null; e.persona = p.personaname ?? e.persona; }
+      }
+    }
+    const next = new Map(owner), most = new Map();
+    for (const [team, m] of played) for (const [a, e] of m) if (e.n > (most.get(a)?.n ?? 0)) most.set(a, { team, n: e.n });
+    for (const [a, { team }] of most) next.set(a, team);
+    const moved = [...next].filter(([a, t]) => owner.get(a) !== t).length;
+    owner = next;
+    if (!moved) break;
+  }
+  // A roster spot takes a quarter of the team's games (at most 3); fewer is a stand-in, who still
+  // shows in those games, labelled.
+  const gamesOf = new Map();
+  for (const [team, m] of played) gamesOf.set(team, Math.round([...m.values()].reduce((s, e) => s + e.n, 0) / 5));
+  for (const t of teams) {
+    const m = played.get(t.id), need = Math.min(3, Math.ceil((gamesOf.get(t.id) ?? 0) / 4));
+    const mine = m ? [...m].filter(([a, e]) => owner.get(a) === t.id && e.n >= need).sort((x, y) => y[1].n - x[1].n) : [];
+    if (!mine.length) { console.log(`  ${t.name}: no games found; today's PlayOn roster kept`); continue; }
+    const wasHere = new Set(t.players.map((p) => p.account_ids[0]));
+    t.players = mine.map(([a, e]) => {
+      const p = today.get(a);
+      return { name: p?.name ?? e.persona ?? `account ${a}`, account_ids: p?.account_ids ?? [a], playon_id: p?.playon_id ?? null, captain: !!p?.captain && wasHere.has(a), rank_tier: e.rank ?? p?.rank_tier ?? null };
+    });
+  }
+  console.log(`  rosters from games: ${teams.reduce((s, t) => s + t.players.length, 0)} players on ${played.size} of ${teams.length} teams`);
+}
+
+// ---------- a past mini (--mini): rosters from its auction, series from its games ----------
+
+// Filled by miniTeams: the mini's candidate games and the series made from them.
+const miniGames = { candidates: new Set(), series: [] };
+async function miniTeams() {
+  const file = path.join(CACHE, "minis", `auction_${MINI.auction}.json`);
+  if (!existsSync(file)) {
+    // A generic user agent: no contact address goes to playerbase.fun.
+    const res = await fetch(`https://ad2l.api.playerbase.fun/api/auctions/${MINI.auction}/state/?format=json`, { headers: { "user-agent": "dota-scrim-league/0.1" } });
+    if (!res.ok) throw new Error(`auction ${MINI.auction}: HTTP ${res.status}`);
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, await res.text());
+  }
+  const s = JSON.parse(await readFile(file, "utf8"));
+  const lots = new Map(s.lots.map((l) => [l.id, l]));
+  // Team id: the captain's bidder id in the auction. Captain first, then buys, dearest first.
+  const teams = s.bidders.filter((b) => b.is_captain).map((b) => ({
+    id: b.id, name: `Team ${b.name}`, captainName: b.name,
+    players: s.sales.filter((x) => x.bidder === b.id).sort((x, y) => y.amount - x.amount).map((x) => {
+      const l = lots.get(x.lot), a = l.custom_lot_attributes ?? {};
+      // rank_tier: set from the games below (the auction's own `rank` is 11 for everyone).
+      return { name: l.name, account_ids: [Number(a.steam_id)], playon_id: null, captain: false, rank_tier: null, price: x.amount };
+    }),
+  }));
+  const teamOf = new Map(teams.flatMap((t) => t.players.map((p) => [p.account_ids[0], t.id])));
+
+  // Candidates: each drafted player's practice lobbies in the 60 days from the auction that 3+
+  // drafted players were in (a league game has close to 10). Past lists never change: cached for good.
+  const from = Date.parse(`${MINI.drafted}T00:00:00Z`) / 1000 - 2 * 86400, to = from + 62 * 86400;
+  const seen = new Map();
+  for (const acct of teamOf.keys()) {
+    const lf = path.join(CACHE, "minis", `lobbies_${acct}.json`);
+    let rows;
+    if (existsSync(lf)) rows = JSON.parse(await readFile(lf, "utf8"));
+    else {
+      rows = await opendota(`/players/${acct}/matches?lobby_type=1`).catch((e) => (console.log(`  ${acct}: ${e.message}; skipped`), null));
+      if (rows) { await mkdir(path.dirname(lf), { recursive: true }); await writeFile(lf, JSON.stringify(rows)); }
+    }
+    for (const r of Array.isArray(rows) ? rows : []) if (r.start_time >= from && r.start_time < to) seen.set(r.match_id, (seen.get(r.match_id) ?? 0) + 1);
+  }
+  const league = [];
+  for (const [id, n] of seen) {
+    if (n < 3) continue;
+    miniGames.candidates.add(id);
+    const d = await matchDetail(id).catch((e) => (console.log(`  match ${id}: ${e.message}`), null));
+    if (d?.leagueid === LEAGUE_ID && d.players?.length === 10) league.push(d);
+  }
+
+  // Each player's medal as OpenDota records it in their mini games (latest game that has one).
+  const medal = new Map();
+  for (const d of [...league].sort((a, b) => a.start_time - b.start_time)) for (const p of d.players) if (p.account_id && p.rank_tier) medal.set(p.account_id, p.rank_tier);
+  for (const t of teams) for (const p of t.players) p.rank_tier = medal.get(p.account_ids[0]) ?? null;
+  // A side is a team's when 3+ of its drafted players are on it. The captain (named in the auction
+  // but with no account) is the account that's on the team's side in most of its games without
+  // being one of its buys.
+  const sideOf = (d, radiant) => {
+    const c = new Map();
+    for (const p of d.players) if (p.isRadiant === radiant && teamOf.has(p.account_id)) c.set(teamOf.get(p.account_id), (c.get(teamOf.get(p.account_id)) ?? 0) + 1);
+    const [t, n] = [...c].sort((a, b) => b[1] - a[1])[0] ?? [];
+    return n >= 3 ? t : null;
+  };
+  for (const t of teams) {
+    const votes = new Map();
+    let played = 0;
+    for (const d of league) for (const rad of [true, false]) {
+      if (sideOf(d, rad) !== t.id) continue;
+      played++;
+      for (const p of d.players) if (p.isRadiant === rad && p.account_id && teamOf.get(p.account_id) !== t.id) votes.set(p.account_id, { n: (votes.get(p.account_id)?.n ?? 0) + 1, rank: p.rank_tier ?? null });
+    }
+    const [acct, v] = [...votes].sort((a, b) => b[1].n - a[1].n)[0] ?? [];
+    // Captain first in the roster. No account found: listed by name only, never matched in games.
+    if (acct && v.n >= Math.max(2, played / 2)) {
+      t.players.unshift({ name: t.captainName, account_ids: [acct], playon_id: null, captain: true, rank_tier: v.rank, price: null });
+      teamOf.set(acct, t.id);
+    } else {
+      console.log(`  ${t.name}: captain's account not found (${played} sides played)`);
+      t.players.unshift({ name: t.captainName, account_ids: [0], playon_id: null, captain: true, rank_tier: null, price: null });
+    }
+    delete t.captainName;
+  }
+
+  // Series: games between the same two teams on the same US evening (Pacific day).
+  const dayOf = (t) => new Date((t - 8 * 3600) * 1000).toISOString().slice(0, 10);
+  const bySeries = new Map();
+  for (const d of league.sort((a, b) => a.start_time - b.start_time)) {
+    const a = sideOf(d, true), b = sideOf(d, false);
+    if (a == null || b == null || a === b) continue;
+    const k = `${Math.min(a, b)}-${Math.max(a, b)}-${dayOf(d.start_time)}`;
+    if (!bySeries.has(k)) bySeries.set(k, { id: d.match_id, time: d.start_time, home: a, away: b, home_score: null, away_score: null });
+  }
+  miniGames.series = [...bySeries.values()];
+  console.log(`  auction: ${teams.length} teams; ${seen.size} lobby games in the window, ${miniGames.candidates.size} with 3+ drafted players, ${league.length} in league ${LEAGUE_ID}, ${miniGames.series.length} series`);
+
+  // The whole auction for the mini's Draft tab (pages/auction.js, lib/auction.js), in its own file
+  // so only that tab loads it: every captain (team id = bidder id) with what they had left, every
+  // player put up (who nominated them and when, MMR, their 1-5 rating for each position, their own
+  // blurb, who bought them and for how much) and every bid, flat [lot, team, amount, unix, all-in].
+  const unix = (iso) => (iso ? Math.round(Date.parse(iso) / 1000) : null);
+  const sale = new Map(s.sales.map((x) => [x.lot, x]));
+  const auctionOut = {
+    auction: MINI.auction, name: s.auction.name, closed: unix(s.auction.updated), max_buys: s.auction.max_sales_per_bidder,
+    captains: s.bidders.filter((b) => b.is_captain).map((b) => ({ team: b.id, name: b.name, account_id: teams.find((t) => t.id === b.id)?.players[0].account_ids[0] || null, left: b.purse })),
+    lots: s.lots.map((l) => {
+      const a = l.custom_lot_attributes ?? {}, x = sale.get(l.id);
+      return {
+        id: l.id, name: l.name, account_id: Number(a.steam_id) || null, mmr: a.mmr ?? null,
+        pos: [1, 2, 3, 4, 5].map((p) => a[`pos_${p}`] ?? null), blurb: (l.description ?? "").trim() || null,
+        nominated_by: l.nominator ?? null, nominated_at: unix(l.time_nominated),
+        sold_to: x?.bidder ?? null, price: x?.amount ?? null, sold_at: unix(x?.created),
+      };
+    }).sort((a, b) => (a.nominated_at ?? 0) - (b.nominated_at ?? 0)),
+    bids: s.bids.map((b) => [b.lot, b.bidder, b.amount, unix(b.created), b.is_all_in ? 1 : 0]).sort((a, b) => a[3] - b[3]),
+  };
+  await writeFile(OUT.replace(/\.json$/, "-auction.json"), JSON.stringify(auctionOut));
+  return teams;
+}
+
 // ---------- build ----------
 
-console.log(`PlayOn season ${SEASON_ID}, Dota league ${LEAGUE_ID}`);
+console.log(MINI ? `${MINI.name}: auction ${MINI.auction}, Dota league ${LEAGUE_ID}` : `PlayOn season ${SEASON_ID}, Dota league ${LEAGUE_ID}`);
 // Season pages are always fetched fresh (one request each): they're where a newly posted bracket
 // and its series first show up, and a cached copy hid S48's brackets for a whole run.
-const seasonHtml = await playon(`/seasons/${SEASON_ID}`, 0);
-const season = parseSeason(seasonHtml);
-console.log(`  ${season.title}: ${season.teams.size} teams, ${season.series.length} series`);
+const seasonHtml = MINI ? "" : await playon(`/seasons/${SEASON_ID}`, 0);
+const season = MINI ? { title: MINI.name, teams: new Map(), series: [], division: new Map() } : parseSeason(seasonHtml);
+if (!MINI) console.log(`  ${season.title}: ${season.teams.size} teams, ${season.series.length} series`);
 // PlayOn posts a division's bracket as its own season, "<season name> Playoffs" in the site's
 // League menu (S48 Explorer: 670, its playoffs 678). Its series are this division's postseason.
 // A season of two leagues has one each: "S48 Heroic/Aegis League" -> Heroic and Aegis Playoffs.
@@ -186,6 +397,11 @@ const seasonName = season.title.replace(/\s+-\s+Amateur Dota 2 League.*$/i, "").
 const [, pre = "", names = seasonName, post = ""] = seasonName.match(/^(.*?\s)?(\S+\/\S+)(\s.*)?$/) ?? [];
 const playoffNames = names.split("/").map((n) => `${pre}${n}${post} Playoffs`);
 const menu = [...seasonHtml.matchAll(/href="\/seasons\/(\d+)"[^>]*>\s*([^<]+?)\s*<\/a>/g)].map((m) => [Number(m[1]), decode(m[2])]);
+// A past season's bracket isn't in today's menu: its id is in the table (lib/seasons-past.js).
+if (PAST) menu.push([PAST.playoffs, playoffNames[0]]);
+// Group-stage series: those on the division's own season page (a past season's are all played, so
+// where the group stage ends comes from them, not from SEASON).
+const groupIds = new Set(season.series);
 for (const [playoffsId, name] of menu.filter(([, n]) => playoffNames.includes(n))) {
   const po = parseSeason(await playon(`/seasons/${playoffsId}`, 0));
   const added = po.series.filter((id) => !season.series.includes(id));
@@ -193,7 +409,7 @@ for (const [playoffsId, name] of menu.filter(([, n]) => playoffNames.includes(n)
   console.log(`  ${name} (season ${playoffsId}): ${added.length} bracket series`);
 }
 
-const teams = [];
+const teams = MINI ? await miniTeams() : [];
 for (const [id, name] of season.teams) {
   const roster = parseRoster(await playon(`/teams/${id}`, 72));
   teams.push({ id, name, ...(season.division.has(id) && { division: season.division.get(id) }), players: roster });
@@ -213,7 +429,7 @@ async function odRank(acct) {
   return p.rank_tier ?? null;
 }
 let rankChanged = 0;
-for (const t of teams) for (const p of t.players) {
+for (const t of FROZEN ? [] : teams) for (const p of t.players) {
   const r = await odRank(p.account_ids[0]).catch((e) => (console.log(`  rank for ${p.name}: ${e.message}`), null));
   if (r != null && r !== p.rank_tier) { rankChanged++; p.rank_tier = r; }
 }
@@ -223,7 +439,7 @@ const owner = new Map(); // account id -> { team, player name }
 for (const t of teams) for (const p of t.players) for (const a of p.account_ids) owner.set(a, { team: t.id, name: p.name, main: p.account_ids[0], rank_tier: p.rank_tier });
 console.log(`  rosters: ${teams.reduce((s, t) => s + t.players.length, 0)} players, ${owner.size} accounts incl. smurfs`);
 
-const series = [];
+const series = MINI ? [...miniGames.series] : [];
 for (const id of season.series) {
   // Played series don't change; unplayed ones are re-checked.
   const { names, ...s } = parseSeries(await playon(`/matches/${id}`, 6), id);
@@ -249,6 +465,15 @@ for (const id of season.series) {
   series.push(s);
 }
 series.sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+// A past season is over: each series says whether it was postseason (lib/divisions.js isPostseason
+// reads it before SEASON's dates). Its best-of is set below, once scores are filled in.
+const regularEnd = PAST ? Math.max(...series.filter((s) => groupIds.has(s.id)).map((s) => s.time ?? 0)) + 86400 : null;
+if (PAST) for (const s of series) s.post = !groupIds.has(s.id);
+if (PAST) {
+  await pastRosters(teams, series);
+  owner.clear();
+  for (const t of teams) for (const p of t.players) for (const a of p.account_ids) owner.set(a, { team: t.id, name: p.name, main: p.account_ids[0], rank_tier: p.rank_tier });
+}
 const firstSeries = series.find((s) => s.time)?.time ?? Math.floor(Date.now() / 1000) - 90 * 86400;
 const days = Math.ceil((Date.now() / 1000 - firstSeries) / 86400) + 10;
 console.log(`  series: ${series.filter((s) => (s.home_score ?? 0) + (s.away_score ?? 0) > 0).length} played of ${series.length}; searching the last ${days} days`);
@@ -282,7 +507,7 @@ const historyRows = new Map(); // main account -> rows (smurfs merged), for the 
 const rankedRows = new Map(); // main account -> its own ranked games since the season began (no smurfs), for Wrapped
 // Teams with a series in the last 12 hours or the next 2: their match lists are fetched fresh.
 const playingNow = new Set(series.filter((s) => s.time && s.time > Date.now() / 1000 - 12 * 3600 && s.time < Date.now() / 1000 + 2 * 3600).flatMap((s) => [s.home, s.away]));
-for (const [acct, o] of ONLY ? [] : owner) {
+for (const [acct, o] of ONLY || FROZEN ? [] : owner) {
   // OpenDota can 500 on a long history for a busy account: fall back to the season window (its
   // league games and pubs still count; the draft history is shorter this run), then to skipping it.
   const rows = await playerMatches(acct, Math.max(days, PUB_DAYS, HISTORY_DAYS), playingNow.has(o.team))
@@ -304,7 +529,9 @@ for (const [acct, o] of ONLY ? [] : owner) {
 }
 // Misticketed games are checked even if no rostered account's history lists them; buildGame
 // still drops them for divisions whose rosters didn't play them.
-for (const id of SEASON.misticketed ?? []) candidates.add(id);
+for (const id of FROZEN ? [] : SEASON.misticketed ?? []) candidates.add(id);
+for (const id of miniGames.candidates) candidates.add(id);
+for (const id of pastGames.candidates) candidates.add(id);
 console.log(`  ${candidates.size} candidate practice-lobby games; pubs for ${pubRows.size} players`);
 
 // All-time hero totals per player (main account, smurfs merged): games and wins on each hero in
@@ -323,7 +550,7 @@ for (const acct of owner.keys()) {
   if (TOTAL_LOBBIES.some((l) => ageOf(triedFile(acct, l)) < TOTALS_RETRY_DAYS * 86400e3)) continue;
   totalsAge.set(acct, Math.max(...TOTAL_LOBBIES.map((l) => ageOf(totalsFile(acct, l)))));
 }
-const refresh = ONLY ? [] : [...totalsAge].filter(([, age]) => age > TOTALS_DAYS * 86400e3).sort((a, b) => b[1] - a[1]).slice(0, TOTALS_PER_RUN).map(([a]) => a);
+const refresh = ONLY || FROZEN ? [] : [...totalsAge].filter(([, age]) => age > TOTALS_DAYS * 86400e3).sort((a, b) => b[1] - a[1]).slice(0, TOTALS_PER_RUN).map(([a]) => a);
 for (const acct of refresh) {
   for (const lobby of TOTAL_LOBBIES) {
     const rows = await opendota(`/players/${acct}/heroes?lobby_type=${lobby}`).catch((e) => (console.log(`  hero totals ${acct}/${lobby}: ${e.message}`), null));
@@ -338,7 +565,7 @@ for (const acct of refresh) {
   }
 }
 const totals = new Map(); // main account -> { p: Map(hero id -> [games, wins]), l: Map }
-for (const [acct, o] of owner) {
+for (const [acct, o] of FROZEN ? [] : owner) {
   const t = totals.get(o.main) ?? totals.set(o.main, { p: new Map(), l: new Map() }).get(o.main);
   for (const lobby of TOTAL_LOBBIES) {
     const file = totalsFile(acct, lobby);
@@ -355,7 +582,7 @@ const heroes = Object.fromEntries(heroList.map((h) => [h.id, h.localized_name ==
 const heroKeys = Object.fromEntries(heroList.map((h) => [h.id, h.name])); // "npc_dota_hero_…", as the death logs name killers
 // Each hero's ranked picks and wins per bracket (Herald 1 … Immortal 8): the draft model's hero
 // baselines, which a player's record on a hero is shrunk toward.
-const heroStats = ONLY ? [] : await opendota("/heroStats");
+const heroStats = ONLY || FROZEN ? [] : await opendota("/heroStats");
 
 const games = [], detail = {};
 if (ONLY) await bySeries();
@@ -370,7 +597,7 @@ for (const id of [...candidates].sort()) {
 // builds go into `detail`.
 async function buildGame(id) {
   const d = await matchDetail(id);
-  const misticketed = (SEASON.misticketed ?? []).includes(Number(id));
+  const misticketed = !FROZEN && (SEASON.misticketed ?? []).includes(Number(id));
   if ((d.leagueid !== LEAGUE_ID && !misticketed) || !Array.isArray(d.players) || d.players.length !== 10) return null;
   // A remake: lobby made, game never played; every player 0/0/0.
   if (d.players.every((p) => !p.kills && !p.deaths && !p.assists)) return null;
@@ -574,13 +801,33 @@ async function bySeries() {
 }
 games.sort((a, b) => b.start_time - a.start_time);
 scoreFromGames(series, games);
+// A past season's played postseason series: best-of from the score (2–1 a Bo3, 3–1 a Bo5), so a
+// short final still reads as over.
+// Before that: a past postseason series keeps only games from its own night (S47 Heroic's Team
+// Awesome v Only the Golfers took a game from the week before), and one PlayOn left tied (2–2) is
+// scored from those games.
+// A playoff game with no series goes with the one postseason series its two teams played (S47
+// Conqueror's grand final, played a week after PlayOn's date).
+const pairOf = (a, b) => [a, b].sort().join("-");
+if (PAST) for (const g of games.filter((g) => g.series_id == null && g.start_time > regularEnd)) {
+  const only = series.filter((x) => x.post && pairOf(x.home, x.away) === pairOf(g.team_a_id, g.team_b_id));
+  if (only.length === 1) g.series_id = only[0].id;
+}
+if (PAST) for (const x of series.filter((s) => s.post && s.time)) {
+  for (const g of games) if (g.series_id === x.id && x.time - g.start_time > 2 * 86400) g.series_id = null;
+  if (x.home_score && x.home_score === x.away_score) {
+    const own = games.filter((g) => g.series_id === x.id), won = (t) => own.filter((g) => (g.winner === "a" ? g.team_a_id : g.team_b_id) === t).length;
+    if (own.length) { console.log(`  series ${x.id}: PlayOn has ${x.home_score}–${x.away_score}; its night's games say ${won(x.home)}–${won(x.away)}`); [x.home_score, x.away_score] = [won(x.home), won(x.away)]; }
+  }
+}
+if (PAST) for (const x of series) { const top = Math.max(x.home_score ?? 0, x.away_score ?? 0); if (x.post && top > 0) x.best_of = 2 * top - 1; }
 
 const out = {
   season: season.title.replace(/\s*\|.*$/, "") || `PlayOn season ${SEASON_ID}`,
-  playon_season_id: SEASON_ID,
+  ...(MINI ? { mini: MINI.key, auction: MINI.auction } : { playon_season_id: SEASON_ID, ...(PAST && { past: PAST.key, playoffs_season_id: PAST.playoffs, regular_end: regularEnd }) }),
   league_id: LEAGUE_ID,
   updated: new Date().toISOString(),
-  teams: teams.map((t) => ({ id: t.id, name: t.name, ...(t.division && { division: t.division }), players: t.players.map((p) => ({ name: p.name, captain: p.captain, account_id: p.account_ids[0], ...(p.playon_id && { playon_id: p.playon_id }), rank_tier: p.rank_tier })) })),
+  teams: teams.map((t) => ({ id: t.id, name: t.name, ...(t.division && { division: t.division }), players: t.players.map((p) => ({ name: p.name, captain: p.captain, account_id: p.account_ids[0], ...(p.playon_id && { playon_id: p.playon_id }), rank_tier: p.rank_tier, ...(p.price != null && { price: p.price }) })) })),
   series,
   games,
   // Recent pubs per player (main account; smurf games merged), last PUB_DAYS days, newest

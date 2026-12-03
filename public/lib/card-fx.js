@@ -224,9 +224,9 @@ const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dpr = () => Math.min(1.5, window.devicePixelRatio || 1);
 let io = null, ro = null;
 
-function size(st) {
+function size(st, w = st.c.clientWidth, h = st.c.clientHeight) {
   const c = st.c, r = dpr();
-  st.w = c.clientWidth; st.h = c.clientHeight;
+  st.w = w; st.h = h;
   c.width = Math.max(1, Math.round(st.w * r)); c.height = Math.max(1, Math.round(st.h * r));
   st.ctx.setTransform(r, 0, 0, r, 0, 0);
   st.fx.resize(st.w, st.h);
@@ -256,7 +256,7 @@ function boot(c) {
   const opt = { current: { amt: 1, spd: 1 } };
   const st = { c, ctx: c.getContext('2d'), opt, fx: null, w: 0, h: 0, clock: 0, visible: false };
   st.fx = MAKERS[c.dataset.fx](st.ctx, opt);
-  live.set(c, st); io.observe(c); ro.observe(c); size(st); kick();
+  live.set(c, st); io.observe(c); ro.observe(c); kick(); // the first observation sizes it, before it paints
 }
 function scan(node) {
   if (node.nodeType !== 1) return;
@@ -266,7 +266,11 @@ function scan(node) {
 // Browser only: the engine also loads under Node (tests import the card helpers).
 if (typeof document !== 'undefined' && typeof IntersectionObserver !== 'undefined') {
   io = new IntersectionObserver(entries => { for (const e of entries) { const st = live.get(e.target); if (st) st.visible = e.isIntersecting; } kick(); });
-  ro = new ResizeObserver(entries => { for (const e of entries) { const st = live.get(e.target); if (st) size(st); } });
+  ro = new ResizeObserver(entries => {
+    // Read every size, then set them: one at a time, each canvas laid the page out again.
+    const all = entries.map(e => live.get(e.target)).filter(Boolean).map(st => [st, st.c.clientWidth, st.c.clientHeight]);
+    for (const [st, w, h] of all) size(st, w, h);
+  });
   new MutationObserver(list => { for (const m of list) m.addedNodes.forEach(scan); }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('visibilitychange', kick);
   document.addEventListener('card-preview-motion', kick);

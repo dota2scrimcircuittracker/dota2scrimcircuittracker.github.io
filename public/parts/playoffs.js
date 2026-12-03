@@ -24,10 +24,33 @@ const BR_KEY = "po-split-br";
 // to them by lines. Rows are equal, so a match's place is exact: round 1 takes two rows, a match
 // spans the rows of its feeders, and the grand final spans both sides. box(m): a match's HTML;
 // champ: what goes under the grand final.
-const NIGHT = (w) => SEASON.playoffNights?.[w - 1] ? new Date(`${SEASON.playoffNights[w - 1]}T12:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone: "UTC" }) : "";
-function grid(b, box, champ) {
+// times (a past season's: series id -> time): each week is dated by its first series played, since
+// SEASON's nights are this season's, and numbered by those dates.
+const dayOf = (d, timeZone) => d.toLocaleDateString(undefined, { month: "short", day: "numeric", timeZone });
+const NIGHT = (w) => SEASON.playoffNights?.[w - 1] ? dayOf(new Date(`${SEASON.playoffNights[w - 1]}T12:00:00Z`), "UTC") : "";
+function grid(b, box, champ, times = null) {
   const weeks = [...new Set(b.matches.map((m) => m.week))].sort((x, y) => x - y);
-  const col = (m) => weeks.indexOf(m.week) + 2;
+  const night = (w) => {
+    if (!times) return NIGHT(w);
+    const t = Math.min(...b.matches.filter((m) => m.week === w && times.has(m.series_id)).map((m) => times.get(m.series_id)));
+    return Number.isFinite(t) ? dayOf(new Date(t * 1000), "America/New_York") : "";
+  };
+  // Weeks played the same night share a column (S47 Champion's upper final and lower semifinal),
+  // unless a match in the later week waits on one in the earlier (its line would run backwards).
+  const groups = [];
+  for (const w of weeks) {
+    const g = groups.at(-1), n = night(w);
+    const waits = g && b.matches.some((m) => m.week === w && m.from.some((id) => g.weeks.includes(b.matches.find((x) => x.id === id)?.week)));
+    if (g && n && n === g.night && !waits) g.weeks.push(w);
+    else groups.push({ weeks: [w], night: n });
+  }
+  const colOf = new Map(groups.flatMap((g, i) => g.weeks.map((w) => [w, i + 2])));
+  // A past season's weeks are numbered by the nights its series were played (the layout's week
+  // numbers are S48's schedule): S47 Champion's upper final and lower semifinal, both Jul 16, are
+  // one week. Not when a week has no dated series.
+  const nights = [...new Set(groups.map((g) => g.night))];
+  const realNo = times && groups.every((g) => g.night) ? (g) => nights.indexOf(g.night) + 1 : null;
+  const col = (m) => colOf.get(m.week);
   const span = new Map(), size = {};
   for (const side of ["upper", "lower"]) {
     let next = 0;
@@ -56,8 +79,8 @@ function grid(b, box, champ) {
     const inner = m.side === "final" ? `<div class="po-gfw">${box(m)}${champ}</div>` : box(m);
     return `<div class="po-cell${fs.length ? " has-in" : ""}${feeds.has(m.id) ? " has-out" : ""}" style="grid-column:${start}/${col(m) + 1};grid-row:${r0}/${r1}${skip ? `;--skip:${skip}` : ""}"><span class="po-in"${rail}></span>${inner}</div>`;
   };
-  return `<div class="po-br-wrap"><div class="po-br" style="--cols:${weeks.length};--rows:${size.upper + 1 + size.lower};--up:${size.upper};--low:${size.lower}">
-    ${weeks.map((w, i) => `<div class="po-wk" style="grid-column:${i + 2}">Playoff week ${w}${NIGHT(w) ? ` <span>${NIGHT(w)}</span>` : ""}</div>`).join("")}
+  return `<div class="po-br-wrap"><div class="po-br" style="--cols:${groups.length};--rows:${size.upper + 1 + size.lower};--up:${size.upper};--low:${size.lower}">
+    ${groups.map((g, i) => `<div class="po-wk" style="grid-column:${i + 2}">Playoff week${realNo ? ` ${realNo(g)}` : g.weeks.length > 1 ? `s ${g.weeks[0]}–${g.weeks.at(-1)}` : ` ${g.weeks[0]}`}${g.night ? ` <span>${g.night}</span>` : ""}</div>`).join("")}
     <div class="po-lbl up" style="grid-row:${top.upper}/${top.upper + size.upper}">Upper</div><div class="po-lbl low" style="grid-row:${top.lower}/${top.lower + size.lower}">Lower</div>
     ${b.matches.map(cell).join("")}
   </div></div>`;
@@ -92,6 +115,8 @@ export async function mountResultsBracket(el, src, d, rows) {
   const full = src.view ? await SOURCES[src.key].data() : d;
   const ratings = await withDraft(fitRatings(full.teams, full.series, tune(full.teams, full.series)), [src.key], full);
   mountPlayoffs(el, src, { ...full, series: [...full.series, ...playedPostseason(rows)] }, ratings, new Map(), { status: { progress: rows.filter((r) => r.played && !r.done) } });
+  // The page's "a dashed box marks…" note, only while a box is dashed.
+  el.closest(".wkb-box")?.querySelector(".po-maybe-note")?.toggleAttribute("hidden", !el.querySelector(".is-maybe"));
 }
 
 export function mountPlayoffs(el, src, d, ratings, myCalls = new Map(), { view = "bracket", team = null, watch = null, share = null, locked = null, status = null, final = null } = {}) {
@@ -274,7 +299,7 @@ export function mountPlayoffs(el, src, d, ratings, myCalls = new Map(), { view =
       const box = (m) => { const why = maybeWhy(m); return `<div class="po-m${m.side === "final" ? " gf" : ""}${m.bye ? " is-bye" : ""}${m.pending ? " is-tbd" : ""}${why ? " is-maybe" : ""}">
           <div class="po-mh">${esc(m.label)} · ${m.side === "final" && !m.real ? "Bo5" : bo(m.bestOf)}${!m.bye && (live || frozen || m.real) ? tag(m) : ""}</div>
           ${slot(m, m.a)}${slot(m, m.b)}
-          ${m.bye || m.pending ? "" : finPicks ? finLine(m) : m.real ? `<div class="po-mp">${teamName(src, name[m.winner], m.winner)} won ${sc(m)}</div>` : fin === "closed" ? `<div class="po-mp">Yet to play</div>` : status ? `<div class="po-mp">${statusLine(m)}</div>` : m.open && !live ? `<div class="po-mp">not picked</div>` : live ? ""
+          ${m.bye || m.pending ? "" : finPicks ? finLine(m) : m.real ? "" : fin === "closed" ? `<div class="po-mp">Yet to play</div>` : status ? `<div class="po-mp">${statusLine(m)}</div>` : m.open && !live ? `<div class="po-mp">not picked</div>` : live ? ""
             : `<div class="po-mp">${teamName(src, name[m.winner], m.winner)} ${sc(m)} · ${pct(m.p)} to win${m.side === "final" ? " (as Bo5)" : ""}</div>
           <div class="po-odds">${scoreOdds(m)}</div>`}
           ${why ? `<div class="po-maybe">${why}</div>` : ""}
@@ -286,7 +311,7 @@ export function mountPlayoffs(el, src, d, ratings, myCalls = new Map(), { view =
       return `${title ? `<h4 class="po-h">${esc(title)}</h4>` : ""}
         ${status || (fin && !live) ? "" : live ? pickChoice : b.fixed ? "" : `<p class="table-note keep">${b.pickSet ? `Seed 1 picked seed ${b.pick} as its first opponent.` : `Seed 1 picks seed 3 or 4 as its first opponent. The model takes the weaker one (${b.pick === 3 ? "seed 3" : "seed 4"}).`}</p>`}
         ${shape ? `<p class="table-note keep">${shape}</p>` : ""}
-        ${grid(b, box, `<div class="po-champ"><span>${live || frozen ? "Your champion" : watch && mine ? "Their champion" : "Champion"}</span>${b.champion === TBD ? `<span class="po-champ-tbd">${status ? "TBD" : live ? "pick the grand final" : "not picked"}</span>` : link(b.champion)}</div>`)}`;
+        ${grid(b, box, `<div class="po-champ"><span>${live || frozen ? "Your champion" : watch && mine ? "Their champion" : "Champion"}</span>${b.champion === TBD ? `<span class="po-champ-tbd">${status ? "TBD" : live ? "pick the grand final" : "not picked"}</span>` : link(b.champion)}</div>`, src.past ? new Map(d.series.map((x) => [x.id, x.time])) : null)}`;
     };
 
     const removed = d.teams.filter((t) => REMOVED.has(t.id));

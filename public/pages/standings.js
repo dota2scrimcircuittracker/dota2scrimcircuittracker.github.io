@@ -6,10 +6,12 @@ import { withDraft, draftData, draftDataFor, draftAt } from "../parts/cmdraft.js
 import { strengthOfSchedule, gameWins } from "../lib/schedule.js";
 import { info } from "../lib/glossary.js";
 import { weekStart, DIVISIONS, teamLink, pct, esc, app, pageHead, playerTabs, sortableTable, SOURCES, wirePlayerTabs } from "../core.js";
-import { groupStage, isPostseason, withAnnounced, announcedRole, postseasonRows, SEASON } from "../lib/divisions.js";
+import { groupStage, isPostseason, withAnnounced, announcedRole, postseasonRows, regularEndOf } from "../lib/divisions.js";
 import { postseason } from "../lib/playoffs.js";
 import { pageTabs, STANDINGS_TABS } from "../lib/pagetabs.js";
 import { loading, errorBox } from "../parts/lanes.js";
+import { groupOrder, groupPlaces, finalStandings } from "../lib/finish.js";
+import { ordinal } from "../lib/ranks.js";
 
 // ---------- AD2L matches and crosstable (tabs on the Teams page) ----------
 
@@ -194,8 +196,9 @@ export async function renderStandings(src) {
   const atNight = draftAt(draftFile, d.teams, d.games), nightReads = new Map();
   const sybilAt = atNight && ((t) => nightReads.get(t) ?? nightReads.set(t, atNight(t)).get(t));
   ratings.draft = sybilAt?.(Date.now() / 1000) ?? null;
-  const rows = d.teams.map((t) => {
-    const mine = played.filter((s) => s.home === t.id || s.away === t.id).map((s) => {
+  // Each team's record over `list` (played series, oldest first).
+  const rowsOf = (list) => d.teams.map((t) => {
+    const mine = list.filter((s) => s.home === t.id || s.away === t.id).map((s) => {
       const [us, them] = s.home === t.id ? [s.home_score, s.away_score] : [s.away_score, s.home_score];
       return { us, them, opp: s.home === t.id ? s.away : s.home, result: us > them ? "w" : us < them ? "l" : "t" };
     });
@@ -209,10 +212,33 @@ export async function renderStandings(src) {
       form: last5, series_form: last5.reduce((a, x) => a + (x.result === "w" ? 1 : x.result === "l" ? -1 : 0), 0), streak,
       model_rating: ratings.get(t.id) ?? null };
   });
+  const rows = rowsOf(played);
   const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
   const teamById = new Map(d.teams.map((t) => [t.id, t]));
   // A coming bye week isn't an opponent: keep it out of "Still to play".
   const sos = strengthOfSchedule(d.teams.map((t) => t.id), groupStage(d.series).filter((s) => isPlayed(s) || (!bye.has(s.home) && !bye.has(s.away))));
+  // Strength of schedule (lib/schedule.js, AD2L's own tiebreaker) rides along on each team's row.
+  const sosOf = new Map(sos.map((x) => [x.id, x]));
+
+  // A finished league (a past mini or season, or a division of this season whose grand final has
+  // a winner): Final standings (how each team finished, from the playoff bracket) and the Group
+  // stage (record, then a tiebreaker series, then SoS; lib/finish.js). Tiebreakers are postseason
+  // series too, so they're kept out of the bracket. Heroic/Aegis's two brackets in one table wait
+  // for their own view (src.view).
+  const split = !!DIVISIONS[src.key]?.views && !src.view;
+  const allPost = src.all || (split && !src.past) ? [] : d.series.filter(isPostseason);
+  const ps = allPost.length && !src.mini ? postseason(d.teams, d.series, ratings) : null;
+  const done = src.past || !!ps?.decided.some((m) => m.id === "gf" && m.winner != null);
+  const post = done ? allPost : [];
+  const roles = ps?.roles ?? null;
+  const isTiebreak = (s) => roles?.get(s.id)?.kind === "tiebreak";
+  const gOrder = groupOrder(rows.filter((r) => !bye.has(r.id)).map((r) => ({ ...r, sos: sosOf.get(r.id)?.sos ?? null })), { mini: !!src.mini, tiebreaks: post.filter(isTiebreak), series: played });
+  const final = post.length ? finalStandings(gOrder, post.filter((s) => !isTiebreak(s)), { single: !!src.mini }) : null;
+  const finalOf = new Map((final ?? []).map((f, i) => [f.id, { ...f, i }]));
+  // A mini has several groups, each with its own places and winner; a division is one group.
+  const gPlace = src.mini ? groupPlaces(gOrder, played) : new Map(gOrder.map((id, i) => [id, i + 1]));
+  const champion = final?.[0].id ?? null, groupWinner = final ? gOrder[0] : null;
+  const wonGroup = (id) => !!final && gPlace.get(id) === 1;
 
   // Highlight cards. Biggest upset: the decided series whose result the model, fitted only on
   // the nights before it, thought least likely.
@@ -246,9 +272,11 @@ export async function renderStandings(src) {
     `beat <b>${esc(name[upset.l])}</b> ${score(upset.s)}; the model gave that <b>${pct(upset.p)}</b>`, "standings_upset"];
   const cardHtml = ([k, v, sub, tip], i) => `<div class="card" style="--i:${i}"><div class="k">${k}${info(tip)}</div><div class="v small">${v}</div><div class="s">${sub}</div></div>`;
   const cards = [
-    leader?.series && ["League leader", teamLink(src, leader.team, leader.id), `<b>${leader.gw}–${leader.gl}</b> in games · ${leader.w}–${leader.tie}–${leader.l} in series`, "standings_leader"],
+    // A finished league's leader is its group stage winner (the tiebreakers settled), and it says so.
+    (final ? byId[groupWinner] : leader)?.series && [final ? "Group stage leader" : "League leader", ...((l) => [teamLink(src, l.team, l.id),
+      `<b>${l.gw}–${l.gl}</b> in games · ${l.w}–${l.tie}–${l.l} in series`])(final ? byId[groupWinner] : leader), "standings_leader"],
     hot?.streak >= 2 && ["Hottest team", teamLink(src, hot.team, hot.id), `<b>${hot.streak} series</b> won in a row`, "standings_streak"],
-    tough && ["Toughest schedule so far", teamLink(src, name[tough.id], tough.id), `Opponents have won <b>${tough.sos}</b> games`, "sos"],
+    tough && [final ? "Toughest schedule" : "Toughest schedule so far", teamLink(src, name[tough.id], tough.id), `Opponents have won <b>${tough.sos}</b> games`, "sos"],
   ].filter(Boolean);
 
   // Race: each team's game wins after each league night.
@@ -276,17 +304,22 @@ export async function renderStandings(src) {
   const raceHtml = src.all ? "" : nights.length >= 2 ? `<div class="race"></div>` : `<div class="panel empty">The race starts after the second league night.</div>`;
   // Bracket: the Content tab's (results so far, no picks), drawn when the tab is first shown.
   // Before the group stage ends there's none yet, but the tab stays (the nav menu lists it).
-  const bracketHtml = src.all ? "" : SEASON.regularEnd != null
-    ? `<section class="wkb-box"><p class="table-note">Results so far, no picks. A dashed box marks a match whose teams could still change. Pick your own on <a href="${src.root}/predict?tab=bracket">Predict</a>.</p><div id="st-bracket"></div></section>`
+  // None on All, or on a past mini (its series are made from its games). A past season's is the
+  // whole bracket as it was played.
+  const bracketHtml = src.all || src.mini ? "" : regularEndOf(d) != null
+    ? `<section class="wkb-box"><p class="table-note">${src.past ? "The playoffs as they were played." : `Results so far, no picks. <span class="po-maybe-note">A dashed box marks a match whose teams could still change.</span> Pick your own on <a href="${src.root}/predict?tab=bracket">Predict</a>.`}</p><div id="st-bracket"></div></section>`
     : `<div class="panel empty">The bracket shows once the group stage ends.</div>`;
 
   const updated = new Date(d.updated).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const tabs = playerTabs(pageTabs(STANDINGS_TABS, src, [
-    ["table", `${cards.length ? `<div class="cards reveal st-cards">${cards.map(cardHtml).join("")}</div>` : ""}
+    ["table", `${final ? `<div class="segs st-view" role="group" aria-label="Table view">${[["final", "Final standings"], ["group", "Group stage"]].map(([k, label], i) => `<button type="button" class="seg${i ? "" : " on"}" data-view="${k}" aria-pressed="${!i}">${label}</button>`).join("")}</div>` : ""}
       <div id="t" class="reveal"></div>
-      <p class="table-note">${src.all ? "All divisions in one table, sorted by game wins. Teams only play within their division, so compare across divisions with care. Official standings are on PlayOn."
+      <p class="table-note">${final ? `<span class="st-note" data-for="final">How each team finished: the champion, then each team by the playoff round it went out in (teams out in the same round share a place), then the teams out in the group stage, in group stage order. Records count every game, group stage and playoffs; SOS is the group stage's. Playoffs is the series record there, and Group place where each team finished in ${src.mini ? "its group" : "the group stage"}.</span>
+        <span class="st-note" data-for="group" hidden>The group stage only${src.mini ? "; Group place is the place in the team's own group of 4" : ""}. Ranked by ${src.mini ? "series record, then game wins" : "game wins"}. Level teams go by a tiebreaker series if they played one, else strength of schedule (SOS), head to head, the record against the highest common opponent, then game difference.</span>`
+        : src.all ? "All divisions in one table, sorted by game wins. Teams only play within their division, so compare across divisions with care. Official standings are on PlayOn."
         : `Sorted by game wins; official standings and tiebreakers live on
-        <a href="https://dota.playon.gg/seasons/${d.playon_season_id}" target="_blank" rel="noopener">PlayOn</a>.`}</p>`],
+        <a href="https://dota.playon.gg/seasons/${d.playon_season_id}" target="_blank" rel="noopener">PlayOn</a>.`}</p>
+      ${cards.length ? `<div class="cards reveal st-cards">${cards.map(cardHtml).join("")}</div>` : ""}`],
     ["matches", matchesHtml(src, d, ratings)],
     ["cross", crossTableHtml(src, d, [...rows].sort((a, b) => b.gw - a.gw || a.gl - b.gl).map((r) => r.id))],
     ["race", raceHtml],
@@ -317,16 +350,35 @@ export async function renderStandings(src) {
   const rmax = Math.max(0.01, ...rows.map((r) => Math.abs(r.model_rating ?? 0)));
   const rating = (v) => v == null ? "—" : `<span class="st-rating"><span class="st-track"><i class="${v >= 0 ? "up" : "down"}" style="width:${(Math.min(1, Math.abs(v) / rmax) * 50).toFixed(1)}%"></i></span>${v >= 0 ? "+" : "−"}${Math.abs(v).toFixed(2)}</span>`;
 
-  // Strength of schedule (lib/schedule.js, AD2L's own tiebreaker) rides along on each team's row.
-  const sosOf = new Map(sos.map((x) => [x.id, x]));
-  sortableTable(document.getElementById("t"), [
-    ["team", "Team", (v, r) => teamLink(src, v, r.id), "l"], ...(src.all ? [["division", "Division", (v, r) => `<a href="${SOURCES[teamById.get(r.id)?.league]?.root ?? ""}/">${esc(v)}</a>`, "l", null, false]] : []), ["series", "Series"], ["w", "W"], ["tie", "T"], ["l", "L"],
+  const badges = (r) => `${r.id === champion ? '<span class="st-badge champ" title="Won the league">Champion</span>' : ""}${wonGroup(r.id) ? `<span class="st-badge gs" title="${src.mini ? "Top of its group" : "Top of the group stage"}">${src.mini ? "Group winner" : "Group stage winner"}</span>` : ""}`;
+  // Final standings count every series played, playoffs and tiebreakers too; the group stage view only its own.
+  // Rows start in group order, so teams level on group place (a mini's group winners) stay in it.
+  const gRank = new Map(gOrder.map((id, i) => [id, i]));
+  const allRows = final ? rowsOf(d.series.filter(isPlayed).sort((a, b) => (a.time ?? 0) - (b.time ?? 0))) : null;
+  const tableRows = (view) => [...(view === "final" ? allRows : rows)].sort((a, b) => !view ? 0 : (gRank.get(a.id) ?? Infinity) - (gRank.get(b.id) ?? Infinity) || 0).map((r) => ({ ...r, sos: sosOf.get(r.id)?.sos ?? null, remaining_sos: sosOf.get(r.id)?.remaining_sos ?? null, remaining: sosOf.get(r.id)?.remaining ?? [],
+    finish: finalOf.get(r.id)?.i ?? null, place: gPlace.get(r.id) ?? null, po: finalOf.get(r.id)?.playoffs ?? null, po_w: finalOf.get(r.id)?.playoffs?.w ?? null }));
+  const drawTable = (view) => sortableTable(document.getElementById("t"), [
+    ["team", "Team", (v, r) => `${teamLink(src, v, r.id)}${badges(r)}`, "l"],
+    ...(view === "final" ? [["finish", "Finish", (v, r) => (v == null ? "—" : esc(finalOf.get(r.id).label)), "l", null, false],
+      ["po_w", "Playoffs", (v, r) => (r.po ? `${r.po.w}–${r.po.l}` : '<span class="muted">—</span>'), "", null, false],
+      ["place", "Group place", (v) => (v == null ? "—" : ordinal(v)), "l", null, false]]
+      : view === "group" ? [["place", "Group place", (v) => (v == null ? "—" : ordinal(v)), "l", null, false]] : []), ...(src.all ? [["division", "Division", (v, r) => `<a href="${SOURCES[teamById.get(r.id)?.league]?.root ?? ""}/">${esc(v)}</a>`, "l", null, false]] : []), ["series", "Series"], ["w", "W"], ["tie", "T"], ["l", "L"],
     ["gw", "Games won", null, "", "jade"], ["gl", "Games lost"], ["game_rate", "Game win %", pct, "", "jade"],
     ["series_form", "Form", (v, r) => form(r.form), "l"], ["model_rating", "Rating", rating],
     ["sos", "SOS", (v) => v ?? "—", "", "gold"],
     ["remaining_sos", "Still to play", (v, r) => r.remaining.length && v != null ? `${v} <span class="muted">· ${r.remaining.length} left</span>` : "—", "", "ember"],
     ["tracked", "Stats"],
-  ], rows.map((r) => ({ ...r, sos: sosOf.get(r.id)?.sos ?? null, remaining_sos: sosOf.get(r.id)?.remaining_sos ?? null, remaining: sosOf.get(r.id)?.remaining ?? [] })), "gw");
+  ], tableRows(view), view === "final" ? "finish" : view === "group" ? "place" : "gw", { dir: view ? "asc" : "desc", nullsLast: !!view,
+    rowClass: (r) => [r.id === champion && "st-champ", wonGroup(r.id) && "st-gwin"].filter(Boolean).join(" ") });
+  drawTable(final ? "final" : null);
+  // Final standings / Group stage: the table, its note and the toggle.
+  app.querySelector(".st-view")?.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-view]");
+    if (!b) return;
+    app.querySelectorAll(".st-view [data-view]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); });
+    app.querySelectorAll(".st-note").forEach((n) => (n.hidden = n.dataset.for !== b.dataset.view));
+    drawTable(b.dataset.view);
+  });
 
   wirePlayerTabs();
   wireCharts(app);

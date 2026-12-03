@@ -4,12 +4,15 @@ import { info, wireInfo } from "./lib/glossary.js";
 import { countVisit } from "./lib/visits.js";
 import { searchIndex } from "./lib/search.js";
 import { loadSearch } from "./parts/searchindex.js";
-import { DIVISIONS as DIVISION_LIST, slugOf, fullName, divisionCss, SEASON, playoffs } from "./lib/divisions.js";
+import { DIVISIONS as DIVISION_LIST, slugOf, divisionCss, SEASON, NEXT_SEASON, playoffs } from "./lib/divisions.js";
+import { MINIS, NEXT_MINI, miniShort, miniStatus } from "./lib/minis.js";
+import { PAST_SEASONS } from "./lib/seasons-past.js";
+import { HERO_META } from "./lib/hero-meta.js";
 import { esc, DIVISIONS, SOURCES, TM_KEY, timeSel, gameWeeker, seriesWeek, shortDate, divLite, allMatches, addressOf, routedAt, setRoutedAt, navigate, goToSection, showTab, app, tabInUrl, here, bySlug, timeSrc, allLoad, gameLeague, divUploaded, setTitle, myTeam, setMyTeam, myTeamOptions, teamFromOption, pageHead } from "./core.js";
 import { weekOfFn } from "./parts/lanes.js";
 import { tabList, PLAYERS_PAGE_TABS, HEROES_PAGE_TABS, PREDICT_TABS, DRAFTER_MODES, GALLERY_TABS } from "./lib/pagetabs.js";
 import { mountMe, myLeagueHome } from "./parts/me.js";
-import { startPlusLevels } from "./lib/hero-levels.js";
+import { watchPlusSlots } from "./lib/hero-levels.js";
 import { startCardMotion } from "./lib/card-motion.js";
 
 // Upload (and editing an upload) and Predictions load on first visit.
@@ -64,15 +67,30 @@ function mountGift() {
 
 const leagueBtn = document.getElementById("league-btn");
 const leagueMenu = document.getElementById("league-menu");
-// The division links (lowest first) go between Scrim League and All divisions, and each
-// division's colours go in a <style> after style.css: both from lib/divisions.js.
-leagueMenu.querySelector('a[data-league="all"]').before(...DIVISION_LIST.map((d) => {
+// The menu cascades: Scrim League, then a group per AD2L season (its divisions lowest first, then
+// All divisions), then the minis as one group (each mini a division-level league, newest first).
+// The current season opens by default; route() opens whichever group holds the league you're in.
+// Each division's colours go in a <style> after style.css (lib/divisions.js).
+const menuLink = (key, href, name) => {
   const a = document.createElement("a");
-  a.href = `#/${slugOf(d)}/`; a.dataset.league = d.key;
-  a.innerHTML = `<b>AD2L · ${esc(fullName(d))}</b>`;
+  a.href = href; a.dataset.league = key;
+  a.innerHTML = `<b>${esc(name)}</b>`;
   return a;
-}));
-document.head.append(Object.assign(document.createElement("style"), { id: "division-colors", textContent: divisionCss() }));
+};
+const menuGroup = (title, open, links) => {
+  const g = document.createElement("details");
+  g.className = "lm-group"; g.open = open;
+  g.append(Object.assign(document.createElement("summary"), { textContent: title }), ...links);
+  return g;
+};
+const allLink = leagueMenu.querySelector('a[data-league="all"]');
+allLink.innerHTML = `<b>All divisions</b><span>Every ${esc(SEASON.name)} division in one view</span>`;
+leagueMenu.append(
+  menuGroup(`AD2L ${SEASON.long}`, true, [...DIVISION_LIST.map((d) => menuLink(d.key, `#/${slugOf(d)}/`, d.name)), allLink]),
+  menuGroup("AD2L Minis", false, [NEXT_MINI, ...[...MINIS].reverse()].map((m) => menuLink(m.key, `#/${m.key}/`, miniShort(m)))),
+  menuGroup("AD2L Season 47", false, PAST_SEASONS.map((s) => menuLink(s.key, `#/${s.key}/`, s.short))),
+);
+document.head.append(Object.assign(document.createElement("style"), { id: "division-colors", textContent: `${divisionCss()}\n${divisionCss([...MINIS, NEXT_MINI])}\n${divisionCss(PAST_SEASONS)}` }));
 const setMenu = (open) => { leagueMenu.hidden = !open; leagueBtn.setAttribute("aria-expanded", String(open)); };
 // No stopPropagation: the document listeners below close the cog and the More menu when this opens.
 leagueBtn.onclick = () => setMenu(leagueMenu.hidden);
@@ -304,7 +322,8 @@ document.addEventListener("click", (e) => {
   e.preventDefault();
   navigate(a.getAttribute("href"));
 });
-const samePage = (a, b) => { const x = new URL(a), y = new URL(b); return x.pathname === y.pathname && x.hash === y.hash; };
+// Same page, maybe another tab. A profile's ?leagues= (All leagues / this league only) redraws it.
+const samePage = (a, b) => { const x = new URL(a), y = new URL(b); return x.pathname === y.pathname && x.hash === y.hash && x.searchParams.get("leagues") === y.searchParams.get("leagues"); };
 const onNav = () => {
   if (location.href === routedAt) return;
   // Back / Forward between tabs of the same page: switch the tab, don't rebuild the page.
@@ -355,7 +374,7 @@ const toolsMenu = async (src) => ({ items: (await toolsPage()).toolList(src).map
 const NAV_OF = { players: "meta", heroes: "meta", drafter: "tools", upload: "tools", search: "tools", streamkit: "tools" };
 const navOf = (section) => NAV_OF[section] ?? section;
 // The page's own name for the window title, where it isn't its nav tab's.
-const SECTION_TITLE = { players: "Players", heroes: "Heroes", drafter: "Drafter", upload: "Upload", search: "Search", streamkit: "Stream kit" };
+const SECTION_TITLE = { auction: "Draft", players: "Players", heroes: "Heroes", drafter: "Drafter", upload: "Upload", search: "Search", streamkit: "Stream kit" };
 // The Gallery keeps its sub-tab in the path and no league in the address.
 const galleryMenu = async () => ({ items: GALLERY_TABS.map(([, label, seg]) => ({ name: label, href: `#/gallery${seg ? `/${seg}` : ""}` })) });
 async function weekMenu(src) {
@@ -483,19 +502,55 @@ function fitNavDrop(drop) {
 
 // The home page (#/, and #/ad2l): pick a league. The scrims live at #/scrims/; Champion's
 // pages moved from #/ad2l/... to #/champion/... (route() forwards old links). Same order as
-// the menu: the scrims, then AD2L lowest division first.
+// the menu: the scrims, then each AD2L season (divisions lowest first, then All divisions), then
+// the minis as one group, each mini a league of its own. The AD2L seasons fold into one row; inside
+// it each season folds to its divisions. Everything starts folded, and opening one closes the rest.
 function renderHub() {
-  const order = [...leagueMenu.querySelectorAll("a")].map((a) => a.dataset.league).filter((k) => k !== "all");
-  const link = (key) => key === "scrim"
-    ? `<a href="#/scrims/" data-league="scrim" class="hub-scrim"><b>Scrim League</b><span>Our scrims</span></a>`
-    : `<a href="${SOURCES[key].root}/" data-league="${key}"><b>${esc(DIVISIONS[key].short)}</b><span>AD2L ${SEASON.name}</span></a>`;
-  app.innerHTML = `<section class="hub">
+  const card = (key, name, sub) => `<a href="${SOURCES[key].root}/" data-league="${key}"><b>${esc(name)}</b><span>${esc(sub)}</span></a>`;
+  // Every row is one full-width card, tinted in its own colours: each folding group (its tint and
+  // underline run through its leagues' colours: --hg-tint, --hg-line), Wrapped, Gallery, then
+  // Scrim League last.
+  const line = (colors) => `linear-gradient(90deg, ${colors.join(", ")})`;
+  const tint = (colors) => `linear-gradient(100deg, ${colors.map((c) => `${c}2e`).join(", ")})`;
+  // `name` makes groups at one level an accordion: opening one closes its siblings. `tag` is a
+  // season's state chip (Now playing, Finished), coloured by `tagKind`.
+  const chip = (tag, kind) => (tag ? `<em class="hg-tag hg-tag-${kind}">${esc(tag)}</em>` : "");
+  const group = (title, note, name, colors, body, tag = "", tagKind = "") => `<details class="hub-group" name="${name}" style="--hg-line: ${line(colors)}; --hg-tint: ${tint(colors)}">
+      <summary><span class="hg-text">${chip(tag, tagKind)}<b>${esc(title)}</b><span>${esc(note)}</span></span><span class="hg-chev" aria-hidden="true"></span></summary>
+      <div class="hub-group-body">${body}</div></details>`;
+  const minis = [...MINIS].reverse();
+  const next = NEXT_MINI, nextSub = { planning: "Coming up", upcoming: Date.now() < Date.parse(next.signupsClose) ? "Sign-ups open" : `Draft ${new Date(next.draft).toLocaleDateString(undefined, { month: "short", day: "numeric" })}`, live: "Being played", done: "Finished" }[miniStatus(next)];
+  // AD2L seasons are one folded row; inside it each season, newest first: the next one (a plain
+  // link, no league yet), this one, then past seasons, each folding to its divisions. The minis
+  // are their own row beside it.
+  const ad2l = [
+    `<a class="hub-all hub-inner hub-next-season" href="#/${NEXT_SEASON.key}/"><div class="hg-text">${chip("Next", "next")}<b>AD2L ${esc(NEXT_SEASON.long)}</b><span>Coming up after the ${esc(next.name)} · the format and what comes first</span></div></a>`,
+    group(`AD2L ${SEASON.long}`, `${DIVISION_LIST.length} divisions · ${DIVISION_LIST[0].name} to ${DIVISION_LIST.at(-1).name}`, "hub-season", DIVISION_LIST.map((d) => d.color),
+      `<nav class="hub-list hub-season">${DIVISION_LIST.map((d) => card(d.key, d.name, `AD2L ${SEASON.name}`)).join("")}</nav>
+      <a class="hub-all hub-inner" href="#/all/" data-league="all"><b>All divisions</b><span>Every division's teams, games, players and heroes in one view</span></a>`, "Now playing", "live"),
+    group("AD2L Season 47", `${PAST_SEASONS.length} divisions · spring–summer 2026`, "hub-season", PAST_SEASONS.map((s) => s.color),
+      `<nav class="hub-list hub-season">${PAST_SEASONS.map((s) => card(s.key, s.short, "AD2L S47")).join("")}</nav>`, "Finished", "done"),
+  ].join("");
+  const minisGroup = group("AD2L Minis", `${miniShort(next)} ${nextSub.toLowerCase()} · ${MINIS.length} past draft tournaments`, "hub-top", [next.color, ...minis.map((m) => m.color)],
+      `<nav class="hub-list hub-minis"><a href="#/${next.key}/" data-league="${next.key}" class="hub-next"><b>${esc(miniShort(next))}</b><span>${esc(nextSub)}</span></a>${minis.map((m) => card(m.key, miniShort(m), `Drafted ${new Date(`${m.drafted}T12:00:00Z`).toLocaleDateString(undefined, { month: "short" })}`)).join("")}</nav>`);
+  app.innerHTML = `${hubBackdrop()}<section class="hub">
     <div class="kicker">Dota 2 · Scrims and AD2L ${SEASON.long}</div>
-    <h1 class="hub-title">Pick a league</h1>
-    <nav class="hub-list">${order.map(link).join("")}</nav>
-    <a class="hub-all" href="#/all/" data-league="all"><b>All divisions</b><span>Every AD2L division's teams, games, players and heroes in one view</span></a>
-    <a class="hub-all" href="#/gallery"><b>Gallery</b><span>The feed, custom cards, your packs and your collection</span></a>
+    <div class="hub-rows">
+    ${group("AD2L Seasons", `${NEXT_SEASON.long} next · ${SEASON.long} now · Season 47`, "hub-top", DIVISION_LIST.map((d) => d.color), ad2l)}
+    ${minisGroup}
+    <a class="hub-all hub-wrapped" href="#/wrapped"><b>Wrapped</b><span>Every season's and mini's awards, and every player's own review</span></a>
+    <a class="hub-all hub-gallery" href="#/gallery"><b>Gallery</b><span>The feed, custom cards, your packs and your collection</span></a>
+    <a class="hub-all hub-scrim" href="#/scrims/" data-league="scrim"><b>Scrim League</b><span>Our scrims · uploaded screenshots</span></a>
+    </div>
   </section>`;
+}
+// Behind the home page: two slow colour glows and a faint, tilted wall of hero art drifting by, faded
+// out behind the cards (style.css .hub-bg). 18 heroes picked at random each visit, each shown twice
+// to fill the wall; a hero with no art file just drops out.
+function hubBackdrop() {
+  const slugs = HERO_META.map(([, , s]) => s).sort(() => Math.random() - 0.5).slice(0, 18);
+  const tiles = [...slugs, ...slugs].map((s) => `<img src="/img/hero-art/${s}.webp" alt="" decoding="async" onerror="this.remove()">`).join("");
+  return `<div class="hub-bg" aria-hidden="true"><div class="hub-wall-mask"><div class="hub-wall">${tiles}</div></div></div>`;
 }
 
 // Scrim pages before they moved under #/scrims/ (#/week, #/teams/x, #/match/id…): forwarded.
@@ -528,11 +583,18 @@ export function route() {
   }
   setRoutedAt(location.href);
   if (h === "#/" || /^#\/ad2l\/?$/.test(h)) return routeHub();
-  // #/wrapped[/review]: drawn as All's, without remembering All as the league you were in.
-  const wrappedRoot = /^#\/wrapped(\/review)?$/.exec(h);
-  if (wrappedRoot) h = `${SOURCES.all.root}/wrapped${wrappedRoot[1] ?? ""}`;
+  // #/wrapped: its own page (routeWrapped), checked before the line below would turn it into All's
+  // /wrapped, which forwards back here: a loop that overflowed the stack.
+  if (h === "#/wrapped") return routeWrapped();
+  // #/wrapped/review: drawn as All's, without remembering All as the league you were in.
+  const wrappedRoot = /^#\/wrapped(\/review)$/.exec(h);
+  if (wrappedRoot) h = `${SOURCES.all.root}/wrapped${wrappedRoot[1]}`;
   if (h === "#/privacy") return routePrivacy();
   if (h === "#/stats") return routeStats();
+  // The next mini and the next season, before they have league files (lib/minis.js NEXT_MINI,
+  // lib/divisions.js NEXT_SEASON). #/winter-mini/ was the mini's first address.
+  if (new RegExp(`^#/(${NEXT_MINI.key}|winter-mini)(/|$)`).test(h)) return routeNextMini();
+  if (new RegExp(`^#/${NEXT_SEASON.key}/?$`).test(h)) return routeNextSeason();
   // #/gallery[/<sub-tab>]: the Gallery without a league in the address. It opens inside the league
   // you were last in (remembered below); with none yet it gets the picker's plain header.
   const gal = /^#\/gallery(?:\/([^/]*))?$/.exec(h);
@@ -551,12 +613,16 @@ export function route() {
   const divLabel = DIVISIONS[src.key]?.views ? (src.view ? `Division ${src.view.toUpperCase()}` : "Combined") : "";
   const leagueTitle = src.all ? `AD2L ${SEASON.name} · All Divisions` : isAd2l ? `AD2L ${src.division}${divLabel ? ` · ${divLabel}` : ""}` : "Scrim League";
   // In the playoffs (lib/divisions.js SEASON.phase) every AD2L league gets a stamp over its name.
-  const stamp = playoffs && isAd2l ? `<span class="po-stamp" aria-label="Playoffs">Playoffs</span>` : "";
+  const stamp = playoffs && isAd2l && !src.past ?`<span class="po-stamp" aria-label="Playoffs">Playoffs</span>` : "";
   // Phones hide the season and shorten "All Divisions" and "Heroic/Aegis" (.bw-season, .bw-long),
   // so the name fits beside the header's buttons.
   const shortName = (n) => n.replace(/^([^/]+)(\/.+)$/, '$1<span class="bw-long">$2</span>');
-  document.getElementById("league-name").innerHTML = (src.all ? `AD2L<b><span class="bw-season">${SEASON.name} </span>All<span class="bw-long"> Divisions</span></b>` : isAd2l ? `AD2L<b><span class="bw-season">${SEASON.name} </span>${shortName(esc(DIVISIONS[src.key].short))}</b>${divLabel ? `<em class="div-badge">${src.view ? `<span class="bw-long">Div </span>${src.view.toUpperCase()}` : DIVISIONS[src.key].views.join("+").toUpperCase()}</em>` : ""}` : "Scrim<b>League</b>") + stamp;
+  document.getElementById("league-name").innerHTML = src.past ? `AD2L<b>${esc(src.division)}</b>` : (src.all ?`AD2L<b><span class="bw-season">${SEASON.name} </span>All<span class="bw-long"> Divisions</span></b>` : isAd2l ? `AD2L<b><span class="bw-season">${SEASON.name} </span>${shortName(esc(DIVISIONS[src.key].short))}</b>${divLabel ? `<em class="div-badge">${src.view ? `<span class="bw-long">Div </span>${src.view.toUpperCase()}` : DIVISIONS[src.key].views.join("+").toUpperCase()}</em>` : ""}` : "Scrim<b>League</b>") + stamp;
   leagueMenu.querySelectorAll("a").forEach((a) => a.classList.toggle("current", a.dataset.league === src.key));
+  // Only the group holding this league is open (a mini's page opens Minis); on the scrims, the
+  // current season (the first group). The visitor can still unfold any other.
+  const here_ = leagueMenu.querySelector("a.current")?.closest(".lm-group") ?? leagueMenu.querySelector(".lm-group");
+  leagueMenu.querySelectorAll(".lm-group").forEach((g) => (g.open = g === here_));
 
   // Pages that read through the time machine; `tm` marks them so its bar shows.
   const t = timeSrc(src);
@@ -589,13 +655,19 @@ export function route() {
     else if (h.startsWith(`${r}/players`)) { section = "players"; tm = true; page = () => renderPlayers(t); }
     else if (h.startsWith(`${r}/hero/`)) { section = "heroes"; tm = true; page = () => renderHero(t, h.slice(`${r}/hero/`.length)); }
     else if (h.startsWith(`${r}/heroes`)) { section = "heroes"; tm = true; page = () => renderHeroes(t); }
+    // A past mini's Draft tab: its player auction (pages/auction.js). Elsewhere /draft is the old Draft tab, now part of Heroes.
+    else if (src.mini && /^\/draft\/?$/.test(h.slice(r.length))) { section = "auction"; page = async () => (await import("./pages/auction.js")).renderAuction(src); }
     else if (h.startsWith(`${r}/draft`) && !h.startsWith(`${r}/drafter`)) { section = "heroes"; tm = true; page = () => renderHeroes(t); } // old Draft tab: now part of Heroes
+    // A past league is read-only: Predict, Upload and Free agents send you back to Teams.
+    else if (src.past && /^\/(predict|upload|edit|free-agents)(\/|$)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
     else if (src.all && /^\/(predict|drafter|upload|edit)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
     // AD2L Wrapped (pages/wrapped.js): #/wrapped (above, as All) every review as cards, /wrapped/review one
     // league's awards, /wrapped/<player> one player's, /wrapped/team/<team id> one team's.
     else if (/^\/wrapped(\/|$)/.test(h.slice(r.length))) {
       section = "wrapped";
       const seg = h.slice(r.length).split("/");
+      // A league's bare /wrapped is the Wrapped page of its own (#/wrapped), which lists every season.
+      if (!src.past && !seg[2]) { history.replaceState(null, "", `/${location.search}#/wrapped`); return route(); }
       const who = seg[2] === "team" ? { team: safeDecode(seg[3] ?? "") } : seg[2] === "review" ? { review: true } : safeDecode(seg[2] ?? "") || null;
       page = async () => (await import("./pages/wrapped.js")).renderWrapped(src, who);
     }
@@ -664,10 +736,12 @@ export function route() {
   // Teams lands on the other league's Teams. The scrims have no Drafter (and divisions no
   // Schedule): their Teams instead.
   // A section whose path differs from its name (the Stream kit lives at /stream-kit).
-  const tab = section === "standings" ? "" : ({ streamkit: "stream-kit" })[section] ?? section;
+  // A mini's Draft tab (section "auction") lives at /draft and only minis have it: other leagues open on Teams.
+  const tab = section === "standings" ? "" : ({ streamkit: "stream-kit", auction: "draft" })[section] ?? section;
   leagueMenu.querySelectorAll("a").forEach((a) => {
     const l = a.dataset.league;
-    a.href = `${SOURCES[l].root}/${(l === "scrim" && tab === "drafter") || (l !== "scrim" && tab === "schedule") ? "" : tab}`;
+    if (!SOURCES[l]) return; // the next mini (no league files yet): its link stays #/winter26/
+    a.href = `${SOURCES[l].root}/${(l === "scrim" && tab === "drafter") || (l !== "scrim" && tab === "schedule") || (section === "auction" && !SOURCES[l].mini) ? "" : tab}`;
   });
   divisionBar(src, h);
   timeBar(src, tm);
@@ -689,7 +763,7 @@ function renderNotFound(src) {
 function footSync(src) {
   const el = document.getElementById("foot-sync");
   const at = src?.ad2l && src.cache?.()?.updated;
-  el.textContent = at ? ` · ${src.all ? "All divisions" : DIVISIONS[src.key].short} synced ${new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "";
+  el.textContent = at ? ` · ${src.all ? "All divisions" : src.past ? src.division : DIVISIONS[src.key].short} synced ${new Date(at).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}` : "";
 }
 
 // Privacy: a site-wide page, outside any league (pages/privacy.js).
@@ -703,6 +777,17 @@ function routePrivacy() {
   return import("./pages/privacy.js").then((m) => m.renderPrivacy());
 }
 
+// Wrapped (#/wrapped): every season's and mini's reviews, outside any league (pages/wrapped.js).
+function routeWrapped() {
+  footSync(null);
+  document.body.dataset.league = "hub";
+  document.getElementById("league-name").innerHTML = "AD2L<b>Wrapped</b>";
+  document.getElementById("nav").innerHTML = "";
+  document.getElementById("div-switch").hidden = true;
+  timeBar(null, false);
+  return import("./pages/wrapped.js").then((m) => m.renderWrapped(SOURCES.all));
+}
+
 // Visit counts: Fav only, site-wide like Privacy (pages/stats.js).
 function routeStats() {
   footSync(null);
@@ -712,6 +797,34 @@ function routeStats() {
   document.getElementById("div-switch").hidden = true;
   timeBar(null, false);
   return import("./pages/stats.js").then((m) => m.renderStats());
+}
+
+// The next mini (#/winter26/, pages/mini.js) and the next season (#/s49/): plain pages, no league
+// tabs, until they have league files of their own.
+function plainPage(league, name) {
+  footSync(null);
+  document.body.dataset.league = league;
+  document.getElementById("league-name").innerHTML = `AD2L<b>${esc(name)}</b>`;
+  leagueMenu.querySelectorAll("a").forEach((a) => a.classList.toggle("current", a.dataset.league === league));
+  document.getElementById("nav").innerHTML = "";
+  document.getElementById("div-switch").hidden = true;
+  timeBar(null, false);
+}
+function routeNextMini() {
+  plainPage(NEXT_MINI.key, NEXT_MINI.name);
+  return import("./pages/mini.js").then((m) => m.renderMini());
+}
+function routeNextSeason() {
+  const s = NEXT_SEASON, after = s.after === NEXT_MINI.key ? NEXT_MINI : null;
+  plainPage("hub", s.long);
+  setTitle(s.long);
+  app.innerHTML = `${pageHead("AD2L · Coming up", esc(s.long), "Dates and divisions aren't posted yet. They show here once AD2L posts them.")}
+    <dl class="mini-facts">${s.format.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl>
+    <p class="mini-note">The format as ${esc(SEASON.long)} ran it. AD2L may change it for ${esc(s.long)}.</p>
+    <div class="hub-rows next-season-links">
+    ${after ? `<a class="hub-all" href="#/${after.key}/" data-league="${after.key}"><b>${esc(after.name)}</b><span>Comes first: sign-ups, the draft and the games</span></a>` : ""}
+    <a class="hub-all" href="#/"><b>Every league</b><span>Back to the league picker</span></a>
+    </div>`;
 }
 
 // The league you were last in (set in route()), or null when none is remembered yet.
@@ -739,7 +852,7 @@ function routeHub() {
   document.getElementById("league-name").innerHTML = "AD2L<b>Stat Tracker</b>";
   leagueMenu.querySelectorAll("a").forEach((a) => {
     a.classList.remove("current");
-    a.href = `${SOURCES[a.dataset.league].root}/`;
+    if (SOURCES[a.dataset.league]) a.href = `${SOURCES[a.dataset.league].root}/`;
   });
   document.getElementById("nav").innerHTML = "";
   document.getElementById("div-switch").hidden = true;
@@ -770,7 +883,8 @@ window.addEventListener("popstate", onNav);
 wireInfo();
 // Steam sign-in (fantasy) comes back as #fantasy-token=…: take it out of the address before the
 // router reads the hash as a page, then sign in with it (lib/store.js steamSignIn).
-// Arriving on the hub signed in opens the league whose roster has you instead, unless you've
+// Arriving on the hub signed in opens the league whose roster has you instead (only while that
+// division is still playing: parts/me.js myLeagueHome), unless you've
 // moved on while it looked. The Home link still opens the hub: this runs on arrival only.
 async function hubToMyLeague() {
   if (!/^#\/(ad2l\/?)?$/.test(here())) return;
@@ -800,7 +914,7 @@ countVisit();
   if (seen) calm(); else setTimeout(calm, 1500);
 }
 // Dota Plus hero levels fill the badges pages left empty (lib/hero-levels.js); nothing waits on them.
-startPlusLevels();
+watchPlusSlots();
 // Card effects pause while scrolling and off screen (lib/card-motion.js).
 startCardMotion();
 // Feedback mode (lib/feedback.js) and the guided tour (lib/tour.js) load after the first page

@@ -11,7 +11,7 @@ import { siteSearch, sitelinks, leagueHref, withAt } from "../lib/sitesearch.js"
 import { STANDINGS_TABS, SCRIM_TEAMS_TABS, PLAYERS_PAGE_TABS, HEROES_PAGE_TABS, PREDICT_TABS, DRAFTER_MODES, tabList } from "../lib/pagetabs.js";
 import { loadSearch } from "../parts/searchindex.js";
 import { KINDS, parseTable, tableParams, tableState } from "../lib/tables.js";
-import { drawTable, builderHtml, wireBuilder, TABLE_LEAGUES, leagueLabel as tableLeague } from "../parts/tables.js";
+import { drawTable, builderHtml, wireBuilder, tableLeaguesFrom, leagueLabel as tableLeague } from "../parts/tables.js";
 
 const EXAMPLES = ["radiant win rate", "first pick", "pudge ban rate", "ward map", "hero tier list"];
 const TYPES = [["all", "All"], ["team", "Teams"], ["player", "Players"], ["hero", "Heroes"], ["pages", "Pages"]];
@@ -34,7 +34,7 @@ export async function renderSearch(src) {
   // The table builder: its state (&table=team|player|hero&cols=…) and scope (&league=, else this one).
   let tst = parseTable(p);
   const homeLeague = src.all ? "all" : src.ad2l ? (src.view ? `${src.key}_${src.view}` : src.key) : "scrim";
-  let tleague = TABLE_LEAGUES.includes(p.get("league")) && SOURCES[p.get("league")] ? p.get("league") : homeLeague;
+  let tleague = tableLeaguesFrom(homeLeague).includes(p.get("league")) && SOURCES[p.get("league")] ? p.get("league") : homeLeague;
   const tableLink = (kind, cols, sort = null) => link({ ...(q && { q }), ...Object.fromEntries(tableParams({ kind, cols, sort })), ...(tleague !== homeLeague && { league: tleague }) });
   // Under every table search builds: open it in the builder, or start a fresh one of that kind.
   const tableActs = (kind, cols, sort) => `<div class="tt-acts"><a class="sr-go" href="${tableLink(kind, cols, sort)}">Edit this table →</a>
@@ -54,7 +54,7 @@ export async function renderSearch(src) {
     const lg = el.closest(".sr-card")?.querySelector(".sr-tlg")?.value ?? tleague;
     drawTable(el, lg, tableState(el.dataset.kind, el.dataset.cols.split(","), el.dataset.sort));
   });
-  const leagueSelect = () => `<label class="sr-lgpick">League <select class="sr-tlg">${TABLE_LEAGUES.filter((k) => SOURCES[k]).map((k) => `<option value="${k}"${k === tleague ? " selected" : ""}>${esc(tableLeague(k))}</option>`).join("")}</select></label>`;
+  const leagueSelect = () => `<label class="sr-lgpick">League <select class="sr-tlg">${tableLeaguesFrom(homeLeague).filter((k) => SOURCES[k]).map((k) => `<option value="${k}"${k === tleague ? " selected" : ""}>${esc(tableLeague(k))}</option>`).join("")}</select></label>`;
   setTitle(q ? `“${q}”` : tst ? "Table" : "Search", "Search");
   app.innerHTML = `<header class="page-head reveal"><div class="kicker">Search</div><h1>${q ? esc(q) : tst ? "Table builder" : "Search"}</h1></header>
     <form class="sr-form" role="search"><input id="sr-q" type="search" value="${esc(q)}" aria-label="Search the site"
@@ -121,7 +121,7 @@ export async function renderSearch(src) {
   };
 
   const draw = () => {
-    const builder = tst ? `<section class="sr-card tt-card">${q ? `<h2 class="sr-title">Table builder</h2>` : ""}${builderHtml(tst, tleague)}</section>` : "";
+    const builder = tst ? `<section class="sr-card tt-card">${q ? `<h2 class="sr-title">Table builder</h2>` : ""}${builderHtml(tst, tleague, homeLeague)}</section>` : "";
     const firstCard = res.cards.find((c) => c.topic.table);
     // "Build my own table": the kind the results are about, else teams.
     const buildKind = res.table?.kind ?? (firstCard && Object.keys(firstCard.topic.table)[0]) ?? "team";

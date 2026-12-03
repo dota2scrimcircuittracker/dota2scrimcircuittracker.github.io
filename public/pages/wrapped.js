@@ -16,6 +16,9 @@ import { ALL_SCREENS } from "../lib/legendary-screens.js";
 import { modelReads as liveReads, unpackReads } from "../lib/wrapped-reads.js";
 import { draftDataFor } from "../parts/cmdraft.js";
 import { SEASON, slugOf, DIVISIONS as DIVISIONS_LIST, CONFIRMED_FINAL } from "../lib/divisions.js";
+import { MINIS, mini as miniOf, miniShort } from "../lib/minis.js";
+import { miniMatches } from "../lib/finish.js";
+import { PAST_SEASONS, pastSeason } from "../lib/seasons-past.js";
 import { steamAccount } from "../lib/store.js";
 import { collectionAction, publicCollection, finishLayersHtml, finishStackOf, cupView, cosmeticBorder } from "../lib/cosmetics.js";
 import { itemByKey, CATALOG, PERSONAL_CATALOG } from "../lib/cosmetics-catalog.js";
@@ -78,16 +81,26 @@ const seriesScore = (s) => `${Math.max(s.home_score, s.away_score)}–${Math.min
 // league for the visit (the profile pin and the page share it).
 // A league's own id: Heroic/Aegis's views share its key, so each view adds its own ('heroic_a').
 // The league as the page names it: "Heroic/Aegis · Division A" on a view.
-const leagueName = (src) => { const d = String(src.division ?? "").replace(new RegExp(`^${SEASON.name} `), ""); return esc(src.view ? `${d} · Division ${src.view.toUpperCase()}` : d); };
+const leagueName = (src) => { const d = String(src.division ?? "").replace(/^S\d+ /, ""); return esc(src.view ? `${d} · Division ${src.view.toUpperCase()}` : d); };
 const srcId = (src) => (src.view ? `${src.key}_${src.view}` : src.key);
+// The season a league belongs to, as Wrapped names it: "S48" now, "S47" for a past season's
+// division, a past mini's own name ("Spring Mini 2024"). Past leagues are finished, so always open.
+// The season the cards being drawn belong to (their footer): set by each story as it opens.
+let footSeason = SEASON.name;
+const seasonOf = (src) => (src?.mini ? miniOf(src.key)?.name ?? src.division : src?.past ? pastSeason(src.key)?.season ?? src.division : SEASON.name);
+// What the cards being drawn call it: a mini isn't a season. inWords: a fixed label, the same way.
+const leagueWord = () => (MINIS.some((m) => m.name === footSeason) ? "mini" : "season");
+const inWords = (s) => (leagueWord() === "mini" ? s.replace("Series of the season", "Game of the mini").replace(/season/g, "mini").replace(/Season/g, "Mini") : s);
 const cache = new Map();
+// A past mini's players play 3 games at the median, under 8 at most: 4 lets about a third qualify.
+const MINI_AWARD_GAMES = 4;
 export async function wrappedData(src) {
   if (cache.has(srcId(src))) return cache.get(srcId(src));
   const job = (async () => {
-    const d = await wrappedSrcData(src);
+    const raw = await wrappedSrcData(src), d = src.mini ? miniMatches(raw) : raw;
     const games = seasonGames(d.games);
     const cuts = src.ad2l ? laneCuts(d.games.filter(hasDetails)) : null;
-    const reads = await modelReads(src, d).catch(() => []);
+    const reads = src.mini ? [] : await modelReads(src, d).catch(() => []); // a mini has no model awards
     // Group stage and playoffs (lib/wrapped.js seasonResults); All puts every division's together.
     const results = src.all
       ? mergeResults(await Promise.all(Object.keys(DIVISIONS).map((k) => wrappedData(SOURCES[k]).then((x) => x.results).catch(() => null))).then((rs) => rs.filter(Boolean)))
@@ -97,7 +110,7 @@ export async function wrappedData(src) {
     const ranked = src.ad2l ? await pubRanked(src, d) : null;
     const since = Math.min(...d.series.map((s) => s.time).filter(Boolean));
     const ranks = new Map(d.teams.flatMap((t) => t.players.filter((q) => q.rank_tier).map((q) => [String(q.account_id), q.rank_tier])));
-    const awards = seasonAwards(games, { series: d.series, teams: d.teams, reads, cuts, results, ranked, since: Number.isFinite(since) ? since : null, ranks });
+    const awards = seasonAwards(games, { series: d.series, teams: d.teams, reads, cuts, results, ranked, since: Number.isFinite(since) ? since : null, ranks, ...(src.mini && { minGames: MINI_AWARD_GAMES, mini: true }) });
     const teamName = new Map(d.teams.map((t) => [t.id, t.name]));
     for (const [id, n] of teamName) wrappedTeamName.set(id, n);
     for (const t of d.teams) if (t.league) wrappedTeamLeague.set(t.id, t.league);
@@ -122,6 +135,7 @@ const prebuiltReads = (key) => prebuiltFile(key).then((f) => f?.leagues ?? null)
 // draftDataFor), else the draft files themselves.
 async function pubRanked(src, d) {
   const keys = [...new Set(src.all ? d.teams.map((t) => t.league) : [src.key])].filter((k) => DIVISIONS[k]);
+  if (!keys.length) return {}; // a past season or mini: none kept
   const file = await prebuiltFile(src.all ? "all" : src.key), packed = file?.ranked;
   const fresh = async (k) => packed?.[k] && file.updated?.[k] === (await wrappedSrcData(SOURCES[k])).updated;
   if ((await Promise.all(keys.map(fresh))).every(Boolean)) return Object.assign({}, ...keys.map((k) => packed[k]));
@@ -196,9 +210,9 @@ function playerCards(src, w, scope = { name: leagueName(src), league: false }) {
   let shown = 0;
   const add = (c) => cards.push({ ...c, ...(c.pc ? { pc: { ...c.pc, n: shown++ } } : {}), div });
   if (!scope.league) {
-    add({ key: "intro", tone: 1, pick: [], pc: { src, key: w.key, hero: null }, kicker: `${who}'s ${SEASON.name}`,
+    add({ key: "intro", tone: 1, pick: [], pc: { src, key: w.key, hero: null }, kicker: `${who}'s ${footSeason}`,
       body: `${big(who)}${line(esc(w.team ?? "their team"))}`, view: "season",
-      views: [{ id: "season", label: "Season", body: `${stats([["Record", `${w.wins}–${w.losses} (${winPct({ n: w.wins + w.losses, w: w.wins })})`], ["Games", fmt(w.games)], ["Hours", fmt(Math.max(1, Math.round(w.minutes / 60)))], ["KDA", kdaOf(w.kills, w.deaths, w.assists)]])}${line(`${fmt(w.kills)} kills · ${fmt(w.assists)} assists · ${fmt(w.deaths)} deaths`)}` },
+      views: [{ id: "season", label: inWords("Season"), body: `${stats([["Record", `${w.wins}–${w.losses} (${winPct({ n: w.wins + w.losses, w: w.wins })})`], ["Games", fmt(w.games)], ["Hours", fmt(Math.max(1, Math.round(w.minutes / 60)))], ["KDA", kdaOf(w.kills, w.deaths, w.assists)]])}${line(`${fmt(w.kills)} kills · ${fmt(w.assists)} assists · ${fmt(w.deaths)} deaths`)}` },
         { id: "game", label: "A game", body: `${stats([["Win rate", pct(w.wins / Math.max(w.games, 1))], ["Kills", (w.kills / Math.max(w.games, 1)).toFixed(1)], ["Assists", (w.assists / Math.max(w.games, 1)).toFixed(1)], ["Deaths", (w.deaths / Math.max(w.games, 1)).toFixed(1)]])}${line(`${fmt(Math.round(w.minutes / Math.max(w.games, 1)))} minutes a game, on average`)}` }] });
     if (w.finish) add(finishCard(src, w));
     if (FAV_WALLS && w.heroes5?.length) {
@@ -208,10 +222,10 @@ function playerCards(src, w, scope = { name: leagueName(src), league: false }) {
       add({ key: "heroes", tone: 2, pick: list.map((h) => h.hero), pc: { src, key: w.key, hero: list[0].hero }, kicker: `${pn}'s heroes`,
         // Most played, or by record (Fav, 2026-11-26: switch cards).
         view: "games", views: [{ id: "games", label: "Most played", body: heroList5(list) }, { id: "record", label: "By record", body: heroList5(byRecord(list)) }],
-        after: `${line(`${plural(w.heroCount, "hero")} played this season`)}${best ? line(`<span class="wr-hint">Best: game rating, record and how often it was banned against them, together.</span>`) : ""}` });
+        after: `${line(`${plural(w.heroCount, "hero")} played this ${leagueWord()}`)}${best ? line(`<span class="wr-hint">Best: game rating, record and how often it was banned against them, together.</span>`) : ""}` });
     } else if (w.heroes.length) add({ key: "heroes", tone: 2, pick: w.heroes.map((h) => h.hero), pc: { src, key: w.key, hero: w.heroes[0].hero }, kicker: `${pn}'s heroes`, view: "games",
       views: [w.heroes, byRecord(w.heroes)].map((l, i) => ({ id: i ? "record" : "games", label: i ? "By record" : "Most played", body: `<ol class="wr-heroes">${l.map((h) => `<li>${heroImg(h.hero) ? `<img src="${esc(heroImg(h.hero))}" alt="" loading="lazy">` : "<span></span>"}<span class="wr-hname">${heroLink(src, h.hero)}<small>${plural(h.n, "game")} · ${kdaOf(h.k, h.d, h.a)} KDA</small></span><b class="wr-hrec">${recW(h)}</b></li>`).join("")}</ol>` })),
-      after: `${w.bestHero && w.bestHero.hero !== w.heroes[0].hero ? line(`Best: ${heroLink(src, w.bestHero.hero)} <b>${recP(w.bestHero)}</b>`) : ""}${line(`${plural(w.heroCount, "hero")} played this season`)}` });
+      after: `${w.bestHero && w.bestHero.hero !== w.heroes[0].hero ? line(`Best: ${heroLink(src, w.bestHero.hero)} <b>${recP(w.bestHero)}</b>`) : ""}${line(`${plural(w.heroCount, "hero")} played this ${leagueWord()}`)}` });
     if (w.bans) {
       const [top, ...rest] = w.bans.heroes;
       add({ key: "bans", tone: 5, hero: top.hero, fixed: true, pc: { src, key: w.key, hero: top.hero }, kicker: `Banned against ${pn}`,
@@ -231,7 +245,8 @@ function playerCards(src, w, scope = { name: leagueName(src), league: false }) {
       body: `${big(`${p.kills}/${p.deaths}/${p.assists}`)}${line(`${heroLink(src, p.hero)} vs ${esc(opp)}`)}${stats([["Damage", fmt(p.hero_damage)], ["GPM", fmt(p.gpm)], ["Minutes", fmt(Math.round(m.duration_sec / 60))]])}${line(`<a href="${src.root}/game/${esc(m.id)}">Open the game ›</a>`)}` });
   }
   if (!scope.league && w.ratings) add(ratingCard(src, w, pn));
-  const clip = !scope.league && clipOf(w.key);
+  // Dota Clips only started recording in S48, so past seasons and minis have no top play.
+  const clip = !scope.league && !src.past && clipOf(w.key);
   if (clip) add({ key: "clip", tone: 4, ...(w.clipHero ? { hero: w.clipHero, fixed: true } : { hero: null }), kicker: `${pn}'s top play`, body: clipHtml(clip) });
   if (!scope.league) { const c = highlightsCard(w, pn, !more.early); if (c) add(c); }
   if (!scope.league) for (const c of [earlyMore(more.early, pn, field), fightMore(more.fight, pn, field)]) if (c) add(c);
@@ -259,7 +274,7 @@ function playerCards(src, w, scope = { name: leagueName(src), league: false }) {
   if (w.hit) {
     const { m, p } = w.hit, opp = p.team === "a" ? m.team_b : m.team_a;
     add({ key: "hit", tone: 5, hero: p.hero, fixed: true, game: m, pc: { src, key: w.key, hero: p.hero }, kicker: `${pn}'s biggest hit`,
-      body: `${big(fmt(w.hit.damage), "damage")}${line(`<b>${esc(hitText([w.hit.damage, w.hit.source, w.hit.target]))}</b>`)}${line(`their hardest single hit of the season, playing ${heroLink(src, p.hero)} vs ${esc(opp)}`)}${line(`<a href="${src.root}/game/${esc(m.id)}">Open the game ›</a>`)}${FAV_WALLS && w.hits?.length > 1 ? heroRows(src, w.hits.slice(1).map((x, i) => ({ ...x, hero: x.p.hero, i })), (x) => fmt(x.damage), (x) => `${["2nd", "3rd"][x.i]} · ${esc(hitText([x.damage, x.source, x.target]))}`) : ""}` });
+      body: `${big(fmt(w.hit.damage), "damage")}${line(`<b>${esc(hitText([w.hit.damage, w.hit.source, w.hit.target]))}</b>`)}${line(`their hardest single hit of the ${leagueWord()}, playing ${heroLink(src, p.hero)} vs ${esc(opp)}`)}${line(`<a href="${src.root}/game/${esc(m.id)}">Open the game ›</a>`)}${FAV_WALLS && w.hits?.length > 1 ? heroRows(src, w.hits.slice(1).map((x, i) => ({ ...x, hero: x.p.hero, i })), (x) => fmt(x.damage), (x) => `${["2nd", "3rd"][x.i]} · ${esc(hitText([x.damage, x.source, x.target]))}`) : ""}` });
   }
   if (w.dead?.seconds >= 60) add(deadCard(src, w, pn));
   { const c = handsMore(more.hands, pn, field); if (c) add(c); }
@@ -268,7 +283,7 @@ function playerCards(src, w, scope = { name: leagueName(src), league: false }) {
     add({ key: "personality", tone: 4, pick: [], kicker: `${pn}'s Dota personality`,
       body: `<p class="wr-reveal">${pn} is</p>${big(esc(t.title))}${line(esc(t.blurb))}${stats(t.traits.map((x) => [x.label.replace(/^of /, ""), num(x.value, x.fmt)]))}${line(`${t.traits.filter((x, i) => !i || x.top <= 0.5).map((x, i) => `${gold(`${i ? "top" : "Top"} ${Math.max(1, Math.ceil(x.top * 100))}%`)} for ${esc(x.label.replace(/^of /, ""))}`).join(" · ")}, of ${t.of} players in ${field}`)}${FAV_WALLS && t.traits.some((x) => x.key === "stacks") && w.mostStacks?.p.camps_stacked ? line(`Most in one game: ${gold(`${w.mostStacks.p.camps_stacked} stacks`)} on ${esc(w.mostStacks.p.hero)}.`) : ""}` });
   }
-  add({ key: "summary", tone: 1, pick: [], kicker: `${who} · ${SEASON.name} Wrapped`,
+  add({ key: "summary", tone: 1, pick: [], kicker: `${who} · ${footSeason} Wrapped`,
     body: `<dl class="wr-summary">
       <div><dt>Record</dt><dd>${w.wins}–${w.losses} (${winPct({ n: w.wins + w.losses, w: w.wins })})</dd></div>
       ${w.finish?.playoff ? `<div><dt>Finish</dt><dd>${esc(w.finish.playoff.label.replace("Still in the playoffs", "Still in"))}</dd></div>` : w.finish?.group ? `<div><dt>Group stage</dt><dd>#${w.finish.group.rank}</dd></div>` : ""}
@@ -358,10 +373,10 @@ const teamOf = (src, id) => teamLink(src, wrappedTeamName.get(id) ?? "?", id);
 function finishCard(src, w) {
   const { group: g, playoff: po } = w.finish;
   const champ = po?.place === 1;
-  const where = g ? `${gold(`#${g.rank}`)} of ${g.of} in the group stage${g.division ? ` (Division ${esc(g.division)})` : ""}` : "";
+  const where = g?.own ? `${gold(ordinal(g.rank))} in their group` : g ? `${gold(`#${g.rank}`)} of ${g.of} in the group stage${g.division ? ` (Division ${esc(g.division)})` : ""}` : "";
   const out = po?.out ? line(`Out in the ${esc(po.out.label.toLowerCase())} to ${teamOf(src, po.out.by)}${po.out.score ? `, ${po.out.score[1]}–${po.out.score[0]}` : ""}`) : "";
-  return { key: "finish", tone: champ ? 4 : 6, pick: [], kicker: `${esc(w.team ?? "Their team")}'s ${SEASON.name}`,
-    body: `${big(po ? esc(po.label) : "Group stage")}${line(po ? `${po.bracket ? `${esc(po.bracket)} bracket` : "Playoffs"}${champ ? " · won it all" : ""}` : "Missed the playoffs")}${chips(champ ? [po.bracket ? `${po.bracket} champions` : "Champions"] : [])}${stats([g && ["Group games", `${g.gw}–${g.gl}`], g && ["Group series", `${g.w}–${g.t ? `${g.t}–` : ""}${g.l}`], po && ["Playoffs", `${po.w}–${po.l}`]])}${where ? line(where) : ""}${out}` };
+  return { key: "finish", tone: champ ? 4 : 6, pick: [], kicker: `${esc(w.team ?? "Their team")}'s ${footSeason}`,
+    body: `${big(po ? esc(po.label) : "Group stage")}${line(po ? `${po.bracket ? `${esc(po.bracket)} bracket` : "Playoffs"}${champ ? " · won it all" : ""}` : "Missed the playoffs")}${chips(champ ? [po.bracket ? `${po.bracket} champions` : "Champions"] : [])}${stats([g && [g.own ? "Group stage" : "Group games", `${g.gw}–${g.gl}`], g && !g.own && ["Group series", `${g.w}–${g.t ? `${g.t}–` : ""}${g.l}`], po && po.w + po.l > 0 && ["Playoffs", `${po.w}–${po.l}`]])}${where ? line(where) : ""}${out}` };
 }
 // Their playoff games against their group-stage ones.
 function playoffsCard(src, w) {
@@ -386,7 +401,7 @@ function ratingCard(src, w, pn) {
       <circle class="wr-lc-low" cx="${x(at(low)).toFixed(1)}" cy="${y(low.rating).toFixed(1)}" r="4"/>
       <circle class="wr-lc-peak" cx="${x(at(peak)).toFixed(1)}" cy="${y(peak.rating).toFixed(1)}" r="6"/>
     </svg>`;
-  return { key: "rating", tone: 3, ...(FAV_WALLS ? { hero: peak.p.hero, fixed: true } : { pick: [peak.p.hero] }), game: peak.m, kicker: `${pn}'s season in one line`,
+  return { key: "rating", tone: 3, ...(FAV_WALLS ? { hero: peak.p.hero, fixed: true } : { pick: [peak.p.hero] }), game: peak.m, kicker: `${pn}'s ${leagueWord()} in one line`,
     body: `${big(fmt(Math.round(peak.rating)), "peak rating")}${svg}${line(`Peak: ${heroLink(src, peak.p.hero)} vs ${opp(peak)} · <a href="${src.root}/game/${esc(peak.m.id)}">game ${at(peak) + 1}</a>`)}${stats([["Average", fmt(Math.round(avg))], ["S-tier games", fmt(top)], ["Low", fmt(Math.round(low.rating))]])}` };
 }
 // Multi-kills, their longest kill streak and first bloods. Null when there's nothing to show.
@@ -408,7 +423,7 @@ function deadCard(src, w, pn) {
   const d = w.dead, min = d.seconds / 60, opp = d.worst.p.team === "a" ? d.worst.m.team_b : d.worst.m.team_a;
   const like = min >= 100 ? `About ${plural(Math.round(min / 110), "full movie")} of grey screen.` : min >= 20 ? `That's ${plural(Math.round(min / 22), "sitcom episode")}.` : `Barely long enough to make a sandwich.`;
   return { key: "dead", tone: 2, pick: [], kicker: `${pn}'s time in the grey`,
-    body: `<div class="wr-big wr-big-time">${hm(d.seconds)}</div>${line("spent dead this season, waiting to respawn")}${line(like)}${stats([["Of game time", pct(d.seconds / Math.max(1, w.minutes * 60))], ["A game", ms(d.seconds / d.games)]])}${line(`Most in one game: <b>${ms(d.worst.seconds)}</b> on ${heroLink(src, d.worst.p.hero)} vs ${esc(opp)}`)}${FAV_WALLS && w.deadRole ? line(`${gold(ms(d.seconds / d.games))} a game, against ${ms(w.deadRole.perGame)} for ${leagueName(src)}'s ${POSN[w.deadRole.pos] ?? "players"} (${w.deadRole.of} of them).`) : ""}` };
+    body: `<div class="wr-big wr-big-time">${hm(d.seconds)}</div>${line(`spent dead this ${leagueWord()}, waiting to respawn`)}${line(like)}${stats([["Of game time", pct(d.seconds / Math.max(1, w.minutes * 60))], ["A game", ms(d.seconds / d.games)]])}${line(`Most in one game: <b>${ms(d.worst.seconds)}</b> on ${heroLink(src, d.worst.p.hero)} vs ${esc(opp)}`)}${FAV_WALLS && w.deadRole ? line(`${gold(ms(d.seconds / d.games))} a game, against ${ms(w.deadRole.perGame)} for ${leagueName(src)}'s ${POSN[w.deadRole.pos] ?? "players"} (${w.deadRole.of} of them).`) : ""}` };
 }
 // ---------- Fav's feedback (2026-11-24, public/_dev/wrapped-feedback.md), new version only ----------
 // Signature: its best single game and the division's average; kills add their share and multi-kills.
@@ -425,7 +440,7 @@ function mvpCard(src, w, field, award) {
   const row = (label, mine, avg, max) => `<div class="wr-trait"><span>${label}</span><i class="wr-vs"><b style="width:${at(mine, max)}%"></b><em style="left:${at(avg, max)}%" title="${field.replace(/<[^>]*>/g, "")} average ${pct(avg)}"></em></i><span>${pct(mine)}</span></div>`;
   const b = y.best, opp = b && (b.p.team === "a" ? b.m.team_b : b.m.team_a);
   return { key: "mvps", tone: 5, pick: y.topHero ? [y.topHero[0]] : [], kicker: "Game MVPs",
-    body: `${big(fmt(w.mvps), w.mvps === 1 ? "MVP" : "MVPs")}${line(`in ${plural(w.games, "game")}, ${pct(w.mvps / w.games)} of them${w.mvpRank ? (w.mvpRank === 1 ? ` · ${gold("#1")} in ${field}` : ` · ${gold(`#${w.mvpRank}`)} of ${w.ranked} in ${field}`) : ""}`)}${line('<span class="wr-hint">A game’s MVP: the winner with the best average of damage share, kill participation and net-worth share.</span>')}<div class="wr-traits">${row("Damage share", y.me.dmg, y.avg.dmg, 0.5)}${row("Kill participation", y.me.kp, y.avg.kp, 1)}${row("Net-worth share", y.me.nw, y.avg.nw, 0.5)}</div>${line(`<span class="wr-hint">White tick: the ${field} average (${pct(y.avg.dmg)} · ${pct(y.avg.kp)} · ${pct(y.avg.nw)}).</span>`)}${b ? line(`Best MVP game: ${heroLink(src, b.p.hero)} vs ${esc(opp)}, ${b.p.kills}/${b.p.deaths}/${b.p.assists} · <a href="${src.root}/game/${esc(b.m.id)}">open ›</a>`) : ""}${chips(award ? [`${SEASON.name} MVP · ${award.value} in ${award.games} games`] : [])}` };
+    body: `${big(fmt(w.mvps), w.mvps === 1 ? "MVP" : "MVPs")}${line(`in ${plural(w.games, "game")}, ${pct(w.mvps / w.games)} of them${w.mvpRank ? (w.mvpRank === 1 ? ` · ${gold("#1")} in ${field}` : ` · ${gold(`#${w.mvpRank}`)} of ${w.ranked} in ${field}`) : ""}`)}${line('<span class="wr-hint">A game’s MVP: the winner with the best average of damage share, kill participation and net-worth share.</span>')}<div class="wr-traits">${row("Damage share", y.me.dmg, y.avg.dmg, 0.5)}${row("Kill participation", y.me.kp, y.avg.kp, 1)}${row("Net-worth share", y.me.nw, y.avg.nw, 0.5)}</div>${line(`<span class="wr-hint">White tick: the ${field} average (${pct(y.avg.dmg)} · ${pct(y.avg.kp)} · ${pct(y.avg.nw)}).</span>`)}${b ? line(`Best MVP game: ${heroLink(src, b.p.hero)} vs ${esc(opp)}, ${b.p.kills}/${b.p.deaths}/${b.p.assists} · <a href="${src.root}/game/${esc(b.m.id)}">open ›</a>`) : ""}${chips(award ? [`${footSeason} MVP · ${award.value} in ${award.games} games`] : [])}` };
 }
 // Nemesis: every game against it as a strip (their own hero, won or lost, oldest first, each a
 // link to the game; a win is "the one that got away"), their KDA against it next to their season's
@@ -437,7 +452,7 @@ function nemesisMoreHtml(src, w, pn) {
   const strip = x.strip?.length ? `<div class="wr-nm-strip">${x.strip.map(tile).join("")}</div>${x.win ? line(`<span class="wr-hint">Green: the one that got away, won on ${esc(name(x.win.p.hero))}. Each links to its game.</span>`) : line('<span class="wr-hint">Every game against it, oldest first. Each links to its game.</span>')}` : "";
   const max = Math.max(x.kdaVs, x.kdaAll, 0.1);
   const bar = (label, v, cls) => `<div class="wr-trait"><span>${label}</span><i><b class="${cls}" style="width:${Math.round((v / max) * 100)}%"></b></i><span>${v.toFixed(1)}</span></div>`;
-  const kda = `<div class="wr-traits">${bar("KDA vs it", x.kdaVs, "wr-nm-bad")}${bar("KDA all season", x.kdaAll, "wr-nm-all")}</div>`;
+  const kda = `<div class="wr-traits">${bar("KDA vs it", x.kdaVs, "wr-nm-bad")}${bar(`KDA all ${leagueWord()}`, x.kdaAll, "wr-nm-all")}</div>`;
   const next = x.next ? `<div class="wr-nm-next">${heroImg(x.next.hero) ? `<img src="${esc(heroImg(x.next.hero))}" alt="" loading="lazy">` : ""}<span>Then ${heroLink(src, x.next.hero)}</span><span class="wr-nm-pips">${(x.next.strip ?? []).map((g) => `<a class="${g.won ? "is-w" : "is-l"}" href="${src.root}/game/${esc(g.id)}" title="${esc(name(g.hero))} · ${g.won ? "won" : "lost"}"></a>`).join("")}</span><span class="wr-hint">${x.next.lost} losses in ${x.next.n}</span></div>` : "";
   return `${strip}${kda}${x.who.length ? line(`Played by ${x.who.slice(0, 3).map(([n, k]) => `<b>${esc(n)}</b>${k > 1 ? ` ×${k}` : ""}`).join(", ")}.`) : ""}${next}`;
 }
@@ -480,7 +495,7 @@ function visionMore(v, pn, field) {
   if (!v) return null;
   const g = Math.max(1, v.games ?? 1);
   return { key: "m-vision", tone: 6, pick: [], kicker: `${pn}'s vision`, view: "season",
-    views: [{ id: "season", label: "Season", body: `${big(fmt(v.total), "observers")}${line(`${gold(pct(v.unfound))} never found · ${fmt(v.dewards)} enemy wards killed`)}` },
+    views: [{ id: "season", label: inWords("Season"), body: `${big(fmt(v.total), "observers")}${line(`${gold(pct(v.unfound))} never found · ${fmt(v.dewards)} enemy wards killed`)}` },
       { id: "game", label: "A game", body: `${big((v.total / g).toFixed(1), "observers a game")}${line(`${gold(pct(v.unfound))} never found · ${(v.dewards / g).toFixed(1)} enemy wards killed a game`)}` }],
     body: "", after: `${mapHtml(v.wards.map((w) => `<circle cx="${w.x}" cy="${mapY(w.y)}" r="${w.killed ? 0.9 : 1.1}" fill="${w.killed ? "#ff4f6b" : "#1ed760"}" opacity="${w.killed ? 0.5 : 0.6}"/>`).join("") + ring(v.spot, 6, "#2fd4ff"))}${line(`Circle: their spot, ${v.spot.n} wards. Green: never found. Red: dewarded.${v.bestNight ? ` Best night: ${v.bestNight.n} dewards on ${esc(v.bestNight.hero)}.` : ""}`)}${rankChip(v.rank, "for observers a game", field)}` };
 }
@@ -489,7 +504,7 @@ function fightMore(f, pn, field) {
   const g = Math.max(1, f.games ?? 1);
   return { key: "m-fight", tone: 1, pick: [], kicker: `${pn} in the fight`, view: "season",
     body: `${big(pct(f.share))}${line(`of their team's fights joined, against ${pct(f.rank?.avg ?? 0)} for the average player in ${field}`)}`,
-    views: [{ id: "season", label: "Season", body: stats([["Stun time", `${(f.stuns / 60).toFixed(1)} min`], ["Damage soaked", kShort(f.soaked)]]) },
+    views: [{ id: "season", label: inWords("Season"), body: stats([["Stun time", `${(f.stuns / 60).toFixed(1)} min`], ["Damage soaked", kShort(f.soaked)]]) },
       { id: "game", label: "A game", body: stats([["Stun time", `${Math.round(f.stuns / g)} s`], ["Damage soaked", kShort(Math.round(f.soaked / g))]]) }],
     after: `${rankChip(f.rank, "for fights joined", field)}${f.deaths ? `${mapHtml(crosses(f.deaths.pts) + `<circle cx="${f.deaths.spot.x}" cy="${mapY(f.deaths.spot.y)}" r="9" fill="none" stroke="#fff" stroke-width=".8" stroke-dasharray="1.6 1.2"/>`)}${line(`${f.deaths.spot.n} of their ${fmt(f.deaths.pts.length)} teamfight deaths happened in the same patch of map.`)}` : ""}` };
 }
@@ -528,7 +543,7 @@ function siegeMore(s, pn, field) {
   if (!s) return null;
   const games = Math.max(1, Math.round(s.damage / s.perGame)), hint = line('<span class="wr-hint">A tower ≈ 1,800 HP. Roshans and Tormentors count last hits.</span>');
   return { key: "m-siege", tone: 2, pick: [], kicker: `${pn}'s siege mode`, view: "season",
-    views: [{ id: "season", label: "Season", body: `${big(kShort(s.damage), "building damage")}${line(`About ${plural(s.towers, "tower")}' worth.`)}${stats([["A game", kShort(s.perGame)], ["Roshans", fmt(s.roshans)], ["Tormentors", fmt(s.tormentors)]])}${rankChip(s.rank, "for building damage a game", field)}${hint}` },
+    views: [{ id: "season", label: inWords("Season"), body: `${big(kShort(s.damage), "building damage")}${line(`About ${plural(s.towers, "tower")}' worth.`)}${stats([["A game", kShort(s.perGame)], ["Roshans", fmt(s.roshans)], ["Tormentors", fmt(s.tormentors)]])}${rankChip(s.rank, "for building damage a game", field)}${hint}` },
       { id: "game", label: "A game", body: `${big(kShort(s.perGame), "a game")}${line(`About ${(s.perGame / 1800).toFixed(1)} towers' worth every game, over ${plural(games, "game")}.`)}${stats([["Roshans", (s.roshans / games).toFixed(2)], ["Tormentors", (s.tormentors / games).toFixed(2)]])}${rankChip(s.rank, "for building damage a game", field)}${hint}` }] };
 }
 function handsMore(h, pn, field) {
@@ -536,7 +551,7 @@ function handsMore(h, pn, field) {
   const g = Math.max(1, h.games ?? 1), loud = h.loudest ? line(`Loudest game: ${h.loudest.n} pings on ${esc(h.loudest.hero)}.`) : "";
   return { key: "m-hands", tone: 4, pick: [], kicker: `${pn}'s hands and mouth`, view: "season",
     body: `${big(fmt(Math.round(h.apm)), "APM")}`,
-    views: [{ id: "season", label: "Season", body: `${line(`${fmt(Math.round(h.actions))} actions across the season. Top speed: ${h.top.apm} on ${esc(h.top.hero)}.`)}${rankChip(h.rank, "for APM", field)}${stats([["Pings", fmt(h.pings)], ["Games", fmt(g)]])}${loud}${rankChip(h.pingRank, "for pings a game", field)}` },
+    views: [{ id: "season", label: inWords("Season"), body: `${line(`${fmt(Math.round(h.actions))} actions across the ${leagueWord()}. Top speed: ${h.top.apm} on ${esc(h.top.hero)}.`)}${rankChip(h.rank, "for APM", field)}${stats([["Pings", fmt(h.pings)], ["Games", fmt(g)]])}${loud}${rankChip(h.pingRank, "for pings a game", field)}` },
       { id: "game", label: "A game", body: `${line(`${fmt(Math.round(h.actions / g))} actions a game. Top speed: ${h.top.apm} on ${esc(h.top.hero)}.`)}${rankChip(h.rank, "for APM", field)}${stats([["Pings", fmt(Math.round(h.perGame))]])}${loud}${rankChip(h.pingRank, "for pings a game", field)}` }] };
 }
 function itemsMore(src, it, pn, field) {
@@ -562,13 +577,13 @@ function farmMore(src, f, pn, field) {
   if (!f) return null;
   const biggest = `Biggest game: ${fmt(f.bestGame.n)} on ${heroLink(src, f.bestGame.hero)}${recRank(f.bestGame.rank, field)} (<a href="${src.root}/game/${esc(f.bestGame.m.id)}">game</a>).`;
   return { key: "m-farm", tone: 4, hero: f.best10.hero, fixed: true, kicker: `${pn}'s last hits`, view: "10",
-    views: [{ id: "10", label: "At 10:00", body: `${big(f.lh10.toFixed(1), "at 10 min")}${line(`Last hits at 10:00, on average. ${fmt(f.total)} last hits this season.`)}${stats([["Denies @10", f.dn10.toFixed(1)], ["Best @10", `${f.best10.n}`]])}${line(`Best start: ${gold(`${f.best10.n} at 10:00`)} on ${heroLink(src, f.best10.hero)}${recRank(f.best10.rank, field)}.`)}${rankChip(f.rank10, "for last hits at 10", field)}${posRank(f.core10, "cores for last hits at 10")}` },
-      ...(f.perGame != null ? [{ id: "game", label: "A game", body: `${big(fmt(Math.round(f.perGame)), "a game")}${line(`Last hits a game, on average. ${fmt(f.total)} last hits this season.`)}${stats([["LH/min", f.perMin.toFixed(1)], ["Most in a game", fmt(f.bestGame.n)]])}${line(biggest)}${rankChip(f.rankGame, "for last hits a game", field)}${posRank(f.coreGame, "cores for last hits a game")}` }] : []),
-      { id: "min", label: "A minute", body: `${big(f.perMin.toFixed(1), "a minute")}${line(`Last hits a minute, across the whole game. ${fmt(f.total)} last hits this season.`)}${stats([["Best rate", `${f.bestRate.n.toFixed(1)}`], ["Most in a game", fmt(f.bestGame.n)]])}${line(`Fastest farm: ${gold(`${f.bestRate.n.toFixed(1)} a minute`)} on ${heroLink(src, f.bestRate.hero)}. ${biggest}`)}${rankChip(f.rankMin, "for last hits a minute", field)}${posRank(f.coreMin, "cores for last hits a minute")}` }] };
+    views: [{ id: "10", label: "At 10:00", body: `${big(f.lh10.toFixed(1), "at 10 min")}${line(`Last hits at 10:00, on average. ${fmt(f.total)} last hits this ${leagueWord()}.`)}${stats([["Denies @10", f.dn10.toFixed(1)], ["Best @10", `${f.best10.n}`]])}${line(`Best start: ${gold(`${f.best10.n} at 10:00`)} on ${heroLink(src, f.best10.hero)}${recRank(f.best10.rank, field)}.`)}${rankChip(f.rank10, "for last hits at 10", field)}${posRank(f.core10, "cores for last hits at 10")}` },
+      ...(f.perGame != null ? [{ id: "game", label: "A game", body: `${big(fmt(Math.round(f.perGame)), "a game")}${line(`Last hits a game, on average. ${fmt(f.total)} last hits this ${leagueWord()}.`)}${stats([["LH/min", f.perMin.toFixed(1)], ["Most in a game", fmt(f.bestGame.n)]])}${line(biggest)}${rankChip(f.rankGame, "for last hits a game", field)}${posRank(f.coreGame, "cores for last hits a game")}` }] : []),
+      { id: "min", label: "A minute", body: `${big(f.perMin.toFixed(1), "a minute")}${line(`Last hits a minute, across the whole game. ${fmt(f.total)} last hits this ${leagueWord()}.`)}${stats([["Best rate", `${f.bestRate.n.toFixed(1)}`], ["Most in a game", fmt(f.bestGame.n)]])}${line(`Fastest farm: ${gold(`${f.bestRate.n.toFixed(1)} a minute`)} on ${heroLink(src, f.bestRate.hero)}. ${biggest}`)}${rankChip(f.rankMin, "for last hits a minute", field)}${posRank(f.coreMin, "cores for last hits a minute")}` }] };
 }
 function assistMore(src, a, pn, field) {
   if (!a) return null;
-  const said = line(`${fmt(a.total)} assists this season. ${gold(pct(a.kp))} of their team's kills had their name on it.`);
+  const said = line(`${fmt(a.total)} assists this ${leagueWord()}. ${gold(pct(a.kp))} of their team's kills had their name on it.`);
   const busiest = line(`Busiest game: ${gold(`${a.bestGame.k}/${a.bestGame.d}/${a.bestGame.n}`)} on ${heroLink(src, a.bestGame.hero)}${recRank(a.bestGame.rank, field)} (<a href="${src.root}/game/${esc(a.bestGame.m.id)}">game</a>).`);
   return { key: "m-assists", tone: 6, hero: a.bestGame.hero, fixed: true, kicker: `${pn}'s assists`, view: "game",
     views: [{ id: "game", label: "A game", body: `${big(a.perGame.toFixed(1), "assists a game")}${said}${stats([["Kill share", pct(a.kp)], ["Most in a game", fmt(a.bestGame.n)]])}${busiest}${rankChip(a.rankGame, "for assists a game", field)}${rankChip(a.rankKp, "for kill share", field)}${posRank(a.posGame, `${POSN[a.pos]} for assists a game`)}` },
@@ -666,12 +681,12 @@ function awardCardOf(src, a, teamName) {
       const med = (rt) => esc(rankLabel(rt) ?? "?"), up = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
       const stars = (t) => t.climb == null || (t.from >= 80 && t.to >= 80) ? "–" : `${up(t.climb)} ★`;
       const kicker = a.key === "thrower" ? "Biggest thrower" : "Most sandbagged";
-      return { tone: 1, hero: a.p.hero, pc, kicker, body: `${big(p, `${up(a.mmr)} MMR`)}${line(`<b>${med(a.from)}</b> → <b>${med(a.to)}</b> · ${stars(a)} · ${a.wins + a.losses} ranked games (${a.wins}–${a.losses}, ${winPct({ n: a.wins + a.losses, w: a.wins })} won) since the season started`)}<table class="wr-table"><tr><th></th><th>Player</th><th>Start → now</th><th>Ranked</th><th>Stars</th><th>MMR</th></tr>${a.top.map((t, i) => `<tr class="${i ? "" : "me"}"><td>#${i + 1}</td><td>${playerLink(src, t.p)}</td><td>${med(t.from)} → ${med(t.to)}</td><td>${t.wins}–${t.losses}</td><td>${stars(t)}</td><td class="${i ? "" : "wr-best"}">${up(t.mmr)}</td></tr>`).join("")}</table>${line(`<span class="wr-hint">MMR: +25 a win, −25 a loss. Start: the average medal of their first ranked lobbies this season. Now: their medal today. Main account only.</span>`)}` };
+      return { tone: 1, hero: a.p.hero, pc, kicker, body: `${big(p, `${up(a.mmr)} MMR`)}${line(`<b>${med(a.from)}</b> → <b>${med(a.to)}</b> · ${stars(a)} · ${a.wins + a.losses} ranked games (${a.wins}–${a.losses}, ${winPct({ n: a.wins + a.losses, w: a.wins })} won) since the ${leagueWord()} started`)}<table class="wr-table"><tr><th></th><th>Player</th><th>Start → now</th><th>Ranked</th><th>Stars</th><th>MMR</th></tr>${a.top.map((t, i) => `<tr class="${i ? "" : "me"}"><td>#${i + 1}</td><td>${playerLink(src, t.p)}</td><td>${med(t.from)} → ${med(t.to)}</td><td>${t.wins}–${t.losses}</td><td>${stars(t)}</td><td class="${i ? "" : "wr-best"}">${up(t.mmr)}</td></tr>`).join("")}</table>${line(`<span class="wr-hint">MMR: +25 a win, −25 a loss. Start: the average medal of their first ranked lobbies this ${leagueWord()}. Now: their medal today. Main account only.</span>`)}` };
     }
     case "series": {
       const s = a.s, t = a.games[0];
       const title = s ? `${tn(s.home)} vs ${tn(s.away)}` : `${esc(t.team_a)} vs ${esc(t.team_b)}`;
-      return { tone: 2, hero: null, kicker: "Series of the season", body: `${big(title)}${line([s ? `<b>${s.home_score}–${s.away_score}</b>` : "", `${a.swings} lead changes`, `${a.kills} kills`, ...(a.notes ?? []).slice(0, 2).map(esc)].filter(Boolean).join(" · "))}${seriesDrafts(src, a.games, s?.home)}${seriesRunnerUp(src, a.runnerUp, tn)}` };
+      return { tone: 2, hero: null, kicker: esc(a.title), body: `${big(title)}${line([s ? (a.mini ? `<b>${tn(t.winner === "a" ? t.team_a_id : t.team_b_id)}</b> won` : `<b>${s.home_score}–${s.away_score}</b>`) : "", `${a.swings} lead changes`, `${a.kills} kills`, ...(a.notes ?? []).slice(0, 2).map(esc)].filter(Boolean).join(" · "))}${seriesDrafts(src, a.games, s?.home)}${seriesRunnerUp(src, a.runnerUp, tn)}` };
     }
     case "upset": return { tone: 1, hero: null, kicker: "Biggest upset, per the model", body: `${big(teamLink(src, teamName?.get(a.team) ?? "?", a.team))}${line(`beat <b>${tn(a.loser)}</b> ${seriesScore(a.s)}`)}${line(`The model gave that <b>${pct(a.chance)}</b>`)}` };
     case "overachiever": return { tone: 6, hero: null, kicker: "Biggest overachiever", body: `${big(teamLink(src, teamName?.get(a.team) ?? "?", a.team))}${line(`Won <b>${a.upsets}</b> series the model had them losing`)}${a.best ? line(`Longest odds: beat <b>${tn(a.best.opp)}</b> at <b>${pct(a.best.chance)}</b>`) : ""}` };
@@ -939,7 +954,7 @@ function cardHtml(c, { pin = null, index = null, still = false } = {}) {
       <p class="wr-kicker">${c.kicker}</p>
       ${c.pc ? `<div class="wr-pc"></div>` : ""}
       <div class="wr-body">${c.views ? viewsHtml(c, still) : `${c.body ?? ""}${c.after ?? ""}`}</div>
-      <footer class="wr-foot"><span>AD2L ${esc(SEASON.name)} Wrapped</span>${pin ?? ""}</footer>
+      <footer class="wr-foot"><span>AD2L ${esc(footSeason)} Wrapped</span>${pin ?? ""}</footer>
     </div>
     ${favBorderHtml(wall, c.border)}
   </article>`;
@@ -959,7 +974,7 @@ function ad2lCardHtml(c, { pin, index, still }) {
     <div class="wr-inner">
       <p class="wr-kicker">${c.kicker}</p>
       <div class="wr-body">${c.body ?? ""}</div>
-      <footer class="wr-foot"><span>AD2L ${esc(SEASON.name)} Wrapped</span>${pin ?? ""}</footer>
+      <footer class="wr-foot"><span>AD2L ${esc(footSeason)} Wrapped</span>${pin ?? ""}</footer>
     </div>
   </article>`;
 }
@@ -1154,6 +1169,7 @@ function fillPlayerCard(stage, c) {
 export async function pinnedCardHtml(pin, account) {
   const src = pin && SOURCES[pin.div] && whole(SOURCES[pin.div]);
   if (!src || pin.season !== SEASON.name) return "";
+  footSeason = SEASON.name;
   addStyles();
   const data = await wrappedData(src), { games, cuts, awards, results, open } = data;
   if (!open && !isLocal()) return "";
@@ -1271,7 +1287,7 @@ function seriesDrafts(src, games, homeId) {
     const left = homeId != null && String(g.team_b_id) === String(homeId) ? "b" : "a", right = left === "a" ? "b" : "a";
     const score = (side) => g[`score_${side}`] ?? g.players.filter((p) => p.team === side).reduce((n, p) => n + (p.kills ?? 0), 0);
     const side = (k) => `<span class="wr-sd-side${g.winner === k ? " is-w" : ""}">${picks(g, k).map(icon).join("")}</span>`;
-    return `<a class="wr-sd-game" href="${src.root}/game/${esc(g.id)}" aria-label="Game ${i + 1}">${side(left)}<span class="wr-sd-mid"><small>G${i + 1}</small><b>${score(left)}–${score(right)}</b><small>${mins(g.duration_sec)}</small></span>${side(right)}</a>`;
+    return `<a class="wr-sd-game" href="${src.root}/game/${esc(g.id)}" aria-label="Game ${i + 1}">${side(left)}<span class="wr-sd-mid">${games.length > 1 ? `<small>G${i + 1}</small>` : ""}<b>${score(left)}–${score(right)}</b><small>${mins(g.duration_sec)}</small></span>${side(right)}</a>`;
   };
   return `<div class="wr-sd">${games.map(row).join("")}</div>`;
 }
@@ -1329,7 +1345,7 @@ const RAIL_LABEL = { intro: "Their season", finish: "Team result", heroes: "Top 
   "t-record": "The record", "t-series": "Series of the season", "t-ranked": "Ranked season", "t-heroes": "Heroes", "t-map": "The work nobody sees", showdown: "Division showdown" };
 const plainText = (s) => String(s).replace(/<[^>]*>/g, "");
 // Leaderboards and cup slides sit under a part already named for their scope: drop "AD2L · ".
-const railLabel = (c) => RAIL_LABEL[c.key] ?? c.rail ?? (c.key.startsWith("award:") ? plainText(c.kicker).replace(/^.* won /, "") : /^(board-|cup-)/.test(c.key) ? plainText(c.kicker).replace(/^.*? · /, "") : plainText(c.kicker));
+const railLabel = (c) => (RAIL_LABEL[c.key] && inWords(RAIL_LABEL[c.key])) ?? c.rail ?? (c.key.startsWith("award:") ? plainText(c.kicker).replace(/^.* won /, "") : /^(board-|cup-)/.test(c.key) ? plainText(c.kicker).replace(/^.*? · /, "") : plainText(c.kicker));
 function byCategory(cards) {
   const groups = new Map(CATEGORIES.map((k) => [k, []]));
   for (const c of cards) {
@@ -1337,20 +1353,21 @@ function byCategory(cards) {
     const k = CATEGORY_OF[c.key] ?? (c.key.startsWith("award:") || c.key.startsWith("m-rec-") ? "Form" : "Summary");
     groups.get(k).push(c);
   }
-  return [...groups].filter(([, cs]) => cs.length).map(([label, cs]) => ({ n: null, label, cards: cs, slides: true }));
+  return [...groups].filter(([, cs]) => cs.length).map(([label, cs]) => ({ n: null, label: inWords(label), cards: cs, slides: true }));
 }
 // The same rail for a team's story and the season review: each part keeps its name, loses its
 // "Part N" slide, and lists every slide under it.
 const slideParts = (parts) => parts.map((x) => ({ ...x, n: null, slides: true, cards: x.cards.filter((c) => !/^part\d+$/.test(c.key)) })).filter((x) => x.cards.length);
 // A story of cards in root: the parts rail (desktop), the card with tap zones, arrows and swipes.
 // parts: [{ n, label, cards }]; opening and ending cards go around them. pins: { own, viewer,
-// pinned, profile } lets the owner pin their cards (cards with a div).
+// pinned, profile } lets the owner pin their cards (cards with a div). post: { player, name, own,
+// storyDiv } lets any signed-in viewer post this player's cards to the Feed.
 // share: { url, title } adds a Share button (the player's link, with its own preview image).
 // heroes: the story's own heroes (a player's most played). Slides with no hero of their own take
 // them in turn as their wallpaper instead of a hero picked at random.
 // short: the highlights cut of a player's story (?short=1), remembered apart from the full story.
 // mode: { label, go } a small button in every card's footer that switches between the two.
-function mountStory(root, { title, railTitle, opening, parts, ending, pins = null, share = null, extra = "", heroes = [], pool = [], short = false, mode = null }) {
+function mountStory(root, { title, railTitle, opening, parts, ending, pins = null, post = null, share = null, extra = "", heroes = [], pool = [], short = false, mode = null }) {
   let spare = 0;
   // opening: null starts the story at part 1 (a player's page, opened from that same slide).
   const cards = [opening, ...parts.flatMap((x) => x.cards), ending].filter(Boolean).map((c) => (c.hero || c.pc?.hero || !heroes.length ? c : { ...c, wall: heroes[spare++ % heroes.length] }));
@@ -1397,8 +1414,8 @@ function mountStory(root, { title, railTitle, opening, parts, ending, pins = nul
   // Post: hands the card to the Feed's post box (parts/feed-compose.js reads the same key) and opens
   // the Feed, where the player adds their own words before posting.
   // The first slide posts the whole Wrapped; any other slide of the player's own story posts that card.
-  const postable = (c) => !!pins?.own && (at === 0 || (!/^part\d+$/.test(c.key) && !["locked", "end"].includes(c.key)));
-  const postBtn = (c) => (postable(c) ? `<button type="button" class="wr-share" data-post-feed>${at === 0 ? "Post my Wrapped" : "Post this card"}</button>` : "");
+  const postable = (c) => !!post && (at === 0 || (!/^part\d+$/.test(c.key) && !["locked", "end"].includes(c.key)));
+  const postBtn = (c) => (postable(c) ? `<button type="button" class="wr-share" data-post-feed>${at === 0 ? (post.own ? "Post my Wrapped" : "Post this Wrapped") : "Post this card"}</button>` : "");
   const pinBtn = (c) => (pinnable(c) ? `<button type="button" class="wr-pin" data-pin="${esc(c.key)}" aria-pressed="${isPinned(c)}">${isPinned(c) ? "📌 Pinned to profile" : "📌 Pin to profile"}</button>` : "");
   const story = root.querySelector(".wr-story"), stage = story.querySelector(".wr-stage"), msg = root.querySelector(".wr-pin-msg"), rail = root.querySelector(".wr-rail");
   wireArt(stage);
@@ -1626,8 +1643,9 @@ function mountStory(root, { title, railTitle, opening, parts, ending, pins = nul
   stage.addEventListener("click", (e) => {
     if (!e.target.closest("[data-post-feed]")) return;
     e.stopPropagation();
-    const c = cards[at], whole = at === 0, label = whole ? `My whole ${SEASON.name} Wrapped` : String(c.kicker ?? c.key).replace(/<[^>]*>/g, "").slice(0, 60);
-    const ref = { season: SEASON.name, div: whole ? pins.storyDiv : c.div ?? pins.storyDiv, card: whole ? "story" : c.key, label };
+    const c = cards[at], whole = at === 0;
+    const label = whole ? `${post.own ? "My" : `${post.name}’s`} whole ${SEASON.name} Wrapped` : String(c.kicker ?? c.key).replace(/<[^>]*>/g, "").slice(0, 60);
+    const ref = { season: SEASON.name, div: whole ? post.storyDiv : c.div ?? post.storyDiv, card: whole ? "story" : c.key, ...(post.own ? {} : { player: post.player }), label };
     try { sessionStorage.setItem("feed-wrapped-draft", JSON.stringify(ref)); }
     catch { msg.textContent = "This browser blocked the hand-off. Allow site storage and try again."; return; }
     location.hash = "#/gallery/feed";
@@ -1738,6 +1756,7 @@ async function profileTab(key) {
 // The profile's Wrapped tab: the opening slide, which opens the full page. The tab
 // (#pp-tab-wrapped) stays hidden until there's a Wrapped to open.
 export async function mountPlayerWrapped(host, key) {
+  footSeason = SEASON.name;
   const box = host.querySelector(".profile-wrapped-box"), tab = host.querySelector("#pp-tab-wrapped");
   if (!box) return;
   addStyles();
@@ -1782,7 +1801,7 @@ const leadGraph = (lead) => {
 function teamCards(src, t) {
   const cards = [], tn = esc(t.name), hours = Math.max(1, Math.round(t.minutes / 60));
   const core = t.roster.filter((r) => r.games > r.standin);
-  cards.push({ key: "t-record", tone: 1, hero: null, kicker: `${tn}'s ${esc(SEASON.name)}`,
+  cards.push({ key: "t-record", tone: 1, hero: null, kicker: `${tn}'s ${esc(footSeason)}`,
     body: `${big(`${t.wins}–${t.losses}`)}${line(`${plural(t.games, "game")} · ${plural(hours, "hour")} together`)}${stats([["Kills", fmt(t.kills)], ["Deaths", fmt(t.deaths)], ["Win rate", pct(t.wins / t.games)]])}${line(core.slice(0, 7).map((r) => `${esc(r.name)} <small>${r.games}</small>`).join(" · "))}` });
   if (t.heroes.length) cards.push({ key: "t-heroes", tone: 2, hero: t.heroes[0].hero, kicker: `${tn}'s heroes`,
     body: `<ol class="wr-heroes">${t.heroes.slice(0, 5).map((h) => `<li>${heroImg(h.hero) ? `<img src="${esc(heroImg(h.hero))}" alt="" loading="lazy">` : "<span></span>"}<span class="wr-hname">${heroLink(src, h.hero)}<small>${plural(h.n, "game")}</small></span><b class="wr-hrec">${recW(h)}</b></li>`).join("")}</ol>${line(`${plural(t.heroes.length, "hero")} played as a team`)}` });
@@ -1861,7 +1880,7 @@ function draftCards(src, t) {
     body: `${bigName(s.hero)}${line(`The rest of ${leagueName(src)} banned it ${plural(s.divBans, "time")}. You picked it ${s.n}× and went ${gold(recP(s))}.`)}${heroRows(src, d.steals.slice(0, 4), recW, (e) => `${e.divBans} bans elsewhere`)}` });
   const n = d.nemesis[0];
   if (n && n.l >= 2) cards.push({ key: "t-nemesis", tone: 1, hero: n.hero, kicker: "Nemesis hero",
-    body: `${bigName(n.hero)}${line(`You lost ${gold(`${n.l} of ${n.n}`)} games against it. Next season's first ban?`)}${heroRows(src, d.nemesis.slice(0, 4), recW, () => "your record against")}` });
+    body: `${bigName(n.hero)}${line(`You lost ${gold(`${n.l} of ${n.n}`)} games against it. Next ${leagueWord()}'s first ban?`)}${heroRows(src, d.nemesis.slice(0, 4), recW, () => "your record against")}` });
   return cards;
 }
 
@@ -1952,29 +1971,30 @@ function teamRankedCard(src, div, id) {
   const med = (rt) => esc(rankLabel(rt) ?? "?"), sign = (n) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`;
   const stars = (r) => r.climb == null || (r.from >= 80 && r.to >= 80) ? "–" : `${sign(r.climb)} ★`;
   const who = (r, label) => r ? `${label}: <b>${playerLink(src, r.p)}</b> ${sign(r.mmr)} MMR` : "";
-  return { key: "t-ranked", tone: 1, hero: (best ?? worst)?.hero ?? null, kicker: "Your ranked season",
-    body: `${big(best ? playerLink(src, best.p) : playerLink(src, worst.p), `${sign((best ?? worst).mmr)} MMR`)}${line([who(best, "Sandbagger"), who(worst, "Thrower")].filter(Boolean).join(" · "))}<table class="wr-table"><tr><th>Player</th><th>Start → now</th><th>Ranked</th><th>Stars</th><th>MMR</th></tr>${rows.map((r) => `<tr class="${r === best || r === worst ? "me" : ""}"><td>${playerLink(src, r.p)}</td><td>${med(r.from)} → ${med(r.to)}</td><td>${r.wins}–${r.losses}</td><td>${stars(r)}</td><td>${sign(r.mmr)}</td></tr>`).join("")}</table>${line(`<span class="wr-hint">Ranked since the season started, ${MIN_RANKED}+ games. MMR: +25 a win, −25 a loss. Main account only.</span>`)}` };
+  return { key: "t-ranked", tone: 1, hero: (best ?? worst)?.hero ?? null, kicker: inWords("Your ranked season"),
+    body: `${big(best ? playerLink(src, best.p) : playerLink(src, worst.p), `${sign((best ?? worst).mmr)} MMR`)}${line([who(best, "Sandbagger"), who(worst, "Thrower")].filter(Boolean).join(" · "))}<table class="wr-table"><tr><th>Player</th><th>Start → now</th><th>Ranked</th><th>Stars</th><th>MMR</th></tr>${rows.map((r) => `<tr class="${r === best || r === worst ? "me" : ""}"><td>${playerLink(src, r.p)}</td><td>${med(r.from)} → ${med(r.to)}</td><td>${r.wins}–${r.losses}</td><td>${stars(r)}</td><td>${sign(r.mmr)}</td></tr>`).join("")}</table>${line(`<span class="wr-hint">Ranked since the ${leagueWord()} started, ${MIN_RANKED}+ games. MMR: +25 a win, −25 a loss. Main account only.</span>`)}` };
 }
 
 async function renderTeamWrapped(src, id) {
-  setTitle("Team Wrapped", `AD2L ${SEASON.name}`);
-  app.innerHTML = loading(`AD2L · ${SEASON.name}`, "Team Wrapped");
+  const season = seasonOf(src);
+  setTitle("Team Wrapped", `AD2L ${season}`);
+  app.innerHTML = loading(`AD2L · ${season}`, "Team Wrapped");
   let div;
-  try { div = await wrappedData(src); } catch (e) { app.innerHTML = `${pageHead(`AD2L · ${SEASON.name}`, "Team Wrapped")}${errorBox(e)}`; return; }
-  const shown = div.open || isLocal(), t = shown ? teamWrapped(div.games, id) : null;
+  try { div = await wrappedData(src); } catch (e) { app.innerHTML = `${pageHead(`AD2L · ${season}`, "Team Wrapped")}${errorBox(e)}`; return; }
+  const shown = src.past || div.open || isLocal(), t = shown ? teamWrapped(div.games, id) : null;
   const dname = leagueName(src);
   if (!t) {
-    app.innerHTML = `${pageHead(`AD2L · ${SEASON.name}`, "Team Wrapped")}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">${shown ? "Not enough games" : "Locked"}</p><h3>No team Wrapped here yet</h3><p>${shown ? "A team needs 3 parsed games for its Wrapped." : `${dname}'s team Wrappeds open once its grand final is played.`}</p><p><a href="${src.root}">Back to ${dname}</a></p></div></section>`;
+    app.innerHTML = `${pageHead(`AD2L · ${season}`, "Team Wrapped")}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">${shown ? "Not enough games" : "Locked"}</p><h3>No team Wrapped here yet</h3><p>${shown ? "A team needs 3 parsed games for its Wrapped." : `${dname}'s team Wrappeds open once its grand final is played.`}</p><p><a href="${src.root}">Back to ${dname}</a></p></div></section>`;
     return;
   }
-  setTitle(`${t.name} Wrapped`, `AD2L ${SEASON.name}`);
-  const box = fullPage(`${src.root}/teams/${encodeURIComponent(id)}`, t.name);
+  setTitle(`${t.name} Wrapped`, `AD2L ${season}`);
+  const box = fullPage(`${src.root}/teams/${encodeURIComponent(id)}`, t.name, season);
   const [record, heroes, ...played] = teamCards(src, t);
   // Their own series of the season: the league's pick (seasonAwards) run over their games only,
   // as the league's Series slide (draft rows per game).
-  const own = seasonAwards(teamGames(div.games, id).map((x) => x.m), { series: div.d.series }).find((a) => a.key === "series");
-  const ownSeries = own && { ...awardCardOf(src, { ...own, runnerUp: null }, div.teamName), key: "t-series", kicker: "Your series of the season" };
-  const parts = [{ n: 1, label: "The season", cards: [partCard(1, "The season", `${t.wins}–${t.losses} in ${dname}`), record, ownSeries, teamRankedCard(src, div, id), heroes].filter(Boolean) }];
+  const own = seasonAwards(teamGames(div.games, id).map((x) => x.m), { series: div.d.series, mini: !!src.mini }).find((a) => a.key === "series");
+  const ownSeries = own && { ...awardCardOf(src, { ...own, runnerUp: null }, div.teamName), key: "t-series", kicker: src.mini ? "Your game of the mini" : "Your series of the season" };
+  const parts = [{ n: 1, label: inWords("The season"), cards: [partCard(1, inWords("The season"), `${t.wins}–${t.losses} in ${dname}`), record, ownSeries, teamRankedCard(src, div, id), heroes].filter(Boolean) }];
   const part = (label, sub, cards) => { if (cards.length) { const n = parts.length + 1; parts.push({ n, label, cards: [partCard(n, label, sub), ...cards] }); } };
   part("The draft", "Bans, first picks, last picks", draftCards(src, t));
   part("Your style", `What kind of team you were in ${dname}`, styleCards(src, t));
@@ -1984,21 +2004,21 @@ async function renderTeamWrapped(src, id) {
   part("How you played", "Vision, fights, timing, objectives", played);
   const top = t.heroes.map((h) => h.hero);
   mountStory(box, {
-    title: `${t.name} Wrapped`, railTitle: `${esc(t.name)}'s ${esc(SEASON.name)}`,
-    opening: { key: "t-open", tone: 1, hero: null, wall: top[0], kicker: `${dname} · ${esc(SEASON.name)}`, body: `${big(teamLink(src, t.name, id))}${line("Team Wrapped")}${line('<span class="wr-hint">Tap or press → to go on</span>')}` },
+    title: `${t.name} Wrapped`, railTitle: `${esc(t.name)}'s ${esc(season)}`,
+    opening: { key: "t-open", tone: 1, hero: null, wall: top[0], kicker: `${dname} · ${esc(season)}`, body: `${big(teamLink(src, t.name, id))}${line("Team Wrapped")}${line('<span class="wr-hint">Tap or press → to go on</span>')}` },
     parts: FAV_WALLS ? slideParts(parts) : parts,
     ending: { key: "end", tone: 5, hero: null, kicker: "That's a wrap", body: `${big(`GG, ${esc(t.name)}`)}${line(t.roster.filter((r) => r.games > r.standin).slice(0, 7).map((r) => esc(r.name)).join(" · "))}${line(`<a href="${src.root}/wrapped/review">See ${dname}'s awards</a>`)}` },
-    extra: localNote([!div.open && dname].filter(Boolean)),
-    share: { url: pageUrl(`${src.root}/wrapped/team/${encodeURIComponent(id)}`), title: `${t.name}'s ${SEASON.name} Wrapped` },
+    extra: localNote([!src.past && !div.open && dname].filter(Boolean)),
+    share: { url: pageUrl(`${src.root}/wrapped/team/${encodeURIComponent(id)}`), title: `${t.name}'s ${season} Wrapped` },
     heroes: top.slice(0, 3), pool: top,
   });
   box.querySelector(".wr-story")?.focus({ preventScroll: true });
 }
 
 // The full-screen page around a story: a bar with the way back, then the story.
-function fullPage(back, backLabel) {
+function fullPage(back, backLabel, season = SEASON.name) {
   app.innerHTML = `<section class="wr-full">
-      <header class="wr-full-bar"><a class="wr-close" href="${back}">← ${esc(cameFrom() ?? backLabel)}</a><span class="wr-full-mark">AD2L ${esc(SEASON.name)} Wrapped</span></header>
+      <header class="wr-full-bar"><a class="wr-close" href="${back}">← ${esc(cameFrom() ?? backLabel)}</a><span class="wr-full-mark">AD2L ${esc(season)} Wrapped</span></header>
       <div class="wr-full-body"></div>
     </section>`;
   addCollage(app.querySelector(".wr-full"));
@@ -2012,21 +2032,36 @@ function fullPage(back, backLabel) {
   return app.querySelector(".wr-full-body");
 }
 
+// A player's Wrapped from a past season's division or a past mini: that league only (no
+// league-wide part, no pins or posts, which belong to the current season). Null when they didn't play.
+async function pastPlayerStory(src, key) {
+  const div = await wrappedData(src);
+  const wDiv = playerWrapped(div.games, key, { cuts: div.cuts, awards: div.awards, results: div.results });
+  if (!wDiv) return null;
+  wDiv.ratings = await ratingsOf(src, div, key).catch(() => null);
+  if (FAV_WALLS) {
+    wDiv.more = moreOf(div.parsed ??= parsedPlayers(div.games), key); wDiv.perf = performanceOf(div.parsed, key);
+    wDiv.records = playerRecords([{ name: leagueName(src), records: (div.records ??= gameRecords(div.games)) }], key, wDiv.more);
+  }
+  return { all: { open: true }, home: src, div, divShown: true, leagueShown: false, wDiv, wAll: null, p: wDiv.p };
+}
+
 async function renderPlayerWrapped(src, key) {
-  setTitle("Wrapped", `AD2L ${SEASON.name}`);
-  app.innerHTML = loading(`AD2L · ${SEASON.name}`, "Wrapped");
+  const season = seasonOf(src), past = !!src.past;
+  setTitle("Wrapped", `AD2L ${season}`);
+  app.innerHTML = loading(`AD2L · ${season}`, "Wrapped");
   let s;
-  try { s = await playerStory(key); } catch (e) { app.innerHTML = `${pageHead(`AD2L · ${SEASON.name}`, "Wrapped")}${errorBox(e)}`; return; }
+  try { s = past ? await pastPlayerStory(src, key) : await playerStory(key); } catch (e) { app.innerHTML = `${pageHead(`AD2L · ${season}`, "Wrapped")}${errorBox(e)}`; return; }
   const profile = playerHref(s?.home ?? src, key);
   if (!s) {
-    app.innerHTML = `${pageHead(`AD2L · ${SEASON.name}`, "Wrapped")}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">Not yet</p><h3>No ${esc(SEASON.name)} Wrapped here yet</h3><p>A player's Wrapped opens once their division's grand final is played.</p><p><a href="${profile}">Back to the profile</a></p></div></section>`;
+    app.innerHTML = `${pageHead(`AD2L · ${season}`, "Wrapped")}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">Not yet</p><h3>No ${esc(season)} Wrapped here yet</h3><p>${past ? `They have no games in ${leagueName(src)}.` : "A player's Wrapped opens once their division's grand final is played."}</p><p><a href="${profile}">Back to the profile</a></p></div></section>`;
     return;
   }
   const { all, home, div, divShown, leagueShown, wDiv, wAll, p } = s;
-  setTitle(`${p.name}'s Wrapped`, `AD2L ${SEASON.name}`);
-  const box = fullPage(profile, `${p.name}'s profile`);
+  setTitle(`${p.name}'s Wrapped`, `AD2L ${season}`);
+  const box = fullPage(profile, `${p.name}'s profile`, season);
   const viewer = await steamAccount().catch(() => null);
-  const own = viewer != null && String(viewer) === String(key);
+  const own = !past && viewer != null && String(viewer) === String(key);
   const pinned = own ? (await publicCollection(viewer).catch(() => null))?.wrappedPin ?? null : null;
   const dname = home ? leagueName(home) : "AD2L";
   const parts = [];
@@ -2035,7 +2070,7 @@ async function renderPlayerWrapped(src, key) {
   const across = FAV_WALLS ? [] : leagueShown && wAll ? playerCards(SOURCES.all, wAll, scopeOf(SOURCES.all)) : [];
   if (perfCards.length) parts.push({ n: 2, label: "Performance", cards: perfCards });
   else if (across.length) parts.push({ n: 2, label: `${name(p)} across AD2L`, cards: [partCard(2, `${name(p)} across AD2L`, "Ranked against every division's players"), ...across] });
-  else if (!leagueShown) parts.push({ n: 2, label: `${name(p)} across AD2L`, cards: [lockedCard(`${name(p)}'s league-wide ranks`)] });
+  else if (!leagueShown && !past) parts.push({ n: 2, label: `${name(p)} across AD2L`, cards: [lockedCard(`${name(p)}'s league-wide ranks`)] });
   const review = home ? `${home.root}/wrapped/review` : "#/wrapped/review";
   if (FAV_WALLS) { const all = parts.flatMap((x) => x.cards); if (!all.some((c) => c.key === "locked")) parts.splice(0, parts.length, ...byCategory(all)); }
   if (FAV_WALLS) await claimDesigns(parts.flatMap((x) => x.cards), key).catch((e) => console.warn("card designs unavailable", e));
@@ -2054,13 +2089,15 @@ async function renderPlayerWrapped(src, key) {
   // A slide about one game shows the hero this player was on in it (c.hero, fixed), never another
   // player's: in a player's own Wrapped every background is one of their heroes.
   mountStory(box, {
-    title: `${SEASON.name} Wrapped`, railTitle: `${name(p)}'s ${esc(SEASON.name)}`,
+    title: `${season} Wrapped`, railTitle: `${name(p)}'s ${esc(season)}`,
     opening: null,
     parts,
-    ending: { key: "end", tone: 5, hero: null, kicker: "That's a wrap", body: `${big(`GG, ${esc(SEASON.name)}`)}${line(own ? "Pin one of your cards to your profile with 📌." : "Every player's Wrapped is on their profile.")}${line(`<a href="${review}">See the season's awards</a>`)}` },
-    pins: own ? { own, viewer, pinned, storyDiv: srcId(home ?? SOURCES.all) } : null,
-    share: home ? { url: shareUrl(home, key), title: `${p.name}'s ${SEASON.name} Wrapped` } : null,
-    extra: localNote([divShown && !div.open && dname, leagueShown && !all.open && "AD2L"].filter(Boolean)),
+    ending: { key: "end", tone: 5, hero: null, kicker: "That's a wrap", body: `${big(`GG, ${esc(season)}`)}${line(own ? "Pin one of your cards to your profile with 📌." : "Every player's Wrapped is on their profile.")}${line(`<a href="${review}">See ${past ? `${dname}'s` : "the season's"} awards</a>`)}` },
+    pins: own ? { own, viewer, pinned } : null,
+    // The card owner as a Steam account (a player key can be a name when PlayOn has no account).
+    post: !past && viewer != null && /^\d{1,20}$/.test(String(p.player_key ?? p.account_id ?? "")) ? { player: String(p.player_key ?? p.account_id), name: p.name ?? "Their", own, storyDiv: srcId(home ?? SOURCES.all) } : null,
+    share: home ? { url: past ? pageUrl(recapHref(home, key)) : shareUrl(home, key), title: `${p.name}'s ${season} Wrapped` } : null,
+    extra: past ? "" : localNote([divShown && !div.open && dname, leagueShown && !all.open && "AD2L"].filter(Boolean)),
     heroes: (wDiv ?? wAll).heroes.slice(0, 3).map((h) => h.hero),
     pool: (wDiv ?? wAll).played ?? (wDiv ?? wAll).heroes.map((h) => h.hero),
     short,
@@ -2082,6 +2119,15 @@ async function renderPlayerWrapped(src, key) {
 export async function renderWrapped(src, who = null) {
   addStyles();
   src = whole(src);
+  // A past season's division or a past mini: its awards, or one player's or team's Wrapped from it.
+  if (src.past) {
+    footSeason = seasonOf(src);
+    if (!who || who.review) return renderReview(src);
+    savedCards ??= listCards().catch(() => new Map());
+    if (FAV_WALLS) favWalls ??= await loadFavWalls().catch((e) => (console.warn("fav walls unavailable", e), null));
+    return who.team != null ? renderTeamWrapped(src, who.team) : renderPlayerWrapped(src, who);
+  }
+  footSeason = SEASON.name;
   // Start every download this Wrapped needs now, side by side: below, each waits on the one before
   // (the reads file only after every division has loaded, the saved card designs only at the end).
   // A team's Wrapped and a division's review read their own division, a player's theirs (from their
@@ -2089,7 +2135,7 @@ export async function renderWrapped(src, who = null) {
   const fetchFor = (keys) => { for (const k of keys) if (SOURCES[k]) wrappedSrcData(SOURCES[k]).catch(() => {}); prebuiltFile(keys.length === 1 ? keys[0] : "all"); };
   const everyKey = Object.keys(DIVISIONS), player = who && who.team == null && !who.review;
   if (player) playerFile(who).then((f) => fetchFor(f ? [f.home] : everyKey));
-  else fetchFor(who?.team != null || (who?.review && !src.all) ? [src.key] : everyKey);
+  else if (who || hubScope().id === "now") fetchFor(who?.team != null || (who?.review && !src.all) ? [src.key] : everyKey);
   savedCards ??= listCards().catch(() => new Map());
   if (FAV_WALLS) favWalls ??= await loadFavWalls().catch((e) => (console.warn("fav walls unavailable", e), null));
   if (who?.team != null) return renderTeamWrapped(src, who.team);
@@ -2100,16 +2146,18 @@ export async function renderWrapped(src, who = null) {
 
 // The season review of one league (#/<division>/wrapped/review): its awards as a story.
 async function renderReview(src) {
-  const kicker = `AD2L · ${src.all ? "All divisions" : leagueName(src)}`, title = `${SEASON.name} season review`;
-  setTitle("Season review", `AD2L ${SEASON.name}`);
+  const season = seasonOf(src);
+  footSeason = season;
+  const kicker = `AD2L · ${src.all ? "All divisions" : leagueName(src)}`, title = src.mini ? "Mini review" : `${season} season review`;
+  setTitle(src.mini ? "Mini review" : "Season review", `AD2L ${season}`);
   app.innerHTML = loading(kicker, title);
-  let all, div = null;
+  let all = null, div = null;
   // A division's review shows its own awards only: it doesn't wait on every division's (All's review does).
   try { [all, div] = await Promise.all([src.all ? wrappedData(SOURCES.all) : null, src.all ? null : wrappedData(src)]); } catch (e) { app.innerHTML = `${pageHead(kicker, title)}${errorBox(e)}`; return; }
-  const divShown = !!div && (div.open || isLocal()), leagueShown = !!all && (all.open || canPreview());
+  const divShown = !!div && (src.past || div.open || isLocal()), leagueShown = !!all && (all.open || canPreview());
   const dname = src.all ? null : leagueName(src);
   if (src.all ? !leagueShown : !divShown) {
-    app.innerHTML = `${pageHead(kicker, title)}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">Locked</p><h3>The ${esc(SEASON.name)} review opens when the season ends</h3><p>${dname ? `${dname}'s awards unlock once its grand final is played.` : "The league's awards unlock once every division's grand final is played."} Every player's own Wrapped opens on their profile then too.</p><p><a href="#/wrapped">Back to every Wrapped</a></p></div></section>`;
+    app.innerHTML = `${pageHead(kicker, title)}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">Locked</p><h3>The ${esc(season)} review opens when the season ends</h3><p>${dname ? `${dname}'s awards unlock once its grand final is played.` : "The league's awards unlock once every division's grand final is played."} Every player's own Wrapped opens on their profile then too.</p><p><a href="#/wrapped">Back to every Wrapped</a></p></div></section>`;
     return;
   }
   const parts = [];
@@ -2118,10 +2166,10 @@ async function renderReview(src) {
   const boards = (s, d, scope) => (FAV_WALLS ? leaderboards(d.games) : []).map((b) => ({ one: !!b.record || b.key === "clutch" || b.key === "hit", card: boardCard(s, b, scope) }));
   const boardParts = (s, d, scope) => {
     const bs = boards(s, d, scope);
-    return [{ label: `${scope} · Season averages`, cards: bs.filter((b) => !b.one).map((b) => b.card) }, { label: `${scope} · In one game`, cards: bs.filter((b) => b.one).map((b) => b.card) }].filter((x) => x.cards.length);
+    return [{ label: `${scope} · ${inWords("Season averages")}`, cards: bs.filter((b) => !b.one).map((b) => b.card) }, { label: `${scope} · In one game`, cards: bs.filter((b) => b.one).map((b) => b.card) }].filter((x) => x.cards.length);
   };
   if (divShown) {
-    parts.push({ n: 1, label: `${dname} awards`, cards: [partCard(1, `${dname} awards`, `${plural(div.games.length, "game")} this season`), ...awardsOf(src, div)] });
+    parts.push({ n: 1, label: `${dname} awards`, cards: [partCard(1, `${dname} awards`, `${plural(div.games.length, "game")} ${src.mini ? "in the mini" : "this season"}`), ...awardsOf(src, div)] });
     const dd = leagueDraftCards(src, leagueDraftOf(div.games, { heroCount: HERO_META.length }), dname);
     if (dd.length) parts.push({ n: parts.length + 1, label: `${dname} drafts`, cards: [partCard(parts.length + 1, `${dname} drafts`, "Bans, picks and the meta"), ...dd] });
     for (const x of boardParts(src, div, dname)) parts.push({ n: parts.length + 1, ...x });
@@ -2142,21 +2190,43 @@ async function renderReview(src) {
   }
   const mine = await import("../parts/me.js").then((m) => m.myProfileHref()).catch(() => null);
   const myRecap = mine ? mine.replace("/player/", "/wrapped/") : null;
-  fullPage("#/wrapped", "Every Wrapped").innerHTML = `<section class="wr-review"></section>`;
+  fullPage("#/wrapped", "Every Wrapped", season).innerHTML = `<section class="wr-review"></section>`;
   mountStory(app.querySelector(".wr-review"), {
-    title, railTitle: esc(title), share: { url: pageUrl(src.all ? "#/wrapped/review" : `${src.root}/wrapped/review`), title: `${title} · ${src.all ? "AD2L" : `AD2L ${dname}`}` }, extra: localNote([divShown && !div.open && dname, src.all && leagueShown && !all.open && "AD2L"].filter(Boolean)),
-    opening: { key: "open", tone: 1, hero: null, ...(src.all ? { ad2l: true } : {}), kicker: `AD2L ${esc(SEASON.long)}`, body: `${big("Wrapped")}${dname ? `${line("The season in review")}${line(`${dname}'s awards.`)}` : ""}${line('<span class="wr-hint">Tap or press → to go on</span>')}` },
+    title, railTitle: esc(title), share: { url: pageUrl(src.all ? "#/wrapped/review" : `${src.root}/wrapped/review`), title: `${title} · ${src.all ? "AD2L" : `AD2L ${dname}`}` }, extra: localNote([divShown && !src.past && !div.open && dname, src.all && leagueShown && !all.open && "AD2L"].filter(Boolean)),
+    opening: { key: "open", tone: 1, hero: null, ...(src.all ? { ad2l: true } : {}), kicker: `AD2L ${esc(src.past ? season : SEASON.long)}`, body: `${big("Wrapped")}${dname ? `${line(src.mini ? "The mini in review" : "The season in review")}${line(`${dname}'s awards.`)}` : ""}${line('<span class="wr-hint">Tap or press → to go on</span>')}` },
     parts: FAV_WALLS ? slideParts(parts) : parts,
-    ending: { key: "end", tone: 5, hero: null, kicker: "That's a wrap", body: `${big(`GG, ${esc(SEASON.name)}`)}${line(myRecap ? `<a href="${myRecap}">Open your own Wrapped</a>` : "Every player's own Wrapped is on their profile. Sign in with Steam to find yours.")}` },
+    ending: { key: "end", tone: 5, hero: null, kicker: "That's a wrap", body: `${big(`GG, ${esc(season)}`)}${line(src.past ? '<a href="#/wrapped">Every Wrapped</a>' : myRecap ? `<a href="${myRecap}">Open your own Wrapped</a>` : "Every player's own Wrapped is on their profile. Sign in with Steam to find yours.")}` },
   });
   app.querySelector(".wr-story")?.focus({ preventScroll: true });
 }
 
-// Every Wrapped (#/<division>/wrapped, Tools): a card per review (All AD2L, then each division,
-// top division first) side by side, and a search for any player's own Wrapped.
+// Every Wrapped (#/wrapped): pick a season or a mini in the hero (?w=<id>: "now", a past season's
+// "s47", a mini's key), then find any player's or team's Wrapped from it, or open one of its reviews.
+// The current season: All AD2L and each division, top division first; signed in, your own first.
+const hubScopes = () => {
+  const seasons = [{ id: "now", label: SEASON.name, color: "#e8b64c" }];
+  for (const s of [...PAST_SEASONS].reverse()) if (!seasons.some((x) => x.id === s.season.toLowerCase())) seasons.push({ id: s.season.toLowerCase(), label: s.season, color: "#e8b64c", season: s.season });
+  const minis = [...MINIS].reverse().map((m) => ({ id: m.key, label: miniShort(m), color: m.color, mini: m }));
+  return { seasons, minis };
+};
+// The one picked in the address (?w=), else the current season.
+const hubScope = () => {
+  const { seasons, minis } = hubScopes(), w = new URLSearchParams(location.search).get("w");
+  return [...seasons, ...minis].find((x) => x.id === w) ?? seasons[0];
+};
+function scopeBar(cur) {
+  const { seasons, minis } = hubScopes();
+  const chip = (x) => `<a class="wr-scope-chip${x.id === cur ? " is-on" : ""}" href="#/wrapped?w=${x.id}" style="--tc:${x.color}"${x.id === cur ? ' aria-current="page"' : ""}>${esc(x.label)}</a>`;
+  return `<nav class="wr-scope" aria-label="Which Wrapped">
+      <div class="wr-scope-row"><span class="wr-scope-label">Season</span>${seasons.map(chip).join("")}</div>
+      <div class="wr-scope-row"><span class="wr-scope-label">Mini</span>${minis.map(chip).join("")}</div>
+    </nav>`;
+}
 async function renderHub(src) {
-  const kicker = `AD2L · ${SEASON.name}`, title = `${SEASON.name} Wrapped`;
-  setTitle("Wrapped", `AD2L ${SEASON.name}`);
+  const kicker = "AD2L", title = "Wrapped";
+  setTitle("Wrapped", "AD2L");
+  const scope = hubScope();
+  if (scope.id !== "now") return renderPastHub(scope);
   app.innerHTML = loading(kicker, title);
   const divs = [...DIVISIONS_LIST].reverse();
   let datas, all;
@@ -2174,32 +2244,17 @@ async function renderHub(src) {
     return h;
   };
   const artOf = (d) => { const h = topHero(d), a = h && heroArt(h); return a ? { hero: h, url: new URL(`../${a.src}`, import.meta.url).href } : null; };
-  const tile = ({ href, name, sub, open, color, dark, art, kicker = `AD2L ${SEASON.name}`, preview = isLocal() }) => `<a class="wr-tile${open ? "" : " wr-tile-locked"}" href="${href}" style="--tc:${color};--td:${dark}">
-      ${art ? `<img class="wr-tile-art" src="${esc(art.url)}" alt="" loading="lazy" decoding="async">` : ""}
-      <span class="wr-tile-kicker">${esc(kicker)}</span>
-      <b class="wr-tile-name">${esc(name)}</b>
-      <span class="wr-tile-mark">Wrapped</span>
-      <span class="wr-tile-sub">${sub}</span>
-      <span class="wr-tile-state">${open ? "Open ›" : preview ? `Locked · ${isLocal() ? "local " : ""}preview ›` : "Opens when the season ends"}</span>
-    </a>`;
   const seasonGamesOf = (d) => seasonGames(d.games).length;
   const tiles = [
-    tile({ href: "#/wrapped/review", name: "All AD2L", sub: `${plural(seasonGamesOf(all), "game")} · every division`, open: done.every(Boolean), preview: canPreview(), color: "#e8b64c", dark: "#7a3f12", art: artOf(all) }),
-    ...divs.map((d, i) => tile({ href: `${SOURCES[d.key].root}/wrapped/review`, name: d.name, sub: `${plural(seasonGamesOf(datas[i]), "game")} · ${plural(datas[i].teams.length, "team")}`, open: done[i], color: d.color, dark: d.dark, art: artOf(datas[i]) })),
+    hubTile({ href: "#/wrapped/review", name: "All AD2L", sub: `${plural(seasonGamesOf(all), "game")} · every division`, open: done.every(Boolean), preview: canPreview(), color: "#e8b64c", dark: "#7a3f12", art: artOf(all) }),
+    ...divs.map((d, i) => hubTile({ href: `${SOURCES[d.key].root}/wrapped/review`, name: d.name, sub: `${plural(seasonGamesOf(datas[i]), "game")} · ${plural(datas[i].teams.length, "team")}`, open: done[i], color: d.color, dark: d.dark, art: artOf(datas[i]) })),
   ];
   // Signed in: your own Wrapped and your team's come first, in your division's colours, each on
   // the hero you (or your team) played most. Locally ?wrapAs=<account> previews someone's.
-  const asParam = isLocal() ? new URLSearchParams(location.search).get("wrapAs") : null;
-  const account = asParam ?? await steamAccount().catch(() => null);
+  const account = await hubAccount();
   const mine = await yourTiles(account, divs, datas, done);
-  if (mine) {
-    const { d, i, e, key, team } = mine, dsrc = SOURCES[d.key];
-    const heroArtOf = (rows) => { const n = new Map(); for (const h of rows) if (heroArt(h)) n.set(h, (n.get(h) ?? 0) + 1); const h = [...n].sort((a, b) => b[1] - a[1])[0]?.[0], a = h && heroArt(h); return a ? { hero: h, url: new URL(`../${a.src}`, import.meta.url).href } : null; };
-    const yours = [tile({ href: recapHref(dsrc, key), kicker: "Your Wrapped", name: e.p.name, sub: `${plural(e.rows.length, "game")} · ${esc(d.name)}`, open: done[i], color: d.color, dark: d.dark, art: heroArtOf(e.rows.map(({ p }) => p.hero)) })];
-    if (team) yours.push(tile({ href: teamRecapHref(dsrc, team.id), kicker: "Your team", name: team.name, sub: `${plural(team.games, "game")} · ${esc(d.name)}`, open: done[i], color: d.color, dark: d.dark, art: heroArtOf(team.heroes) }));
-    tiles.unshift(...yours);
-  }
-  const people = [...byPlayer(seasonGames(all.games)).values()].sort((a, b) => a.p.name.localeCompare(b.p.name));
+  if (mine) tiles.unshift(...ownTiles(mine, done[mine.i]));
+  const people = [...byPlayer(seasonGames(all.games)).values()].map((e) => ({ name: e.p.name, href: recapHref(SOURCES.all, e.key) })).sort((a, b) => a.name.localeCompare(b.name));
   const myRecap = mine ? recapHref(SOURCES[mine.d.key], mine.key) : null;
   // Every team that played this season, labelled with its division (names can repeat across them).
   const teams = divs.flatMap((d, i) => {
@@ -2207,18 +2262,79 @@ async function renderHub(src) {
     return datas[i].teams.filter((t) => played.has(t.id)).map((t) => ({ label: `${t.name} (${d.name})`, name: t.name, href: teamRecapHref(SOURCES[d.key], t.id) }));
   }).sort((a, b) => a.label.localeCompare(b.label));
   const myTeam = mine?.team ? teamRecapHref(SOURCES[mine.d.key], mine.team.id) : null;
-  app.innerHTML = `<div class="wr-hubpage">${pageHead(kicker, title)}<section class="wr-hub">
-      <p class="wr-hub-lead">The season in review. Pick a division's awards, or find any player's or team's own Wrapped.</p>
+  drawHub(scope, tiles, { people, myRecap, teams, myTeam });
+}
+
+const hubAccount = async () => (isLocal() ? new URLSearchParams(location.search).get("wrapAs") : null) ?? await steamAccount().catch(() => null);
+const hubTile = ({ href, name, sub, open, color, dark, art, kicker = `AD2L ${SEASON.name}`, preview = isLocal() }) => `<a class="wr-tile${open ? "" : " wr-tile-locked"}" href="${href}" style="--tc:${color};--td:${dark}">
+      ${art ? `<img class="wr-tile-art" src="${esc(art.url)}" alt="" loading="lazy" decoding="async">` : ""}
+      <span class="wr-tile-kicker">${esc(kicker)}</span>
+      <b class="wr-tile-name">${esc(name)}</b>
+      <span class="wr-tile-mark">Wrapped</span>
+      <span class="wr-tile-sub">${sub}</span>
+      <span class="wr-tile-state">${open ? "Open ›" : preview ? `Locked · ${isLocal() ? "local " : ""}preview ›` : "Opens when the season ends"}</span>
+    </a>`;
+
+// The hub page itself: the season and mini picker, the two finders (for that season or mini),
+// then its reviews. finds: { people, myRecap, teams, myTeam }, or null while they load.
+function drawHub(scope, tiles, finds) {
+  const name = scope.mini ? scope.mini.name : scope.label;
+  app.innerHTML = `<div class="wr-hubpage">${pageHead("AD2L", "Wrapped")}<section class="wr-hub">
+      <p class="wr-hub-lead">Pick a season or a mini, then find any player's or team's Wrapped from it, or open its awards.</p>
+      ${scopeBar(scope.id)}
       <div class="wr-finds">
-        ${playerPicker(people, myRecap)}
-        ${teamPicker(teams, myTeam)}
+        ${playerPicker(finds?.people ?? [], finds?.myRecap, !finds)}
+        ${teamPicker(finds?.teams ?? [], finds?.myTeam, !finds)}
       </div>
+      <h2 class="wr-hub-season">${esc(name)}</h2>
       <div class="wr-tiles">${tiles.join("")}</div>
     </section></div>`;
   addCollage(app.querySelector(".wr-hubpage"));
-  wirePlayerPicker(src, people);
-  wireTeamPicker(teams);
+  if (finds) wireFinds(scope, finds);
 }
+function wireFinds(scope, finds) {
+  const where = scope.mini ? scope.mini.name : scope.label;
+  wirePicker(app.querySelector(".wr-pick"), finds.people, (x, q) => x.name.toLowerCase() === q, (x, q) => x.name.toLowerCase().includes(q), `No player by that name in ${where}.`);
+  wirePicker(app.querySelector(".wr-pick-team"), finds.teams, (x, q) => x.label.toLowerCase() === q || x.name.toLowerCase() === q, (x, q) => x.label.toLowerCase().includes(q), `No team by that name in ${where}.`);
+}
+
+// A past season (its divisions) or a past mini on the hub. Its tiles draw at once from the stored
+// art (lib/seasons-past.js, lib/minis.js); the finders fill, and your own cards join, once its data files load (2-4 MB each).
+async function renderPastHub(scope) {
+  const leagues = scope.mini ? [scope.mini] : [...PAST_SEASONS].filter((s) => s.season === scope.season).reverse();
+  const art = (l) => { const a = l.hero && heroArt(l.hero); return a ? { hero: l.hero, url: new URL(`../${a.src}`, import.meta.url).href } : null; };
+  const month = (m) => new Date(`${m.drafted}T12:00:00Z`).toLocaleDateString(undefined, { month: "short", year: "numeric" });
+  const tiles = leagues.map((l) => hubTile({ href: `${SOURCES[l.key].root}/wrapped/review`, kicker: scope.mini ? "AD2L Mini" : `AD2L ${l.season}`, name: scope.mini ? miniShort(l) : l.short, sub: scope.mini ? `Drafted ${month(l)}` : "Season awards", open: true, color: l.color, dark: l.dark, art: art(l) }));
+  drawHub(scope, tiles, null);
+  const here = location.href;
+  let datas;
+  try { datas = await Promise.all(leagues.map((l) => wrappedSrcData(SOURCES[l.key]))); }
+  catch (e) { for (const m of app.querySelectorAll(".wr-pick-msg")) m.textContent = "Couldn't load the players."; return; }
+  const account = await hubAccount();
+  // A player who played in more than one division: their Wrapped from the one they played most in.
+  const best = new Map();
+  const teams = [];
+  leagues.forEach((l, i) => {
+    const src = SOURCES[l.key], games = seasonGames(datas[i].games), players = byPlayer(games);
+    for (const e of players.values()) {
+      const had = best.get(e.key);
+      if (!had || e.rows.length > had.n) best.set(e.key, { name: e.p.name, href: recapHref(src, e.key), n: e.rows.length });
+    }
+    const played = new Set(games.flatMap((m) => [m.team_a_id, m.team_b_id]));
+    for (const t of datas[i].teams) if (played.has(t.id)) teams.push({ label: leagues.length > 1 ? `${t.name} (${l.short})` : t.name, name: t.name, href: teamRecapHref(src, t.id) });
+  });
+  const mine = await yourTiles(account, leagues, datas);
+  if (location.href !== here) return;
+  if (mine) app.querySelector(".wr-tiles")?.insertAdjacentHTML("afterbegin", ownTiles(mine, true).join(""));
+  const myRecap = mine ? recapHref(SOURCES[mine.d.key], mine.key) : null;
+  const myTeam = mine?.team ? teamRecapHref(SOURCES[mine.d.key], mine.team.id) : null;
+  const people = [...best.values()].sort((a, b) => a.name.localeCompare(b.name));
+  teams.sort((a, b) => a.label.localeCompare(b.label));
+  app.querySelector(".wr-pick")?.replaceWith(htmlNode(playerPicker(people, myRecap)));
+  app.querySelector(".wr-pick-team")?.replaceWith(htmlNode(teamPicker(teams, myTeam)));
+  wireFinds(scope, { people, teams });
+}
+const htmlNode = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
 // The backdrop behind the hub and every Wrapped story: a tilted wall of hero art (img/hero-art/),
 // rows drifting in turn, dimmed so what's over it stays readable. A fresh shuffle of every hero
@@ -2267,55 +2383,50 @@ async function yourTiles(account, divs, datas) {
   return { ...best, team };
 }
 
-// Find any player's own Wrapped, from every division.
-function playerPicker(people, myRecap) {
+// Your own Wrapped and your team's, as hub cards (mine: from yourTiles).
+function ownTiles({ d, e, key, team }, open) {
+  const dsrc = SOURCES[d.key];
+  const heroArtOf = (rows) => { const n = new Map(); for (const h of rows) if (heroArt(h)) n.set(h, (n.get(h) ?? 0) + 1); const h = [...n].sort((a, b) => b[1] - a[1])[0]?.[0], a = h && heroArt(h); return a ? { hero: h, url: new URL(`../${a.src}`, import.meta.url).href } : null; };
+  const yours = [hubTile({ href: recapHref(dsrc, key), kicker: "Your Wrapped", name: e.p.name, sub: `${plural(e.rows.length, "game")} · ${esc(d.name)}`, open, color: d.color, dark: d.dark, art: heroArtOf(e.rows.map(({ p }) => p.hero)) })];
+  if (team) yours.push(hubTile({ href: teamRecapHref(dsrc, team.id), kicker: "Your team", name: team.name, sub: `${plural(team.games, "game")} · ${esc(d.name)}`, open, color: d.color, dark: d.dark, art: heroArtOf(team.heroes) }));
+  return yours;
+}
+
+// Find any player's or team's own Wrapped, from the season or mini picked above. waiting: its
+// data is still loading (a past season's), so the field waits too.
+function playerPicker(people, myRecap, waiting = false) {
   return `<form class="wr-pick">
       <label for="wr-who">Find a player's Wrapped</label>
       <div class="wr-field">
-        <input id="wr-who" type="search" list="wr-people" placeholder="Search players" autocomplete="off">
-        <datalist id="wr-people">${people.map((e) => `<option value="${esc(e.p.name)}">`).join("")}</datalist>
-        <button type="submit">Open</button>
+        <input id="wr-who" type="search" list="wr-people" placeholder="${waiting ? "Loading players…" : "Search players"}" autocomplete="off"${waiting ? " disabled" : ""}>
+        <datalist id="wr-people">${people.map((e) => `<option value="${esc(e.name)}">`).join("")}</datalist>
+        <button type="submit"${waiting ? " disabled" : ""}>Open</button>
       </div>
       ${myRecap ? `<a href="${myRecap}">Mine</a>` : ""}
       <p class="wr-pick-msg" role="status"></p>
     </form>`;
 }
-function wirePlayerPicker(src, people) {
-  const pick = app.querySelector(".wr-pick");
-  if (!pick) return;
-  pick.onsubmit = (e) => {
-    e.preventDefault();
-    const q = pick.querySelector("input").value.trim().toLowerCase();
-    if (!q) return;
-    const hit = people.find((x) => x.p.name.toLowerCase() === q) ?? people.find((x) => x.p.name.toLowerCase().includes(q));
-    if (hit) location.href = recapHref(src.all ? SOURCES.all : src, hit.key);
-    else pick.querySelector(".wr-pick-msg").textContent = "No player by that name this season.";
-  };
-}
-
-// Find any team's Wrapped, from every division.
-function teamPicker(teams, myTeam) {
+function teamPicker(teams, myTeam, waiting = false) {
   return `<form class="wr-pick wr-pick-team">
       <label for="wr-team">Find a team's Wrapped</label>
       <div class="wr-field">
-        <input id="wr-team" type="search" list="wr-teams" placeholder="Search teams" autocomplete="off">
+        <input id="wr-team" type="search" list="wr-teams" placeholder="${waiting ? "Loading teams…" : "Search teams"}" autocomplete="off"${waiting ? " disabled" : ""}>
         <datalist id="wr-teams">${teams.map((t) => `<option value="${esc(t.label)}">`).join("")}</datalist>
-        <button type="submit">Open</button>
+        <button type="submit"${waiting ? " disabled" : ""}>Open</button>
       </div>
       ${myTeam ? `<a href="${myTeam}">Mine</a>` : ""}
       <p class="wr-pick-msg" role="status"></p>
     </form>`;
 }
-function wireTeamPicker(teams) {
-  const pick = app.querySelector(".wr-pick-team");
+function wirePicker(pick, list, exact, part, miss) {
   if (!pick) return;
   pick.onsubmit = (e) => {
     e.preventDefault();
     const q = pick.querySelector("input").value.trim().toLowerCase();
     if (!q) return;
-    const hit = teams.find((t) => t.label.toLowerCase() === q) ?? teams.find((t) => t.name.toLowerCase() === q) ?? teams.find((t) => t.label.toLowerCase().includes(q));
+    const hit = list.find((x) => exact(x, q)) ?? list.find((x) => part(x, q));
     if (hit) location.href = hit.href;
-    else pick.querySelector(".wr-pick-msg").textContent = "No team by that name this season.";
+    else pick.querySelector(".wr-pick-msg").textContent = miss;
   };
 }
 

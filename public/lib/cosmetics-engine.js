@@ -100,7 +100,7 @@ export function setProfileBackground(state,{background=null}={}) {
 // The page draws it from the league's games, so a card the player doesn't have shows nothing.
 export function setWrappedPin(state,{pin=null}={}) {
   if(pin==null)return {...state,wrappedPin:null};
-  return {...state,wrappedPin:wrappedRef(pin)};
+  return {...state,wrappedPin:wrappedRef(pin,{player:false})};
 }
 export function saveCardDesign(state,raw,slot=state.primaryCard??0) {
   if(!Number.isInteger(slot)||slot<0||slot>=slotCount(state))throw new Error('Choose one of your cards.');

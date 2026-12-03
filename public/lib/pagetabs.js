@@ -25,6 +25,8 @@ export const HERO_TABS = [
 export const PLAYERS_PAGE_TABS = [
   ["tiers", "Tier list"], ["leaders", "Stat leaders"], ["lanes", "Laning", { ad2l: true }], ["stats", "All stats"],
 ];
+// A past mini's Draft page (pages/auction.js): its player auction against how the mini went.
+export const DRAFT_PAGE_TABS = [["board", "Draft board"], ["value", "Value"], ["teams", "Teams"], ["wars", "Bid wars"], ["market", "Market"]];
 // The league's Heroes page.
 // Draft: the drafting meta (side and pick order, most contested, bans and picks by phase); needs
 // Captains Mode drafts, so it hides where there are none.
@@ -41,12 +43,13 @@ export const SCHEDULE_TABS = [["scrims", "Scrims"], ["players", "Player schedule
 // The scrims' Teams page: the table built from the games, every match, and the team cards.
 export const SCRIM_TEAMS_TABS = [["table", "Table"], ["matches", "Matches"], ["teams", "Teams"]];
 // Race: AD2L divisions only, not All (sixty lines on one chart), once two league nights are in.
-// Bracket: each division's own playoffs, so not All.
+// Bracket: each division's own playoffs, so not All, nor a past mini (no bracket of its own).
 export const STANDINGS_TABS = [
-  ["table", "Table"], ["matches", "Matches"], ["cross", "Crosstable"], ["race", "Race", { div: true }], ["bracket", "Bracket", { div: true }],
+  ["table", "Table"], ["matches", "Matches"], ["cross", "Crosstable"], ["race", "Race", { div: true }], ["bracket", "Bracket", { div: true, mini: false }],
 ];
 
-const exists = (src, opts = {}) => (!opts.ad2l || !!src.ad2l) && (!opts.div || (!!src.ad2l && !src.all));
+// mini: false: not on a past mini.
+const exists = (src, opts = {}) => (!opts.ad2l || !!src.ad2l) && (!opts.div || (!!src.ad2l && !src.all)) && (opts.mini !== false || !src.mini);
 const labelOf = (label, src) => (typeof label === "function" ? label(src) : label);
 
 // The tabs this source can have, as [id, label].

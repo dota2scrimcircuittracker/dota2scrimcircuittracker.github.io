@@ -236,6 +236,57 @@ Backfills refill a field for games already synced, from the cached OpenDota matc
 - **Ward maps** are drawn on `public/img/minimap.webp`, lined up by its two fountains against where
   players stand before the horn (both axes 4.25 px per map unit).
 
+**Past minis** (`public/lib/minis.js`) are built once, by hand, and committed: `npm run sync -- --mini
+<key>`. PlayOn has no minis, so rosters come from each mini's player auction
+(`ad2l.api.playerbase.fun/api/auctions/<id>/state/`, the endpoint its auction page reads): 20
+captains, 4 players bought each, with the price. Captains have no account there; the sync takes the
+account that's on the team's side in most of its games. Games: each bought player's practice
+lobbies in the 60 days from the auction that 3+ bought players were in, kept if ticketed to the
+mini's Dota league. Series: the same two teams on the same evening. The whole auction also goes to
+`public/data/<key>-auction.json` (~55 KB, loaded only by the Draft tab): captains and what they had
+left, every player put up (nominator and time, MMR, their 1–5 position ratings, their pitch, buyer and
+price) and every bid as `[lot, team, amount, unix, all-in]`. No pubs, ranks, hero totals or
+draft history (those would be today's). Auction lists, lobby lists and match details are cached for
+good under `.cache/` (`minis/`, `opendota/`). A new mini: add its auction id, Dota league id
+(OpenDota's league list) and auction date to `minis.js`, then sync it. Winter Tournament 3
+(league 15975) had no auction on playerbase, so it isn't listed.
+
+**The next mini** (Winter Mini 2026: `NEXT_MINI` in `minis.js`, `#/winter26/`, `pages/mini.js`) has no
+league files before its auction, so it's a page of its own: the format, the dates and who has signed
+up. The sync's "Winter Mini sign-ups" step runs `scripts/sync/mini-signups.js`, which reads the Players
+tab of the admins' info sheet (the public gviz CSV, no key) into `public/data/winter-mini-signups.json`.
+It keeps name, MMR, position ratings, captain and blurb only, never the Discord ID, Steam link or MMR
+screenshot. Each sign-up's Historical value (`historyValue` in `minis.js`) comes from
+`public/data/mini-history.json`, built from the past minis' files by `node scripts/minis/mini-history.js`;
+rerun it when a past mini is resynced or added. After the auction: add the mini to `MINIS`, sync it with
+`--mini winter26`, remove `NEXT_MINI`, its route and the sync step. The next season (`NEXT_SEASON` in
+`divisions.js`, `#/s49/`) shows last season's format until AD2L posts its divisions.
+
+**Past seasons** (`public/lib/seasons-past.js`: S47's eight divisions, Heroic and Aegis apart) are
+built once the same way: `npm run sync -- --past <key>`. Teams and group-stage series come from the
+division's PlayOn season. PlayOn keeps only each team's current roster (its match pages show
+today's too), so the sync learns each team's roster from the season's games: OpenDota lists every
+game of the season's Dota league (`/leagues/<id>/matchIds`, S47: 19554); a side with 3+ of a
+team's known players is that team, and the side facing it on a night the two had a series is the
+other. Seeded with today's rosters, then every account goes to the team it played most for, until
+nothing moves. A roster spot takes a quarter of the team's games (at most 3); fewer is a stand-in.
+The playoffs are the bracket's own PlayOn season (`playoffs` in the table: S47's 662–669, not
+linked from today's menu). The file is a finished league: every series carries `post` (group stage
+or playoffs; `lib/divisions.js` isPostseason reads it before SEASON's dates), `regular_end` says when
+its group stage ended (`regularEndOf`), and each played playoff series has `best_of` from its score
+(`seriesBestOf`), so a Bo3 final reads as over. The bracket's slots come from round 1 as played
+(`lib/playoffs.js` playedSeeds), not the table: S47 Challenger put its 5th team in the upper
+bracket, and Heroic's upper round 1 was 1 v 2. The bracket follows PlayOn's lower-round pairings
+when they cross the other way. A playoff game with no series joins its pair's one postseason
+series (Conqueror's final, a week late); one from before its series' night leaves it; a series
+PlayOn left tied is scored from its night's games (Heroic's 2–2, really 1–2). No pubs, ranks, hero
+totals, draft history or parse requests (the replays have expired). A new past season: add its divisions' PlayOn ids, Dota
+league id and last night to the table, then sync each.
+
+**Contact address.** The sync's user agent carries a contact address only from the
+`SYNC_CONTACT` environment variable (the repo secret of that name for `sync.yml`); none is kept in
+the code.
+
 ## STRATZ (Dota Plus hero levels)
 
 OpenDota and the Steam Web API have no Dota Plus hero levels; STRATZ's GraphQL API does

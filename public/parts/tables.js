@@ -3,7 +3,7 @@
 // league (All AD2L, a division, Heroic A or B, Scrims), period, a player table's team, minimum
 // games, presets and saved sets, columns by group. A league's games load only when a table is
 // drawn, the same lists the team, Players and Heroes pages read.
-import { esc, SOURCES, DIVISIONS, sortableTable, teamLink, playerLink, heroLink, portrait } from "../core.js";
+import { esc, SOURCES, DIVISIONS, divInfo, sortableTable, teamLink, playerLink, heroLink, portrait } from "../core.js";
 import { listTeams, seriesRecords } from "../lib/teams.js";
 import { isBye } from "../lib/playoffs.js";
 import { INFO } from "../lib/glossary.js";
@@ -11,11 +11,14 @@ import { KINDS, column, tableRows, cellText, inPeriod, tableState, WEEKS } from 
 
 // Scopes, in the builder's order: All AD2L, each division (Heroic with its A and B views), Scrims.
 export const TABLE_LEAGUES = ["all", ...Object.keys(DIVISIONS).flatMap((k) => [k, ...(DIVISIONS[k].views ?? []).map((v) => `${k}_${v}`)]), "scrim"];
+// The builder's league list from a page in `home`: a past league (lib/minis.js, lib/seasons-past.js)
+// isn't in TABLE_LEAGUES, so it leads the list on its own pages.
+export const tableLeaguesFrom = (home) => (TABLE_LEAGUES.includes(home) || !SOURCES[home] ? TABLE_LEAGUES : [home, ...TABLE_LEAGUES]);
 export function leagueLabel(k) {
   if (k === "all") return "All AD2L";
   if (k === "scrim") return "Scrims";
   const [div, view] = k.split("_");
-  return DIVISIONS[div] ? `${DIVISIONS[div].short}${view ? ` · Division ${view.toUpperCase()}` : ""}` : k;
+  return DIVISIONS[div] ? `${DIVISIONS[div].short}${view ? ` · Division ${view.toUpperCase()}` : ""}` : divInfo(k)?.short ?? k;
 }
 const periodLabel = (w) => (w ? `Last ${w} weeks` : "Whole season");
 
@@ -112,12 +115,12 @@ const presetsHtml = (st) => {
 };
 const groupsHtml = (st) => KINDS[st.kind].groups.map(([g, label]) => `<fieldset><legend>${esc(label)}</legend>${KINDS[st.kind].columns.filter((c) => c.group === g).map((c) => `<label${INFO[c.key] ? ` title="${esc(INFO[c.key])}"` : ""}><input type="checkbox" value="${c.id}"${st.cols.includes(c.id) ? " checked" : ""}> ${esc(c.label)}</label>`).join("")}</fieldset>`).join("");
 
-// The builder for st in `league`.
-export function builderHtml(st, league) {
+// The builder for st in `league`, opened from a page in `home`.
+export function builderHtml(st, league, home = league) {
   return `<div class="tt-builder">
     <div class="segs tt-kinds" role="group" aria-label="Rows">${Object.entries(KINDS).map(([k, K]) => `<button type="button" class="seg${k === st.kind ? " on" : ""}" data-kind="${k}" aria-pressed="${k === st.kind}">${K.label}</button>`).join("")}</div>
     <div class="tt-row">
-      <label class="sr-lgpick">League <select class="tt-league">${TABLE_LEAGUES.filter((k) => SOURCES[k]).map((k) => `<option value="${k}"${k === league ? " selected" : ""}>${esc(leagueLabel(k))}</option>`).join("")}</select></label>
+      <label class="sr-lgpick">League <select class="tt-league">${tableLeaguesFrom(home).filter((k) => SOURCES[k]).map((k) => `<option value="${k}"${k === league ? " selected" : ""}>${esc(leagueLabel(k))}</option>`).join("")}</select></label>
       <label class="sr-lgpick">Period <select class="tt-weeks">${[0, ...WEEKS].map((w) => `<option value="${w}"${w === st.weeks ? " selected" : ""}>${periodLabel(w)}</option>`).join("")}</select></label>
       <label class="sr-lgpick tt-teampick"${st.kind === "player" ? "" : " hidden"}>Team <select class="tt-team"><option value="">Every team</option>${st.team ? `<option selected>${esc(st.team)}</option>` : ""}</select></label>
       <label class="sr-lgpick">Min games <input type="number" class="tt-min" min="0" max="50" value="${st.min}"></label>

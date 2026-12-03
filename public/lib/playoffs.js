@@ -22,7 +22,7 @@
 import { matchOdds, modelCall, gameChance } from "./predict.js";
 import { isPlayed, gameWins, strengthOfSchedule } from "./schedule.js";
 import { ordinal as ord } from "./ranks.js";
-import { isPostseason, groupStage, REMOVED, CONFIRMED_PICKS, CONFIRMED_FINAL, SERIES_BEST_OF } from "./divisions.js";
+import { isPostseason, groupStage, REMOVED, CONFIRMED_PICKS, CONFIRMED_FINAL, seriesBestOf } from "./divisions.js";
 
 export const REG_WEEKS = 7;
 export const isBye = (t) => /\bbye week\b/i.test(t?.name ?? "");
@@ -371,16 +371,23 @@ export function bracket(seeds, ratings, choose, { fixed = false, blank = false, 
     const lf = M("lf", "lower", 5, uf.loser, l3.winner, 3, "Lower final", [l3]);
     M("gf", "final", 6, uf.winner, lf.winner, 5, "Grand final", [uf, lf]);
   } else {
-    const l1 = M("l1", "lower", 1, seed(5), seed(8), 3, "Lower round 1");
-    const l2 = M("l2", "lower", 1, seed(6), seed(7), 3, "Lower round 1");
-    const l3 = M("l3", "lower", 2, u1.loser, l1.winner, 3, "Lower round 2", [l1]);
-    const l4 = M("l4", "lower", 2, u2.loser, l2.winner, 3, "Lower round 2", [l2]);
+    // 5 v 8 and 6 v 7, unless PlayOn posted 5 v 7 and 6 v 8 (S47 Champion: seeds 7 and 8 the
+    // other way round from the site's table).
+    const alt = (posted?.(seed(5), seed(7)) || posted?.(seed(6), seed(8))) && !(posted?.(seed(5), seed(8)) && posted?.(seed(6), seed(7)));
+    const l1 = M("l1", "lower", 1, seed(5), seed(alt ? 7 : 8), 3, "Lower round 1");
+    const l2 = M("l2", "lower", 1, seed(6), seed(alt ? 8 : 7), 3, "Lower round 1");
+    // Likewise the upper losers cross over when PlayOn posted it that way (S47 Champion: seed 1's
+    // loser met the 6 v 8 winner).
+    const cross = !!posted?.(u1.loser, l2.winner) && !posted?.(u1.loser, l1.winner);
+    const [f3, f4] = cross ? [l2, l1] : [l1, l2];
+    const l3 = M("l3", "lower", 2, u1.loser, f3.winner, 3, "Lower round 2", [f3]);
+    const l4 = M("l4", "lower", 2, u2.loser, f4.winner, 3, "Lower round 2", [f4]);
     const uf = M("uf", "upper", 3, u1.winner, u2.winner, 3, "Upper final", [u1, u2]);
     // PlayOn's S48 brackets: the loser of seed 1's match meets the 5 v 8 winner, seed 2's loser
     // the 6 v 7 winner. PlayOn lists 6 v 7 first, so each lower round 2 match sits beside the
     // one that feeds it.
     const swap = (x, y) => { const i = ms.indexOf(x), j = ms.indexOf(y); ms[i] = y; ms[j] = x; };
-    swap(l1, l2); swap(l3, l4);
+    swap(l1, l2); if (!cross) swap(l3, l4);
     const l5 = M("l5", "lower", 4, l3.winner, l4.winner, 3, "Lower semifinal", [l4, l3]);
     const lf = M("lf", "lower", 5, uf.loser, l5.winner, 3, "Lower final", [l5]);
     M("gf", "final", 6, uf.winner, lf.winner, 5, "Grand final", [uf, lf]);
@@ -389,6 +396,34 @@ export function bracket(seeds, ratings, choose, { fixed = false, blank = false, 
 }
 
 // ---------- the whole picture ----------
+
+// A finished season's bracket as PlayOn played it (its series carry `post`, lib/divisions.js
+// isPostseason): its first night's four series pair off the 8 teams. One whose two teams both
+// play again is upper round 1 (the loser drops down); one whose loser is never seen again is lower
+// round 1. Each side's best-ranked team (tableIds order) takes its top slot (1, or 5) with its real
+// opponent across (4, or 8), and the other pair 2 v 3 (6 v 7), so bracket() draws round 1 as
+// played. The slots aren't the table's seeds (S47 Challenger put 9 to 5 Guys, 5th, in the upper
+// bracket; S47 Heroic's upper round 1 was 1 v 2). Null when it doesn't read that way.
+export function playedSeeds(tableIds, series) {
+  const post = series.filter((x) => x.post && x.home != null && x.away != null && x.time).sort((a, b) => a.time - b.time);
+  if (!post.length) return null;
+  const night = post.filter((x) => x.time - post[0].time < 2 * 86400);
+  const teams = new Set(night.flatMap((x) => [x.home, x.away]));
+  if (night.length !== 4 || teams.size !== 8) return null;
+  const later = post.filter((x) => !night.includes(x)).flatMap((x) => [x.home, x.away]);
+  const again = (t) => later.includes(t);
+  const upper = night.filter((x) => again(x.home) && again(x.away)), lower = night.filter((x) => !(again(x.home) && again(x.away)));
+  if (upper.length !== 2 || lower.length !== 2) return null;
+  const rank = (t) => { const i = tableIds.indexOf(t); return i < 0 ? Infinity : i; };
+  const best = (x) => Math.min(rank(x.home), rank(x.away));
+  const side = ([p, q]) => {
+    const [a, b] = best(p) <= best(q) ? [p, q] : [q, p];
+    const top = rank(a.home) <= rank(a.away) ? [a.home, a.away] : [a.away, a.home];
+    const two = rank(b.home) <= rank(b.away) ? [b.home, b.away] : [b.away, b.home];
+    return [top[0], two[0], two[1], top[1]]; // slots 1, 2, 3, 4 (or 5–8): top v 4th, 2nd v 3rd
+  };
+  return [...side(upper), ...side(lower)];
+}
 
 // teams/series: a division's data. split: Heroic/Aegis, one league in divisions A and B (the
 // admin on Discord, 2026-10-05): each division's 1st–4th play Aegis, 5th–8th Heroic. PlayOn's S48
@@ -415,7 +450,8 @@ export function playoffPicture(teams, series, ratings, { split = false, call, ch
       const mine = projected.filter((s) => ids.includes(s.home) || ids.includes(s.away));
       const lines = linesFor(ids.length, split, version);
       const table = resolveTable(ids, mine, ratings, lines.filter((l) => l.after < ids.length), choose);
-      const seeds = table.rows.slice(0, 8).map((r) => r.id);
+      // A finished season's bracket is the one it played (playedSeeds); else the table's top 8.
+      const seeds = playedSeeds(table.rows.map((r) => r.id), series.filter((x) => ids.includes(x.home) && ids.includes(x.away))) ?? table.rows.slice(0, 8).map((r) => r.id);
       for (const tb of table.tiebreakers) for (const m of tb.matches) actual.mark(m);
       if (split) return { division: div, lines, ...table, bracket: null };
       return { division: div, lines, ...table, bracket: asPicked ? bracket(seeds, ratings, own, { blank }) : actual.markAll(bracket(seeds, ratings, actual.chooser(seeds, choose), { blank, pickSet: actual.seedPick(seeds) != null, posted: actual.posted })) };
@@ -474,7 +510,7 @@ function postResults(series) {
   // being played. bestOf unknown: any lead counts (the old reading).
   // A series the admins confirmed over (lib/divisions.js CONFIRMED_FINAL) counts at its score.
   // A series played at another best-of (SERIES_BEST_OF) is read at that one.
-  const won = (s, bestOf) => CONFIRMED_FINAL.includes(s.id) || Math.max(s.home_score, s.away_score) >= Math.ceil((SERIES_BEST_OF[s.id] ?? bestOf ?? 1) / 2);
+  const won = (s, bestOf) => CONFIRMED_FINAL.includes(s.id) || Math.max(s.home_score, s.away_score) >= Math.ceil((seriesBestOf(s) ?? bestOf ?? 1) / 2);
   const seriesFor = (key, a, b, bestOf) => {
     if (taken.has(key)) return taken.get(key);
     if (a == null || b == null || a === TBD || b === TBD || !key || key.startsWith("mid:") || key === "pick") return null;
@@ -506,7 +542,7 @@ function postResults(series) {
     const s = m.key ? taken.get(m.key) : null;
     if (!s) return m;
     const [x, y] = s.home === m.a ? [s.home_score, s.away_score] : [s.away_score, s.home_score];
-    return Object.assign(m, { real: true, mine: false, series_id: s.id, bestOf: SERIES_BEST_OF[s.id] ?? m.bestOf, score: [Math.max(x, y), Math.min(x, y)], result: [x, y] });
+    return Object.assign(m, { real: true, mine: false, series_id: s.id, bestOf: seriesBestOf(s) ?? m.bestOf, score: [Math.max(x, y), Math.min(x, y)], result: [x, y] });
   };
   return {
     any: byPair.size > 0 || series.some(isPostseason),
@@ -538,7 +574,7 @@ export function postseason(teams, series, ratings, { split = false, version = HE
     if (tb) { out.roles.set(s.id, { kind: "tiebreak", label: "Tiebreaker", bestOf: tb.bestOf ?? 1 }); continue; }
     for (const [name, b] of brackets) {
       const m = b?.matches.find(byId) ?? b?.matches.find((x) => !x.real && x.a !== TBD && x.b !== TBD && x.a != null && x.b != null && pairKey(x.a, x.b) === pk);
-      if (m) { out.roles.set(s.id, { kind: "bracket", label: name ? `${name} ${m.label.toLowerCase()}` : m.label, bestOf: SERIES_BEST_OF[s.id] ?? m.bestOf, bracket: name, match: m.id }); break; }
+      if (m) { out.roles.set(s.id, { kind: "bracket", label: name ? `${name} ${m.label.toLowerCase()}` : m.label, bestOf: seriesBestOf(s) ?? m.bestOf, bracket: name, match: m.id }); break; }
     }
     if (!out.roles.has(s.id)) out.roles.set(s.id, { kind: "bracket", label: "Playoffs", bestOf: 3 });
   }

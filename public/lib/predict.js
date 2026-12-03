@@ -42,19 +42,23 @@ export function fitRatings(teams, series, { lambda = 0.5, beta = 0.05, before = 
   const prior = medalPrior(teams, beta);
   const r = new Map([...prior]);
   const results = series.filter((s) => isPlayed(s) && (s.time ?? 0) < before);
+  // Plain arrays by team position: this runs 600 times over every series, many times a page.
+  const ids = [...r.keys()], at = new Map(ids.map((id, i) => [id, i])), n = ids.length;
+  const start = Float64Array.from(ids, (id) => prior.get(id)), x = start.slice(), g = new Float64Array(n);
+  const played = results.filter((s) => at.has(s.home) && at.has(s.away)).map((s) => [at.get(s.home), at.get(s.away), s.home_score, s.away_score]);
+  const step = 1 / (2 * lambda + 4); // small enough to stay stable for any pull strength
   for (let it = 0; it < 600; it++) {
-    const g = new Map([...r.keys()].map((id) => [id, -2 * lambda * (r.get(id) - prior.get(id))]));
-    for (const s of results) {
-      if (!r.has(s.home) || !r.has(s.away)) continue;
-      const p = sig(r.get(s.home) - r.get(s.away));
+    for (let i = 0; i < n; i++) g[i] = -2 * lambda * (x[i] - start[i]);
+    for (const [home, away, won, lost] of played) {
+      const p = sig(x[home] - x[away]);
       // home won home_score games and lost away_score games
-      const d = s.home_score * (1 - p) - s.away_score * p;
-      g.set(s.home, g.get(s.home) + d);
-      g.set(s.away, g.get(s.away) - d);
+      const d = won * (1 - p) - lost * p;
+      g[home] += d;
+      g[away] -= d;
     }
-    const step = 1 / (2 * lambda + 4); // small enough to stay stable for any pull strength
-    for (const [id, v] of g) r.set(id, r.get(id) + step * v);
+    for (let i = 0; i < n; i++) x[i] += step * g[i];
   }
+  ids.forEach((id, i) => r.set(id, x[i]));
   return r;
 }
 

@@ -183,7 +183,7 @@ export function wireComposer(form, { matches, me, onPosted, badgesHtml, mentions
     button.disabled = true; button.textContent = 'Posting…';
     try {
       const { text: body, pings } = mentionsOf(text);
-      const data = await createFeedPost(draft, { text: body, mentions: pings, clip, game: select.value || null, images: await Promise.all(images.map((i) => base64(i.blob))), poll, wrapped: wrapped && { season: wrapped.season, div: wrapped.div, card: wrapped.card } });
+      const data = await createFeedPost(draft, { text: body, mentions: pings, clip, game: select.value || null, images: await Promise.all(images.map((i) => base64(i.blob))), poll, wrapped: wrapped && { season: wrapped.season, div: wrapped.div, card: wrapped.card, ...(wrapped.player ? { player: wrapped.player } : {}) } });
       images.splice(0).forEach((i) => URL.revokeObjectURL(i.url));
       form.reset(); forgetMentions(text); drawImages(); autosize(); count.textContent = '';
       form.querySelectorAll('[data-extra]').forEach((x) => { x.hidden = true; });

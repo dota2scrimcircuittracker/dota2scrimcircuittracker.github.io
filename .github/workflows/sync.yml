@@ -50,6 +50,7 @@ jobs:
       - name: Sync every division
         env:
           TOTALS_PER_RUN: ${{ inputs.totals_per_run }}
+          SYNC_CONTACT: ${{ secrets.SYNC_CONTACT }} # the user-agent's contact address (scripts/sync/ad2l-sync.js)
         run: node scripts/sync/sync-all.js || true
       # Dota Plus hero levels for every account the divisions list (public/data/hero-levels.json).
       # STRATZ being down only keeps the last run's levels; it never fails the sync.
@@ -60,6 +61,13 @@ jobs:
       # Rostered Winter players + main positions for player packs (public/data/player-pool.json).
       - name: Player pool
         run: node scripts/gen/gen-player-pool.js || echo "::warning::Player pool not refreshed."
+      # The names past minis' players go by now (public/data/player-names.json).
+      - name: Player names
+        run: node scripts/gen/gen-player-names.js || echo "::warning::Player names not refreshed."
+      # Winter Mini sign-ups from the admins' public sheet (public/data/winter-mini-signups.json).
+      # No secrets. Remove this step once the mini's draft is done.
+      - name: Winter Mini sign-ups
+        run: node scripts/sync/mini-signups.js || echo "::warning::Winter Mini sign-ups not refreshed."
       - uses: actions/cache/save@v4
         if: always()
         with:

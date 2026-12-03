@@ -252,6 +252,12 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
       <p class="feed-poll-foot">${total} vote${total === 1 ? '' : 's'} · ${open ? `${pollTimeLeft(poll, Date.now())}${mine >= 0 ? ' · tap your choice again to take back your vote' : ''}` : `Final results · ended ${when(poll.ends)}`}</p>
     </div>`;
   }
+  // "shared their Wrapped", "shared Gamut's Wrapped card", for a Wrapped post (whose card: wrapped.player, else the poster's).
+  const wrappedVerb = (p) => {
+    const other = p.wrapped.player != null && String(p.wrapped.player) !== String(p.account);
+    const whose = other ? `${esc(nameOf(p.wrapped.player))}’s` : 'their';
+    return p.wrapped.card === 'story' ? `shared ${whose} Wrapped` : `shared ${other ? `${whose} Wrapped card` : 'a Wrapped card'}`;
+  };
   const postTextHtml = (text) => text ? `<p class="feed-post-text">${commentTextHtml(text).replace(/\n/g, '<br>')}</p>` : '';
   function userPostHtml(p) {
     const imgs = p.images ?? [];
@@ -259,7 +265,7 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
       ${p.poll ? pollHtml(p) : ''}
       ${p.game ? gameHtml(p) : ''}
       ${p.clip ? clipHtml(p.clip) : ''}
-      ${p.wrapped ? `<div class="feed-wrapped" data-wrapped="${esc(JSON.stringify(p.wrapped))}" data-account="${esc(p.account)}"><p>Loading Wrapped card…</p></div>` : ''}
+      ${p.wrapped ? `<div class="feed-wrapped" data-wrapped="${esc(JSON.stringify(p.wrapped))}" data-account="${esc(p.wrapped.player ?? p.account)}"><p>Loading Wrapped card…</p></div>` : ''}
       ${imgs.length ? `<div class="feed-images feed-images-${imgs.length}">${imgs.map((_, i) => `<button type="button" data-zoom="${esc(feedMediaUrl(p.id, i))}" aria-label="Open image ${i + 1}"><img src="${esc(feedMediaUrl(p.id, i))}" alt="" loading="lazy"></button>`).join('')}</div>` : ''}`;
   }
   function postHtml(p, pinned = false) {
@@ -267,7 +273,7 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
     if (p.kind === 'user') {
       return `<article class="feed-post feed-user${pinned ? ' feed-pinned' : ''}${p.pinned ? ' feed-pin-top' : ''}" data-post="${esc(p.id)}" data-account="${esc(p.account)}" style="--rarity:#6f6280">
       ${pinned ? '<p class="feed-pin-note">From your notifications</p>' : ''}${p.pinned ? '<p class="feed-pin-badge">Pinned by Fav</p>' : ''}
-      <header>${who(p.account)} <span>${p.poll ? 'started a poll' : p.wrapped ? (p.wrapped.card === 'story' ? 'shared their Wrapped' : 'shared a Wrapped card') : p.game ? 'highlighted a game' : p.clip ? 'shared a clip' : p.images?.length ? 'posted' : 'wrote'}</span> ${when(p.at)}${toolsHtml(p)}</header>
+      <header>${who(p.account)} <span>${p.poll ? 'started a poll' : p.wrapped ? wrappedVerb(p) : p.game ? 'highlighted a game' : p.clip ? 'shared a clip' : p.images?.length ? 'posted' : 'wrote'}</span> ${when(p.at)}${toolsHtml(p)}</header>
       <div class="feed-user-body">${userPostHtml(p)}</div>
       <div class="feed-user-foot"><div class="feed-reacts" role="group" aria-label="Reactions">${reactsHtml(p)}</div>${reactionControlHtml(p)}</div>
       <div class="feed-comments">${commentsHtml(p)}</div>

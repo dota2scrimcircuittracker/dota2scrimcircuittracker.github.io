@@ -214,6 +214,9 @@ export const TIERS = [
 const keyOf = (p) => p.player_key ?? p.name.trim().toLowerCase();
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 const mean = (xs) => xs.reduce((s, v) => s + v, 0) / xs.length;
+// Mean of f(row) over game rows, each counted by its weight `w` (mean when every weight is 1).
+const wmean = (rows, f) => rows.reduce((s, r) => s + r.w * f(r), 0) / rows.reduce((s, r) => s + r.w, 0);
+const wsum = (rows) => rows.reduce((s, r) => s + r.w, 0);
 const sdOf = (xs, mu = mean(xs)) => Math.sqrt(mean(xs.map((v) => (v - mu) ** 2)));
 const share = (v, total) => (v != null && total ? v / total : null);
 const lerp = ([a, b], t) => a + (b - a) * clamp(t, 0, 1);
@@ -238,8 +241,11 @@ function wardSeconds(groups, duration) {
 
 // One row per player per game: role, position, metrics (null = not in this game's data) and
 // the raw numbers the breakdown shows next to the shares.
+// `w`: how much the game counts (m.weight, default 1). A player profile's combined rating counts a
+// past mini's games at less than a game (parts/combined.js); every count and average below uses it,
+// so with every weight 1 nothing changes.
 function gameRows(m) {
-  const minutes = m.duration_sec / 60;
+  const minutes = m.duration_sec / 60, w = m.weight ?? 1;
   const rows = [];
   for (const t of ["a", "b"]) {
     const team = m.players.filter((p) => p.team === t);
@@ -254,7 +260,7 @@ function gameRows(m) {
       const parsed = p.obs_placed != null;
       const per10 = (v) => (v != null ? (v / minutes) * 10 : null);
       rows.push({
-        p, match: m, pos, role: pos <= 3 ? "core" : "support", won: m.winner === t, minutes,
+        p, match: m, pos, role: pos <= 3 ? "core" : "support", won: m.winner === t, minutes, w,
         series: String(m.series_id ?? m.id ?? m.match_id),
         us: teamKey(t === "a" ? m.team_a : m.team_b), them: teamKey(t === "a" ? m.team_b : m.team_a),
         raw: { gpm: p.gpm, xpm: p.xpm, dmg: p.hero_damage, tower: p.tower_damage ?? null, kills: p.kills, assists: p.assists, taken: p.dmg_taken ?? null },
@@ -314,13 +320,13 @@ function seriesRows(rows, unitOf = (r) => r.role) {
     const k = `${keyOf(r.p)}|${r.series}|${unitOf(r)}`;
     const m = r.match;
     const s = by.get(k) ?? {
-      key: keyOf(r.p), role: r.role, unit: unitOf(r), series: r.series, games: 0, wins: 0, z: {}, n: {}, game_ids: [],
+      key: keyOf(r.p), role: r.role, unit: unitOf(r), series: r.series, games: 0, wins: 0, raw_wins: 0, z: {}, n: {}, game_ids: [],
       vs: (r.p.team === "a" ? m.team_b : m.team_a) ?? null, time: m.start_time ?? (m.createdAt ? +new Date(m.createdAt) / 1000 : null),
     };
-    s.games++;
+    s.games += r.w;
     s.game_ids.push([m.start_time ?? (m.createdAt ? +new Date(m.createdAt) / 1000 : 0), m.id]);
-    if (r.won) s.wins++;
-    for (const [metric, z] of Object.entries(r.z)) { s.z[metric] = (s.z[metric] ?? 0) + z; s.n[metric] = (s.n[metric] ?? 0) + 1; }
+    if (r.won) { s.wins += r.w; s.raw_wins++; }
+    for (const [metric, z] of Object.entries(r.z)) { s.z[metric] = (s.z[metric] ?? 0) + z * r.w; s.n[metric] = (s.n[metric] ?? 0) + r.w; }
     by.set(k, s);
   }
   for (const s of by.values()) {
@@ -408,7 +414,7 @@ function oppStrength(teams, them, us, kPrior) {
 // position average): { metric: [shrunk z, games] }.
 function shrunkZ(rrows, kShrink) {
   const sum = {}, n = {};
-  for (const r of rrows) for (const [m, z] of Object.entries(r.z)) { sum[m] = (sum[m] ?? 0) + z; n[m] = (n[m] ?? 0) + 1; }
+  for (const r of rrows) for (const [m, z] of Object.entries(r.z)) { sum[m] = (sum[m] ?? 0) + z * r.w; n[m] = (n[m] ?? 0) + r.w; }
   return Object.fromEntries(Object.keys(sum).map((m) => [m, [sum[m] / (n[m] + kShrink), n[m]]]));
 }
 
@@ -425,12 +431,12 @@ function metricScores(rrows, weights, anchors, kShrink) {
   return Object.keys(sh).map((m) => {
     const with_ = rrows.filter((r) => r.z[m] != null);
     const rawKey = { farm: "gpm", dmg: "dmg", tower: "tower", kills: "kills", assists: "assists", tanked: "taken", soak: "taken" }[m];
-    const rawVals = rawKey ? with_.map((r) => r.raw[rawKey]).filter((v) => v != null) : [];
+    const rawRows = rawKey ? with_.filter((r) => r.raw[rawKey] != null) : [];
     return {
       metric: m, weight: weights[m], share: sh[m], games: n[m],
       score: score100(sum[m], anchors[m]), linear: linear100(sum[m], anchors[m]),
-      value: mean(with_.map((r) => r.metrics[m])), avg: mean(with_.map((r) => r.exp[m])),
-      raw: rawVals.length ? mean(rawVals) : null,
+      value: wmean(with_, (r) => r.metrics[m]), avg: wmean(with_, (r) => r.exp[m]),
+      raw: rawRows.length ? wmean(rawRows, (r) => r.raw[rawKey]) : null,
     };
   }).sort((x, y) => y.share - x.share);
 }
@@ -463,13 +469,15 @@ function scorePlayers(rows, model, { consistency = true, teams = teamGames(rows)
   for (const s of series) byPlayer.get(s.key).series.push(s);
 
   return [...byPlayer.values()].map((a) => {
-    const games = a.rows.length, wins = a.rows.filter((r) => r.won).length;
+    // Games and wins as weighted counts (a down-weighted game is part of one); raw_games: the
+    // plain number of games.
+    const games = wsum(a.rows), wins = wsum(a.rows.filter((r) => r.won)), raw_games = a.rows.length;
     const roleGames = { core: 0, support: 0 };
-    for (const r of a.rows) roleGames[r.role]++;
+    for (const r of a.rows) roleGames[r.role] += r.w;
     const role = roleGames.core >= roleGames.support ? "core" : "support";
     // Exact positions: games at each (1–5), and the one played most (ties: the lower number).
     const posGames = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
-    for (const r of a.rows) if (posGames[r.pos] != null) posGames[r.pos]++;
+    for (const r of a.rows) if (posGames[r.pos] != null) posGames[r.pos] += r.w;
     const pos = Number(Object.entries(posGames).sort((x, y) => y[1] - x[1] || x[0] - y[0])[0][0]);
 
     // Stat points and survival, per role, then weighted by games in each role.
@@ -479,7 +487,7 @@ function scorePlayers(rows, model, { consistency = true, teams = teamGames(rows)
       const stats = metricScores(rrows, typeof u === "number" ? weightsOf(v, u) : v.weights[rl], anchorsOf(u), v.k_shrink);
       const surv = metricScores(rrows, typeof u === "number" ? survivalOf(v, u) : v.survival, anchorsOf(u), v.k_shrink);
       roles.push({
-        role: rl, unit: u, games: rrows.length, stats, survival: surv,
+        role: rl, unit: u, games: wsum(rrows), stats, survival: surv,
         points: stats.reduce((t, s) => t + s.share * s.score, 0),
         survivalScore: surv.length ? surv.reduce((t, s) => t + s.share * s.score, 0) : null,
       });
@@ -534,19 +542,19 @@ function scorePlayers(rows, model, { consistency = true, teams = teamGames(rows)
     const byRating = v.opponents_by === "rating";
     const oppOf = (r) => (!r.them ? 0.5 : byRating ? oppRating(teams, r.them, r.series) : oppStrength(teams, r.them, r.us, v.k_prior));
     const factor = (rate) => (byRating ? lerp(v.mult.opponents, rate) : lerp(v.mult.opponents, (rate - 0.25) / 0.5));
-    const oppRate = mean(a.rows.map(oppOf));
+    const oppRate = wmean(a.rows, oppOf);
     for (const s of a.series) {
       const rs = a.rows.filter((r) => r.series === s.series && unitOf(r) === s.unit);
-      s.opp_rate = mean(rs.map(oppOf));
-      s.opp = mean(rs.map((r) => factor(oppOf(r))));
+      s.opp_rate = wmean(rs, oppOf);
+      s.opp = wmean(rs, (r) => factor(oppOf(r)));
     }
     const weighted = scoredSeries.reduce((t, s) => t + s.games * s.points, 0);
-    const oppMult = weighted > 0 ? scoredSeries.reduce((t, s) => t + s.games * s.points * s.opp, 0) / weighted : mean(a.rows.map((r) => factor(oppOf(r))));
+    const oppMult = weighted > 0 ? scoredSeries.reduce((t, s) => t + s.games * s.points * s.opp, 0) / weighted : wmean(a.rows, (r) => factor(oppOf(r)));
 
     const winRows = a.rows.filter((r) => r.won);
     const winShrunk = (wins + v.k_prior * 0.5) / (games + v.k_prior);
     const win = clamp(((winShrunk - 0.25) / 0.5) * 100, 0, 100);
-    const speed = (winRows.reduce((s, r) => s + winSpeed(r.minutes, model.win_minutes), 0) + v.k_speed * 50) / (winRows.length + v.k_speed);
+    const speed = (winRows.reduce((s, r) => s + r.w * winSpeed(r.minutes, model.win_minutes), 0) + v.k_speed * 50) / (wsum(winRows) + v.k_speed);
     const winning = (v.win_parts.win * win + v.win_parts.speed * speed) / (v.win_parts.win + v.win_parts.speed);
 
     // Winning: a multiplier, or with `winning_flat` flat points added after the multipliers.
@@ -562,19 +570,19 @@ function scorePlayers(rows, model, { consistency = true, teams = teamGames(rows)
     return {
       key: a.key, name: a.p.name, account_id: a.p.account_id ?? null, rank_tier: a.rank_tier,
       team: teamEntries[0]?.[0] ?? null, standin: teamEntries.length > 0 && teamEntries[0][1] === 0,
-      version: model.version, role, games, wins, role_games: roleGames, pos, pos_games: posGames,
+      version: model.version, role, games, raw_games, wins, role_games: roleGames, pos, pos_games: posGames,
       roles: roles.sort((x, y) => (x.role === role ? -1 : y.role === role ? 1 : 0)),
       // Per series: stat points, and a score = those × that series' opponent factor × the
       // season's survival, consistency and winning. Both average (weighted by games) to the
       // season's stat points and score.
       series: a.series.map((s) => ({
-        series: s.series, role: s.role, pos: typeof s.unit === "number" ? s.unit : null, games: s.games, wins: s.wins, vs: s.vs, time: s.time, game_ids: s.game_ids,
+        series: s.series, role: s.role, pos: typeof s.unit === "number" ? s.unit : null, games: s.games, wins: s.wins, raw_games: s.game_ids.length, raw_wins: s.raw_wins, vs: s.vs, time: s.time, game_ids: s.game_ids,
         points: s.points, opp: s.opp, opp_rate: s.opp_rate,
         score: s.points == null ? null : s.points * s.opp * mult.survival * mult.consistency * mult.winning + winPts,
       })).sort((x, y) => (y.time ?? 0) - (x.time ?? 0)),
       series_points: seriesPts,
       stat_points: statPoints, survival, consistency: consistencyScore, spread, top_hits: topHits, top_cut: c?.top ? c.cut : null, opp_rate: oppRate,
-      win_minutes: winRows.length ? mean(winRows.map((r) => r.minutes)) : null,
+      win_minutes: winRows.length ? wmean(winRows, (r) => r.minutes) : null,
       win_shrunk: winShrunk, win, speed, winning, mult, score, win_points: v.winning_flat ? winPts : null,
       top_heroes: Object.entries(a.heroes).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([h]) => h),
     };
@@ -761,6 +769,23 @@ export function tierList(matches, { minGames = MIN_GAMES, model = null, pos = nu
     curve: model.curve,
     model,
   };
+}
+
+// One player's rating over games from several leagues (a player profile's "All leagues"), scored
+// against one league's `model` (their division's) and rated on its curve. Games may carry a
+// `weight` (past minis count for less: parts/combined.js); `games` is then the weighted count, so
+// minGames needs that many full games' worth. Opponent strength comes from every game passed.
+// `podium`: the player's podium places in their own league's list (the podium is a league ranking,
+// so it isn't re-ranked across leagues). Returns a tier-list player, `tier` null under minGames.
+export function playerTier(matches, key, { model, minGames = MIN_GAMES, podium = null } = {}) {
+  const all = matches.flatMap(gameRows), teams = teamGames(all);
+  const mine = all.filter((r) => keyOf(r.p) === String(key)).map((r) => scoreRow(r, model));
+  const p = scorePlayers(mine, model, { teams })[0];
+  if (!p) return null;
+  if (model.v.podium) { p.score_base = p.score; p.podium = podium ?? { points: 0, places: [] }; p.score += p.podium.points; }
+  p.rating_exact = ratingOf(p.score, model.curve); p.rating = Math.round(p.rating_exact); p.curve = model.curve;
+  p.tier = p.games >= minGames ? TIERS.find((t) => p.rating_exact >= t.min).tier : null;
+  return p;
 }
 
 // Per-hero ratings: each player's games on one hero, scored like the tier list against the

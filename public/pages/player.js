@@ -1,13 +1,14 @@
 // Player page.
 import { playerHistory, hasDetails, draftSlotRecord, playerLeaderboard } from "../lib/stats.js";
-import { tierList, gameRatings, rankLabel } from "../lib/tiers.js";
+import { tierList, gameRatings, rankLabel, playerTier } from "../lib/tiers.js";
+import { otherLeagueGames } from "../parts/combined.js";
 import { byPlayer } from "../lib/timeline.js";
 import { wireCharts } from "../lib/charts.js";
 import { collectWards, wireWardMaps } from "../lib/wardmap.js";
 import { playerDeathsHtml, wireDeathMaps } from "../lib/deathmap.js";
 import { towerSummaryHtml, wireTowerMaps } from "../lib/towermap.js";
 import { info } from "../lib/glossary.js";
-import { app, pageHead, floorOf, teamLink, profileLinks, esc, pct, fmt, dec, portrait, playerTabs, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, when, heroLink } from "../core.js";
+import { app, pageHead, floorOf, teamLink, profileLinks, esc, pct, fmt, dec, portrait, playerTabs, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, when, heroLink, SOURCES, here, navigate } from "../core.js";
 import { pageTabs, PLAYER_TABS } from "../lib/pagetabs.js";
 import { gameAnalysisHtml, wireGameAnalysis } from "../parts/analysis.js";
 import { combatTabHtml, fbCell, fbRole } from "../parts/combat.js";
@@ -49,7 +50,17 @@ export async function renderPlayer(src, key) {
   app.innerHTML = loading(src.kicker, "Player");
   let matches;
   try { matches = await src.load(); if (src.ad2l) await src.data(); } catch (e) { app.innerHTML = `${pageHead(src.kicker, "Player")}${errorBox(e)}`; return; }
-  const h = playerHistory(matches, key);
+  // All leagues (the default on an AD2L profile): their games in the other S48 divisions and the
+  // past minis join this league's (parts/combined.js). ?leagues=this shows this league only.
+  // `matches` stays this league's: ranks, the tier list and comparisons are against its field.
+  const other = src.ad2l && !src.all && /^\d+$/.test(key) ? await otherLeagueGames(src.key, key).catch(() => null) : null;
+  const leagueOnly = new URLSearchParams(location.search).get("leagues") === "this";
+  const combined = !!other?.matches.length && !leagueOnly;
+  const mine = combined ? [...matches, ...other.matches] : matches;
+  // A game from another league opens there.
+  const leagueOf = new Map((other?.matches ?? []).map((m) => [String(m.id), m.league]));
+  const gsrc = combined ? { ...src, link: (m) => { const l = m.league ?? leagueOf.get(String(m.id)); return l ? SOURCES[l].link(m) : src.link(m); } } : src;
+  const h = playerHistory(mine, key);
   const back = `<div class="kicker" style="margin-bottom:16px"><a href="${src.root}/players">← All players</a></div>`;
   // No games here: a Steam player on no roster gets their scout report instead (parts/scouted.js).
   if (!h && /^\d+$/.test(key) && !src.cache?.()?.teams?.some((t) => t.players.some((p) => String(p.account_id) === key))) {
@@ -65,11 +76,18 @@ export async function renderPlayer(src, key) {
   const tl = tierList(detailed, { model, minGames: floorOf(src) });
   const rows = statRows(detailed), ratings = heroRanks(detailed, model);
   const gameRated = h.games.map((g) => gameRatings(g.m, detailed, { model }));
-  const tierOf = tl.tiers.flatMap(({ tier, players }) => players.map((p) => ({ ...p, tier }))).find((p) => p.key === key);
+  const leagueTier = tl.tiers.flatMap(({ tier, players }) => players.map((p) => ({ ...p, tier }))).find((p) => p.key === key);
+  // All leagues: one rating over every game, rated against this league's field; mini games count
+  // for less (their `weight`), so the tier list's letter (this league only) can differ.
+  const allTier = combined ? playerTier(mine.filter(hasDetails), key, { model, minGames: floorOf(src), podium: leagueTier?.podium ?? null }) : null;
+  const tierOf = combined ? (allTier?.tier ? allTier : null) : leagueTier;
   const roster = src.ad2l ? src.cache().teams.flatMap((t) => t.players.map((p) => ({ ...p, team: t }))).find((p) => String(p.account_id) === key) : null;
   const rank = rankLabel(roster?.rank_tier ?? tierOf?.rank_tier);
+  // Their team here: the roster's, else the one they played for most in this league.
+  const home = playerHistory(matches, key)?.summary;
+  const teamName = roster?.team.name ?? home?.team ?? (combined ? null : s.team);
   const sub = [
-    s.team ? `${teamLink(src, s.team, roster?.team.id ?? null)}${s.standin ? " · stand-in" : ""}` : "",
+    teamName ? `${teamLink(src, teamName, roster?.team.id ?? null)}${!roster && home?.standin ? " · stand-in" : ""}` : "",
     roster?.captain ? "Captain" : "",
     rank ? esc(rank) : "",
     src.ad2l ? profileLinks(key, roster?.playon_id) : "",
@@ -96,7 +114,7 @@ export async function renderPlayer(src, key) {
     ] : []),
   ];
   const vsOf = ({ m, p }) => (p.team === "a" ? { name: m.team_b, id: m.team_b_id } : { name: m.team_a, id: m.team_a_id });
-  const bestCard = (label, g, value, i) => `<a class="card hl best-game" style="--i:${i}" href="${src.link(g.m)}" title="Open the game">${portrait(g.p.hero, "card-hero")}${plusSlot(g.p.account_id, g.p.hero, g.m.start_time)}
+  const bestCard = (label, g, value, i) => `<a class="card hl best-game" style="--i:${i}" href="${gsrc.link(g.m)}" title="Open the game">${portrait(g.p.hero, "card-hero")}${plusSlot(g.p.account_id, g.p.hero, g.m.start_time)}
     <div class="k">Best game · ${label}</div><div class="v">${value}</div>
     <div class="s">${esc(g.p.hero)} · vs ${esc(vsOf(g).name)} · ${g.won ? "Won" : "Lost"}</div></a>`;
 
@@ -113,20 +131,20 @@ export async function renderPlayer(src, key) {
         </div>
         <div id="stat-ranks-box" data-key="${esc(key)}">${statRanksHtml(src, key, rows, null)}</div>
         <h2 id="game-analysis">Game analysis${info("game_analysis")}</h2>
-        <div id="game-box" data-key="${esc(key)}">${gameAnalysisHtml(src, "player", h.games, 0, gameRated)}</div>`],
+        <div id="game-box" data-key="${esc(key)}">${gameAnalysisHtml(gsrc, "player", h.games, 0, gameRated)}</div>`],
       ["compare", compareHtml(key)],
       ["heroes", `<div id="hero-ranks-box" data-key="${esc(key)}">${heroRanksHtml(src, key, h, ratings, null)}</div>
         ${src.ad2l ? `<div id="plus-box" data-key="${esc(key)}"></div>` : ""}
-        ${draftSlotHtml(draftSlotRecord(matches, byPlayer(key)), src, s.name, rateOf(h.games, gameRated))}
+        ${draftSlotHtml(draftSlotRecord(mine, byPlayer(key)), src, s.name, rateOf(h.games, gameRated))}
         ${src.ad2l ? `<details class="how pubs-fold"><summary>Pubs and other leagues</summary>
           ${pubSection(src, key)}${pubPrepHtml(src, key, h.games)}<div id="alltime-box" data-key="${esc(key)}"></div></details>` : ""}`],
-      ["combat", combatTabHtml(src, matches, byPlayer(key), s.name)],
-      ["lanes", lanesPageHtml(src, matches, byPlayer(key), laneCuts_, { name: s.name })],
-      ["items", playerItemsHtml(src, matches, h.games)],
+      ["combat", combatTabHtml(src, mine, byPlayer(key), s.name)],
+      ["lanes", lanesPageHtml(src, mine, byPlayer(key), laneCuts_, { name: s.name })],
+      ["items", playerItemsHtml(src, mine, h.games)],
       ["map", mapCard([
-        ["wards", "Wards", "ward_map", wardView(collectWards(matches, byPlayer(key)), s.name)],
-        ["deaths", "Deaths", "player_deaths", playerDeathsHtml(matches, byPlayer(key), { name: s.name })],
-        ["towers", "Towers", "player_towers", towerSummaryHtml(matches, byPlayer(key), { name: s.name })],
+        ["wards", "Wards", "ward_map", wardView(collectWards(mine, byPlayer(key)), s.name)],
+        ["deaths", "Deaths", "player_deaths", playerDeathsHtml(mine, byPlayer(key), { name: s.name })],
+        ["towers", "Towers", "player_towers", towerSummaryHtml(mine, byPlayer(key), { name: s.name })],
       ])],
       ["games", `<h2>Every game</h2><p class="table-note">Analyze opens a game in depth on the Stats tab.</p>
         <div id="t"></div>
@@ -139,6 +157,19 @@ export async function renderPlayer(src, key) {
       ["wrapped", src.ad2l && /^\d+$/.test(key) ? `<div class="profile-wrapped-box"></div>` : ""],
   ]));
 
+  // Which games count: All leagues (default) or this league only, shown when they've played
+  // elsewhere. All leagues names the leagues and what a mini game counts for in the tier.
+  const scopeBar = other?.leagues.length ? (() => {
+    const tab = new URLSearchParams(location.search).get("tab");
+    const q = (leagues) => [tab ? `tab=${tab}` : "", leagues ? `leagues=${leagues}` : ""].filter(Boolean).join("&");
+    const btn = (on, leagues, label) => `<button type="button" class="seg${on ? " on" : ""}" data-scope-href="${esc(here() + (q(leagues) ? `?${q(leagues)}` : ""))}"${on ? ' aria-pressed="true"' : ' aria-pressed="false"'}>${label}</button>`;
+    const parts = other.leagues.map((l) => `${esc(l.name)} (${l.matches.length}${l.past ? `, each counts ${l.weight.toFixed(2)} in the tier` : ""})`);
+    return `<div class="pp-scope">
+      <div class="row segs" role="group" aria-label="Which games count">${btn(combined, null, "All leagues")}${btn(!combined, "this", `${esc(src.division)} only`)}</div>
+      <small class="pp-scope-note">${combined ? `With their games in ${parts.join(", ")}. The tier list ranks ${esc(src.division)} games only.` : `Their ${esc(src.division)} games only, as on the tier list.`}</small>
+    </div>`;
+  })() : "";
+
   // One compact header: back link and league on one line, then name, tier, team line and the
   // tabs on a single row (the tabs wrap under it on narrow screens).
   app.innerHTML = `
@@ -149,6 +180,7 @@ export async function renderPlayer(src, key) {
           aria-label="${tierOf.tier} tier, rating ${tierOf.rating}. Open the breakdown" title="${tierOf.tier} tier · ${tierOf.rating} rating · click for the breakdown">
           <span class="tb-letter">${tierOf.tier}</span><span class="tb-pop" aria-hidden="true">↗</span></button>` : ""}</h1>
         ${sub ? `<p class="pp-sub">${sub}</p>` : ""}
+        ${scopeBar}
         ${tabs.bar}
       </div>
     </header>
@@ -157,12 +189,13 @@ export async function renderPlayer(src, key) {
       <div class="tm-head">
         <span class="tier-detail-letter">${tierOf.tier}</span>
         <div class="tm-title"><h3 id="tier-modal-title">${esc(s.name)} · tier rating${info("tier")}</h3>
-          <small>${tierOf.role === "core" ? "Core" : "Support"} · ${tierOf.games} games · ${tierOf.wins}–${tierOf.games - tierOf.wins} · <a href="${src.root}/players">full method on the Players page</a></small></div>
+          <small>${tierOf.role === "core" ? "Core" : "Support"} · ${combined ? `${tierOf.raw_games} games in all leagues, counted as ${tierOf.games.toFixed(1)}` : `${tierOf.games} games · ${tierOf.wins}–${tierOf.games - tierOf.wins}`} · <a href="${src.root}/players">full method on the Players page</a></small></div>
         <button type="button" class="tm-close" aria-label="Close">×</button>
       </div>
-      <div class="tm-body">${tierBreakdown(src, tierOf)}</div>
+      <div class="tm-body">${tierBreakdown(gsrc, tierOf)}</div>
     </dialog>` : ""}`;
   wirePlayerTabs();
+  app.querySelectorAll("[data-scope-href]").forEach((b) => (b.onclick = () => navigate(b.dataset.scopeHref)));
   const inGameName=h.games[0]?.p.inGameName??roster?.inGameName??s.name;
   if(/^\d+$/.test(key)) mountProfileCollection(app,{account:Number(key),name:inGameName,matches,team:roster?.team?.name??s.team,tier:tierOf}).catch(()=>{});
   if(/^\d+$/.test(key)) mountProfileTickets(app,key).catch(()=>{});
@@ -210,7 +243,8 @@ export async function renderPlayer(src, key) {
     ["hero", "Hero", (v, r) => `<span class="hero-cell">${portrait(v)}${plusSlot(r.acct, v, r.at)}${heroLink(src, v)}</span>`, "l"],
     ["won", "Result", (v) => `<span class="res ${v ? "w" : "l"}">${v ? "Win" : "Loss"}</span>`],
     ["tags", "Tags", (v, r) => tagsHtml(r.tag_list), "l"],
-    ["vs", "Opponent", (v, r) => teamLink(src, v, r.vs_id), "l"],
+    ["vs", "Opponent", (v, r) => teamLink(r.lg ? SOURCES[r.lg] : src, v, r.vs_id), "l"],
+    ...(combined ? [["league", "League", (v, r) => (r.lg ? `<a href="${SOURCES[r.lg].root}/">${esc(v)}</a>` : esc(v)), "l"]] : []),
     ["kills", "K"], ["deaths", "D"], ["assists", "A"],
     ["net_worth", "Net worth", fmt, "", "gold"], ["gpm", "GPM"], ["xpm", "XPM"],
     ["hero_damage", "Hero dmg", fmt, "", "ember"], ["kill_participation", "KP", pct],
@@ -218,12 +252,13 @@ export async function renderPlayer(src, key) {
     ...(s.map_games ? [["obs", "Obs"], ["sen", "Sentries"], ["dewards", "Dewards"], ["stacks", "Stacks"]] : []),
     ["link", "", (v) => `<a href="${v}" title="Open game">→</a>`],
   ], h.games.map((g, gi) => ({
-    ...tagCells(gameTags(g.m, tagContext(matches), g.p.team)),
+    ...tagCells(gameTags(g.m, tagContext(mine), g.p.team)),
+    lg: g.m.league ?? null, league: g.m.league ? SOURCES[g.m.league].division : src.division,
     gi, obs: g.p.obs_placed ?? null, sen: g.p.sen_placed ?? null, stacks: g.p.camps_stacked ?? null, fb: fbRole(g.m, g.p),
     dewards: g.p.obs_killed == null ? null : g.p.obs_killed + g.p.sen_killed,
     date: g.m.createdAt ? +g.m.createdAt : 0, hero: g.p.hero, acct: g.p.account_id, at: g.m.start_time, won: g.won ? 1 : 0, vs: vsOf(g).name, vs_id: vsOf(g).id ?? null,
     kills: g.p.kills, deaths: g.p.deaths, assists: g.p.assists, net_worth: g.p.net_worth, gpm: g.p.gpm, xpm: g.p.xpm,
-    hero_damage: g.p.hero_damage, kill_participation: g.p.kill_participation ?? null, link: src.link(g.m),
+    hero_damage: g.p.hero_damage, kill_participation: g.p.kill_participation ?? null, link: gsrc.link(g.m),
   })), "date", { toolbar: true });
-  wireGameAnalysis(src, "player", h.games, gameRated, matches);
+  wireGameAnalysis(gsrc, "player", h.games, gameRated, mine);
 }

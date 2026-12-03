@@ -49,11 +49,13 @@ function viewedDiv() {
   return DIVISIONS[k] ? k : null;
 }
 // The team whose roster has you: the league being viewed first, then every division in menu
-// order. { div, team } or null.
-async function myRoster(account, first = viewedDiv()) {
+// order. { div, team } or null. `keep(key, data)`: skip divisions it says no to.
+async function myRoster(account, first = viewedDiv(), keep = null) {
   for (const k of [...new Set([first, ...Object.keys(DIVISIONS)].filter(Boolean))]) {
     try {
-      const t = (await divLite(k)).teams.find((x) => x.players.some((p) => p.account_id === account));
+      const d = await divLite(k);
+      if (keep && !keep(k, d)) continue;
+      const t = d.teams.find((x) => x.players.some((p) => p.account_id === account));
       if (t) return { div: k, team: t };
     } catch { /* that division didn't load: try the next */ }
   }
@@ -71,11 +73,15 @@ export async function myProfileHref() {
   return account == null ? null : myPage(account);
 }
 // The league home of the division whose roster has you (My team's division searched first), or
-// null when signed out or on no roster. app.js opens it in place of the hub on arrival.
+// null when signed out or on no live roster. app.js opens it in place of the hub on arrival.
+// Only a division still playing counts: once its grand final has a winner (lib/wrapped.js
+// seasonOver, the same test that opens its Wrapped), the hub stays put.
 export async function myLeagueHome() {
   const account = await steamAccount().catch(() => null);
   if (account == null) return null;
-  const r = await myRoster(account, myTeam()?.div ?? null);
+  const { seasonOver } = await import("../lib/wrapped.js");
+  const live = (k, d) => !seasonOver(d, { split: !!DIVISIONS[k].views });
+  const r = await myRoster(account, myTeam()?.div ?? null, live);
   return r ? `${SOURCES[r.div].root}/` : null;
 }
 // My team follows your roster unless you've picked one (or None) by hand under the cog. The

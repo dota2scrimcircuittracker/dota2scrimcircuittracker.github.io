@@ -57,12 +57,14 @@ function scan(root) {
   if (!root || !byName.size) return;
   const el = root.nodeType === 3 ? root.parentElement : root;
   if (!el || el.closest?.(SKIP)) return;
-  const hits = [], inner = [], within = innerPattern();
+  // Few texts are a name, so the lookup comes first and the ancestor searches only for those.
+  const hits = [], inner = [], within = el.closest(INNER) || el.querySelector(INNER) ? innerPattern() : null;
   const walk = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let n = walk.nextNode(); n; n = walk.nextNode()) {
     const t = n.nodeValue.trim();
-    if (!t || n.parentElement.closest(SKIP)) continue;
-    if (byName.has(t)) hits.push(n);
+    const named = byName.has(t);
+    if (!t || (!named && !within) || n.parentElement.closest(SKIP)) continue;
+    if (named) hits.push(n);
     else if (n.parentElement.closest(INNER) && within.test(t)) inner.push(n);
   }
   for (const n of hits) {

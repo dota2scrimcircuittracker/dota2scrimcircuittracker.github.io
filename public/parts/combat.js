@@ -5,16 +5,16 @@ import { ordinal } from "../lib/ranks.js";
 import { itemName, clock } from "../lib/items.js";
 import { hitSource, heroOfSlug, firstBloodOf, RUNES, hasCombat, combatTotals, bestStreakOf, streakName, benchSummary, deathSources, MULTI, BENCH, pausesOf } from "../lib/combat.js";
 import { streakBarsHtml, deathSourcesHtml, benchHtml, streakChartHtml } from "../lib/combat-charts.js";
-import { DIVISIONS, ALL_DIVS, esc, fmt, pct, dec, portrait, playerLink, heroLink, dur } from "../core.js";
+import { DIVISIONS, divInfo, ALL_DIVS, esc, fmt, pct, dec, portrait, playerLink, heroLink, dur } from "../core.js";
 import { plusSlot } from "../lib/hero-levels.js";
 
 // ---------- Combat (lib/combat.js, parsed replays) ----------
 // Purchases and skill builds live in each division's detail file, loaded only by the game and
 // hero pages that show them. The All divisions view loads every division's.
 const detailCache = {};
-const divDetail = (key) => (detailCache[key] ??= fetch(DIVISIONS[key].file.replace(/\.json$/, "-detail.json"), { cache: "no-cache" })
+const divDetail = (key) => (detailCache[key] ??= fetch(divInfo(key).file.replace(/\.json$/, "-detail.json"), { cache: "no-cache" })
   .then((r) => (r.ok ? r.json() : {})).catch(() => ({})));
-export const detailsFor = async (src) => Object.assign({}, ...(await Promise.all((src.all ? ALL_DIVS : [src.key]).filter((k) => DIVISIONS[k]).map(divDetail))));
+export const detailsFor = async (src) => Object.assign({}, ...(await Promise.all((src.all ? ALL_DIVS : [src.key]).filter((k) => divInfo(k)).map(divDetail))));
 let abilityNames = null;
 export const loadAbilities = () => (abilityNames ??= import("../lib/abilities-data.js").then((x) => (id) => x.ABILITIES[id] ?? null));
 

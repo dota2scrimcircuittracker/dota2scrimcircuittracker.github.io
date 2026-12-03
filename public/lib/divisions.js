@@ -25,6 +25,18 @@ export const SEASON = {
   misticketed: [9077998469],
 };
 export const playoffs = SEASON.phase === "playoffs";
+// The next season, before AD2L posts its divisions: the home page's "Coming up" row and its page
+// (#/s49/, app.js routeNextSeason). `format` is how S48 ran it (the S48 rules, dota.playon.gg/rules):
+// check it when AD2L posts S49's. `after`: what's played first (lib/minis.js NEXT_MINI).
+// When SEASON moves to S49, drop this (or point it at S50).
+export const NEXT_SEASON = {
+  key: "s49", name: "S49", long: "Season 49", after: "winter26",
+  format: [
+    ["Group stage", "7 weeks of pseudo-swiss, a best-of-2 each week; week 8 for tiebreakers. Standings by game wins"],
+    ["Playoffs", "Top 8 of each division, double elimination, best-of-3. Grand final best-of-3 or best-of-5, the teams' choice"],
+    ["Ties", "Strength of schedule, then head to head, then highest common opponent"],
+  ],
+};
 // Teams AD2L removed from the league (PlayOn team id → when, as Y-M-D). Their results still
 // count for everyone they played (wins and SoS), but they leave the final table, so the teams
 // below move up a place (lib/playoffs.js). New season: empty it.
@@ -105,7 +117,13 @@ export const BRACKET_EXTEND = {
   heroic: { "steam:72046975": Date.UTC(2026, 9, 23, 23, 36) / 1000 }, // Rusty Shackleford: his bracket didn't save
 };
 export const bracketCloseFor = (key, uid) => Math.max(bracketClose(key), BRACKET_EXTEND[key]?.[uid] ?? 0);
-export const isPostseason = (s) => SEASON.regularEnd != null && (s.time ?? 0) > SEASON.regularEnd && !SEASON.regularIds.includes(s.id);
+// A past season's series say which they were (`post`, set by the sync); this season's go by SEASON.
+export const isPostseason = (s) => s.post ?? (SEASON.regularEnd != null && (s.time ?? 0) > SEASON.regularEnd && !SEASON.regularIds.includes(s.id));
+// When a league's group stage ended: a past season's file says (regular_end); else this season's.
+export const regularEndOf = (d) => d?.regular_end ?? SEASON.regularEnd;
+// A postseason series' best-of when it's known: listed here, or set by the sync (a past season's,
+// read from its score).
+export const seriesBestOf = (s) => SERIES_BEST_OF[s.id] ?? s.best_of;
 export const groupStage = (series) => series.filter((s) => !isPostseason(s));
 
 // The postseason as played so far: each tiebreaker and playoff series, final or still to play.
@@ -119,7 +137,7 @@ export function postseasonRows(key, d, roles = null) {
   const covered = new Set();
   for (const s of withAnnounced(key, d.series).filter((x) => x.time && (typeof x.id === "string" || isPostseason(x)))) {
     if (!(name[s.home] || name[s.away])) continue;
-    const role = announcedRole(key, s) ?? roles?.get(s.id) ?? null, bestOf = SERIES_BEST_OF[s.id] ?? role?.bestOf ?? 3;
+    const role = announcedRole(key, s) ?? roles?.get(s.id) ?? null, bestOf = seriesBestOf(s) ?? role?.bestOf ?? 3;
     // A posted series PlayOn hasn't scored yet takes its score from the two teams' unticketed
     // games since the day before it (Warrior's Rats and Bunnies v 9 to 5 Guys, played late).
     const unscored = typeof s.id === "number" && !s.home_score && !s.away_score && s.home != null && s.away != null;
@@ -181,9 +199,9 @@ export const collectionOf = (key) => `${key}_unticketed`;
 const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)).join(", ");
 // Each division's colours as CSS: the page accent (both themes), the brand mark, the header's
 // league name, and the division's links in the league menu, league picker and search chips.
-// app.js adds it to the page at start.
-export function divisionCss() {
-  return DIVISIONS.map((d) => {
+// app.js adds it to the page at start, for the divisions and the past minis (lib/minis.js).
+export function divisionCss(list = DIVISIONS) {
+  return list.map((d) => {
     const k = `[data-league="${d.key}"]`, chip = `:is(.lg-chip, .sp-tabs button)[data-lg="${d.key}"]`;
     return [
       `body${k} { --accent: ${d.color}; --accent-rgb: ${rgb(d.color)}; }`,

@@ -1,6 +1,6 @@
 // The draft model on the page (lib/cmdraft.js, Project Sybil's model): loading each division's
 // draft file, reading a game's ten players, and the game page's Draft tab.
-import { DIVISIONS, esc, pct, portrait, playerLink, divLite } from "../core.js";
+import { divInfo, esc, pct, portrait, playerLink, divLite } from "../core.js";
 import { tagOf } from "../lib/team-tags.js";
 import { gameContext, readDraft, buildDraft, draftProbability, scoreHeroes, openRoleFor, CM_STEPS, FIT, teamFive, preDraft, draftTable, draftAt } from "../lib/cmdraft.js";
 export { teamFive, draftTable, draftAt };
@@ -9,12 +9,12 @@ import { heroImg } from "../lib/hero-meta.js";
 // <division>-draft.json: hero names and baselines, and every rostered player's games
 // (scripts/sync/ad2l-sync.js). null when the division hasn't been synced with it yet.
 const cache = {};
-export const draftData = (key) => (cache[key] ??= fetch(DIVISIONS[key].file.replace(/\.json$/, "-draft.json"), { cache: "no-cache" })
+export const draftData = (key) => (cache[key] ??= fetch(divInfo(key).file.replace(/\.json$/, "-draft.json"), { cache: "no-cache" })
   .then((r) => (r.ok ? r.json() : null)).catch(() => null));
 
 // Several divisions' files as one: histories merged, heroes and baselines from the first.
 export async function draftDataFor(keys) {
-  const all = (await Promise.all([...new Set(keys)].filter((k) => DIVISIONS[k]).map(draftData))).filter(Boolean);
+  const all = (await Promise.all([...new Set(keys)].filter((k) => divInfo(k)).map(draftData))).filter(Boolean);
   if (!all.length) return null;
   return { ...all[0], history: Object.assign({}, ...all.map((d) => d.history)), totals: Object.assign({}, ...all.map((d) => d.totals ?? {})),
     // Wrapped's ranked pubs (Most sandbagged, Biggest thrower): every division's, not just the first.

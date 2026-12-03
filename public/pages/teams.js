@@ -131,6 +131,8 @@ export async function renderTeams(src, slug) {
     `${rec.w}–${rec.l}`,
     row?.streak && row.streak.slice(1) > 1 ? `${row.streak.slice(1)}-game ${row.streak[0] === "W" ? "win" : "losing"} streak` : "",
     captain ? `Captain ${playerLink(src, captain)}` : "",
+    // Past minis: what the captain spent in the player auction.
+    members.some((m) => m.price != null) ? `$${members.reduce((s, m) => s + (m.price ?? 0), 0)} spent in the draft` : "",
   ].filter(Boolean).join(" · ");
 
   const cardsHtml = (cards) => `<div class="cards reveal">${cards.map(([k, v, s, tip], i) => `<div class="card" style="--i:${i}"><div class="k">${k}${info(tip)}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("")}</div>`;
@@ -234,7 +236,7 @@ export async function renderTeams(src, slug) {
   const playerCard = (p, g, i, { captain = false, standin = false } = {}) => `<article class="rc${g ? "" : " idle"}" style="--i:${Math.min(i, 12)}">
       <div class="rc-top"><span class="rc-pos">${g?.position ? POS[g.position] : standin ? "Stand-in" : ""}</span>${captain ? '<span class="cap" title="Captain">Captain</span>' : ""}${tierTag(p.key)}</div>
       <div class="rc-name">${playerLink(src, p)}</div>
-      <div class="rc-rank">${rankLabel(p.rank_tier) ? esc(rankLabel(p.rank_tier)) : "&nbsp;"}</div>
+      <div class="rc-rank">${rankLabel(p.rank_tier) ? esc(rankLabel(p.rank_tier)) : "&nbsp;"}${p.price != null ? ` · <span class="rc-price" title="Price paid in the mini's player auction">Drafted for $${p.price}</span>` : ""}</div>
       ${g ? `<div class="rc-line"><b>${g.wins}–${g.games - g.wins}</b> in ${plural(g.games, "game")} · ${pct0(g.wins / g.games)} · KDA ${g.kda.toFixed(2)}</div>
         <div class="rc-heroes">${g.heroes.slice(0, 5).map((x) => `<a href="${heroHref(src, x.hero)}" title="${esc(x.hero)} · ${x.wins}–${x.games - x.wins}">${portrait(x.hero)}</a>`).join("")}</div>`
       : `<div class="rc-line muted">No games with stats for ${esc(team.name)} yet.</div>`}
@@ -244,12 +246,12 @@ export async function renderTeams(src, slug) {
     : h.players.map((p, i) => playerCard(p, p, i)).join("");
   const standinCards = others.map((p, i) => playerCard(p, p, members.length + i, { standin: true })).join("");
   const rosterNote = roster
-    ? `${src.ad2l ? "The PlayOn roster" : "The Champion roster (scrim teams are the Champion teams)"}${hasPos ? ", in the position each player plays most" : ""}. Record, KDA and heroes are from ${esc(team.name)}'s games with stats${h.private_games ? `; ${plural(h.private_games, "private scrim")} have no lineups` : ""}.`
+    ? `${src.mini ? "The captain and the four players bought in the mini's player auction, with the price paid" : src.past ? "Who played for the team that season, from its league games, most games first" : src.ad2l ? "The PlayOn roster" : "The Champion roster (scrim teams are the Champion teams)"}${hasPos ? ", in the position each player plays most" : ""}. Record, KDA and heroes are from ${esc(team.name)}'s games with stats${h.private_games ? `; ${plural(h.private_games, "private scrim")} have no lineups` : ""}.`
     : `No official roster. Everyone who has played for this team, most games first.`;
 
   // Compact roster for the overview.
   const rosterStrip = roster
-    ? `<ul class="roster">${members.map((m) => `<li>${hasPos ? `<span class="rs-pos" title="${m.g?.position ? POS[m.g.position] : "No games yet"}">${m.g?.position ?? "–"}</span>` : ""}${playerLink(src, m)}${m.captain ? '<span class="cap" title="Captain">C</span>' : ""}${tierTag(m.key)}<span class="tag">${rankLabel(m.rank_tier) ? esc(rankLabel(m.rank_tier)) : ""}</span></li>`).join("")}
+    ? `<ul class="roster">${members.map((m) => `<li>${hasPos ? `<span class="rs-pos" title="${m.g?.position ? POS[m.g.position] : "No games yet"}">${m.g?.position ?? "–"}</span>` : ""}${playerLink(src, m)}${m.captain ? '<span class="cap" title="Captain">C</span>' : ""}${tierTag(m.key)}<span class="tag">${[rankLabel(m.rank_tier) ? esc(rankLabel(m.rank_tier)) : "", m.price != null ? `$${m.price}` : ""].filter(Boolean).join(" · ")}</span></li>`).join("")}
         ${others.length ? `<li class="rs-more">${plural(others.length, "stand-in")}: ${others.map((p) => playerLink(src, p)).join(", ")}</li>` : ""}</ul>`
     : `<ul class="roster">${h.players.slice(0, 7).map((p) => `<li>${playerLink(src, p)}${tierTag(p.key)}<span class="tag">${plural(p.games, "game")}</span></li>`).join("") || `<li class="muted">No player data${h.private_games ? " (private scrims only)" : ""}.</li>`}</ul>`;
 

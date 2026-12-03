@@ -7,6 +7,7 @@ import { postseason, playoffPicture, TBD } from "./playoffs.js";
 import { fitRatings, gameSeriesOdds, gamePostOdds } from "./predict.js";
 import { isPostseason, groupStage } from "./divisions.js";
 import { isPlayed } from "./schedule.js";
+import { miniResults } from "./finish.js";
 import { ordinal } from "./ranks.js";
 import { phasedDraft } from "./draft.js";
 import { BIG_LEAD } from "./timeline.js";
@@ -580,7 +581,9 @@ function phasesOf(rows, results) {
 // division, gw, gl, w, t, l }, playoff: { bracket, place, size, label, w, l, out: { by, label,
 // score } | null, alive } | null }, playoffSeries: Set of bracket series ids, champions: [{ team,
 // bracket, final: { against, score } }] }.
+// A mini has its own format (lib/finish.js miniResults).
 export function seasonResults(d, { split = false } = {}) {
+  if (d.mini) return miniResults(d);
   const ratings = fitRatings(d.teams, d.series);
   const pic = playoffPicture(d.teams, d.series, ratings, { split });
   const ps = postseason(d.teams, d.series, ratings, { split });
@@ -741,12 +744,13 @@ const teamWon = (m) => (m.winner === "a" ? m.team_a_id ?? m.team_a : m.team_b_id
 //   +0.5 a long game (the league's longest tenth, `long` seconds)
 // More games add more per-game points, so a 3-2 tends to beat an equally tight 2-1.
 // s: the series record, which decides the score when it has one. notes: short reasons for the card.
-export function seriesCloseness(gs, s, { read = null, long = null, avgKills = null } = {}) {
+// one: a single game judged alone (a mini), so its notes don't number it and the series score is left out.
+export function seriesCloseness(gs, s, { read = null, long = null, avgKills = null, one = false } = {}) {
   const order = [...gs].sort((a, b) => (a.start_time ?? 0) - (b.start_time ?? 0) || String(a.id).localeCompare(String(b.id), undefined, { numeric: true }));
   const wins = new Map();
   for (const m of order) wins.set(teamWon(m), (wins.get(teamWon(m)) ?? 0) + 1);
   let w, l;
-  if (s && s.home_score != null && s.away_score != null) [w, l] = [Math.max(s.home_score, s.away_score), Math.min(s.home_score, s.away_score)];
+  if (!one && s && s.home_score != null && s.away_score != null) [w, l] = [Math.max(s.home_score, s.away_score), Math.min(s.home_score, s.away_score)];
   else [w = 0, l = 0] = [...wins.values()].sort((a, b) => b - a);
   const notes = [];
   let score = l === 0 ? 0 : l >= w - 1 ? 4 : 2;
@@ -766,9 +770,9 @@ export function seriesCloseness(gs, s, { read = null, long = null, avgKills = nu
     const kills = sum(m.players ?? [], (p) => p.kills ?? 0);
     if (avgKills > 0) {
       score += Math.max(-1, Math.min(2, (kills / avgKills - 1) * 3));
-      if (kills >= avgKills * 1.5) notes.push(`Game ${i + 1}: ${kills} kills`);
+      if (!one && kills >= avgKills * 1.5) notes.push(`Game ${i + 1}: ${kills} kills`);
     }
-    if (lead(lost) >= BIG_LEAD) { score += 1; notes.push(`Game ${i + 1} comeback from ${Math.round(lead(lost) / 1000)}k down`); }
+    if (lead(lost) >= BIG_LEAD) { score += 1; notes.push(`${one ? "Comeback" : `Game ${i + 1} comeback`} from ${Math.round(lead(lost) / 1000)}k down`); }
     if (lead(won) >= STOMP_LEAD && lead(lost) <= 0) score -= 1.5;
     if (long && m.duration_sec >= long) score += 0.5;
   }
@@ -865,10 +869,12 @@ function raceOf(sorted, n) {
 // reads (above) or []; cuts: lane cuts or null. Each award: { key, title, player?, team?, ... };
 // an award nobody qualifies for is left out.
 // results (seasonResults): adds Playoff MVP and the champions. ranked, since, ranks: Most sandbagged.
-export function seasonAwards(games, { series = [], teams = [], reads = [], cuts = null, results = null, ranked = null, since = null, ranks = new Map() } = {}) {
+// minGames: games a player needs for a player award (a mini's players play about 3-5, so it passes 4).
+// mini: nearly every match is a Bo1, so Series of the season is Game of the mini, picked game by game.
+export function seasonAwards(games, { series = [], teams = [], reads = [], cuts = null, results = null, ranked = null, since = null, ranks = new Map(), minGames = AWARD_MIN_GAMES, mini = false } = {}) {
   const players = byPlayer(games);
-  const field = [...players.values()].filter((e) => e.rows.length >= AWARD_MIN_GAMES);
-  const enough = (key) => (players.get(key)?.rows.length ?? 0) >= AWARD_MIN_GAMES;
+  const field = [...players.values()].filter((e) => e.rows.length >= minGames);
+  const enough = (key) => (players.get(key)?.rows.length ?? 0) >= minGames;
   const out = [];
   const winRate = (e) => e.rows.filter(({ m, p }) => won(m, p)).length / e.rows.length;
 
@@ -954,15 +960,18 @@ export function seasonAwards(games, { series = [], teams = [], reads = [], cuts 
   const long = tagContext(games).long;
   const avgKills = games.length ? sum(games, (m) => sum(m.players ?? [], (p) => p.kills ?? 0)) / games.length : null;
   const bySeries = new Map();
-  for (const m of games) if (m.series_id != null) (bySeries.get(m.series_id) ?? bySeries.set(m.series_id, []).get(m.series_id)).push(m);
-  const bsAll = [...bySeries.entries()].map(([id, gs]) => ({ id, games: gs, swings: sum(gs, leadChanges), kills: sum(gs, (m) => sum(m.players, (p) => p.kills)), ...seriesCloseness(gs, series?.find((x) => x.id === id), { read: reads.find((r) => r.s?.id === id), long, avgKills }) }))
+  for (const m of games) if (m.series_id != null) { const k = mini ? m.id : m.series_id; (bySeries.get(k) ?? bySeries.set(k, []).get(k)).push(m); }
+  const bsAll = [...bySeries.values()].map((gs) => [gs[0].series_id, gs]).map(([id, gs]) => ({ id, games: gs, swings: sum(gs, leadChanges), kills: sum(gs, (m) => sum(m.players, (p) => p.kills)), ...seriesCloseness(gs, series?.find((x) => x.id === id), { read: reads.find((r) => r.s?.id === id), long, avgKills, one: mini }) }))
     .sort((a, b) => b.split - a.split || b.score - a.score || b.kills - a.kills);
   const [bs, next] = bsAll.filter((x) => x.split || x.swings);
   if (bs) {
     const pick = (x) => ({ series: x.id, s: series.find((y) => y.id === x.id), games: x.games, swings: x.swings, kills: x.kills, notes: x.notes });
     // runnerUp: second place, shown under the winner on the card.
-    out.push({ key: "series", title: "Series of the season", ...pick(bs), runnerUp: next ? pick(next) : null });
+    out.push({ key: "series", title: mini ? "Game of the mini" : "Series of the season", mini, ...pick(bs), runnerUp: next ? pick(next) : null });
   }
+
+  // The model can't call a mini (its favourites win about half), so no upset or overachiever there.
+  if (mini) return out;
 
   // Biggest upset: the decided series whose result the model thought least likely (under 40%).
   const up = reads.filter((r) => r.s.home_score !== r.s.away_score).sort((a, b) => a.p - b.p)[0];

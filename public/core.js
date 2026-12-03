@@ -15,9 +15,12 @@ import { listMatches } from "./lib/store.js";
 import { info } from "./lib/glossary.js";
 import { ordinal, RANK_STATS, RANK_GROUPS } from "./lib/ranks.js";
 import { routeOf, sharePath } from "./lib/share.js";
-import { withNicknames, loadNicknames, displayName } from "./lib/nicknames.js";
+import { withNicknames, loadNicknames, displayName, nicknameOf } from "./lib/nicknames.js";
 import { plateName } from "./lib/nameplates.js";
 import { DIVISIONS as DIVISION_LIST, fullName, SEASON, unpostedTime } from "./lib/divisions.js";
+import { MINIS, withCommonNames } from "./lib/minis.js";
+import { miniStages } from "./lib/finish.js";
+import { PAST_SEASONS } from "./lib/seasons-past.js";
 import { teamSplits } from "./lib/combat.js";
 import { isBye } from "./lib/playoffs.js";
 
@@ -53,7 +56,7 @@ export const setTitle = (...parts) => { document.title = [...parts, "AD2L Stat T
 // Breadcrumbs on a detail page (player, hero, team, game): league › list › this page, and the
 // tab title from the same trail. `list` is [label, href]; `name` is plain text (escaped here).
 const leagueCrumb = (src) => src.all ? ["All divisions", "#/all/"]
-  : src.ad2l ? [`${DIVISIONS[src.key].short}${src.view ? ` ${src.view.toUpperCase()}` : ""}`, `${src.root}/`] : ["Scrim League", "#/scrims/"];
+  : src.ad2l ? [`${divInfo(src.key).short}${src.view ? ` ${src.view.toUpperCase()}` : ""}`, `${src.root}/`] : ["Scrim League", "#/scrims/"];
 export function crumbs(src, list, name) {
   const trail = [leagueCrumb(src), list];
   setTitle(name, list[0], trail[0][0]);
@@ -212,12 +215,35 @@ export const lockEdit = () => { editOk = false; try { sessionStorage.removeItem(
 // is the league picker).
 export const DIVISIONS = Object.fromEntries(DIVISION_LIST.map((d) => [d.key,
   { name: fullName(d), short: d.name, file: `data/${d.key}.json`, ...(d.slug && { slug: d.slug }), ...(d.views && { views: d.views }) }]));
+// Past minis (lib/minis.js) and past seasons' divisions (lib/seasons-past.js): loaded like a
+// division, but kept out of DIVISIONS so nothing that walks every division (All Divisions, search,
+// Fantasy, Wrapped, tiers) picks them up. Read-only: no uploads, predictions or Fantasy.
+export const PAST = Object.fromEntries([
+  ...MINIS.map((m) => [m.key, { name: m.name, short: m.name, file: `data/${m.key}.json`, past: true, mini: true }]),
+  ...PAST_SEASONS.map((s) => [s.key, { name: s.name, short: s.name, file: `data/${s.key}.json`, past: true }]),
+]);
+export const divInfo = (key) => DIVISIONS[key] ?? PAST[key];
 
+// The names past minis' players go by now (scripts/gen/gen-player-names.js): account id -> { name, aka }.
+// Without the file a mini shows the sign-up names.
+let commonReady = null;
+export const playerCommonNames = () => (commonReady ??= fetch("data/player-names.json", { cache: "no-cache" })
+  .then((r) => { if (!r.ok) throw new Error("Player names unavailable."); return r.json(); }).then((x) => x.players)
+  .catch(() => { commonReady = null; return {}; }));
+
+const MINI_FILES = new Set(MINIS.map((m) => `data/${m.key}.json`));
 async function loadDivision(file) {
+  if (MINI_FILES.has(file)) playerCommonNames(); // alongside the file, not after it
   const res = await fetch(file, { cache: "no-cache" });
   if (!res.ok) throw new Error("The AD2L data hasn't been published yet.");
   const [raw] = await Promise.all([res.json(), loadNicknames()]);
+  if (raw.mini) {
+    const names = await playerCommonNames();
+    withCommonNames(raw, (id) => nicknameOf(id) ?? names[id]?.name ?? null);
+  }
   const d = withNicknames(raw);
+  // A mini's file has no stages: its first night is the group stage, the rest the playoffs.
+  if (d.mini && d.regular_end == null) ({ series: d.series, regularEnd: d.regular_end } = miniStages(d.series));
   d.games = d.games.filter((g) => !isRemake(g)).map((g) => withDerived({ ...g, createdAt: new Date(g.start_time * 1000) }));
   return d;
 }
@@ -225,7 +251,7 @@ async function loadDivision(file) {
 // so callers that ask at the same time share one fetch.
 export const divCache = {}, divReady = {};
 export function divData(key) {
-  return divReady[key] ??= loadDivision(DIVISIONS[key].file).then((d) => (teamTags(d.teams), divCache[key] = d))
+  return divReady[key] ??= loadDivision(divInfo(key).file).then((d) => (teamTags(d.teams), divCache[key] = d))
     .catch((e) => { delete divReady[key]; throw e; });
 }
 // Another division's games for the overall ranks and search: the deploy's trimmed copy
@@ -235,7 +261,7 @@ export function divData(key) {
 const liteReady = {};
 export function divLite(key) {
   if (divCache[key]) return Promise.resolve(divCache[key]);
-  return liteReady[key] ??= loadDivision(DIVISIONS[key].file.replace(/\.json$/, "-lite.json")).catch(() => divData(key))
+  return liteReady[key] ??= loadDivision(divInfo(key).file.replace(/\.json$/, "-lite.json")).catch(() => divData(key))
     .catch((e) => { delete liteReady[key]; throw e; });
 }
 // Wrapped's copy of a division (scripts/deploy/lite-data.js, lib/lite.js wrappedDivision: the
@@ -244,7 +270,7 @@ export function divLite(key) {
 const wrapReady = {};
 function divWrapped(key) {
   if (divCache[key]) return Promise.resolve(divCache[key]);
-  return wrapReady[key] ??= loadDivision(DIVISIONS[key].file.replace(/\.json$/, "-wrapped.json")).then((d) => (teamTags(d.teams), d))
+  return wrapReady[key] ??= loadDivision(divInfo(key).file.replace(/\.json$/, "-wrapped.json")).then((d) => (teamTags(d.teams), d))
     .catch(() => divData(key))
     .catch((e) => { delete wrapReady[key]; throw e; });
 }
@@ -310,6 +336,7 @@ function inDivision(d, div) {
 
 async function divGames(src) {
   const d = await src.data();
+  if (src.past) return d.games; // past minis: no uploads
   const ids = src.view ? new Set(d.teams.map((t) => t.id)) : null;
   const up = (await divUploaded(src.key)).filter((u) => !u.private).map((u) => withDerived(asAd2l(u, d)))
     .filter((g) => !isRemake(g) && (!ids || (ids.has(g.team_a_id) && ids.has(g.team_b_id))));
@@ -328,7 +355,21 @@ export const SOURCES = {
 };
 // AD2L divisions: `ad2l` marks the PlayOn/OpenDota pages, `root` prefixes their routes
 // (#/<slug>, else #/<key>), `data`/`cache` give that division's file.
-export const bySlug = Object.fromEntries(Object.entries(DIVISIONS).map(([key, dv]) => [dv.slug ?? key, key]));
+export const bySlug = Object.fromEntries([...Object.entries(DIVISIONS).map(([key, dv]) => [dv.slug ?? key, key]), ...Object.keys(PAST).map((k) => [k, k])]);
+// Past minis and seasons (#/<key>/...): the division pages that read a finished league. Teams, Content
+// and Meta only; app.js sends Predict, Upload, Drafter and the like back to Teams.
+for (const [key, dv] of Object.entries(PAST)) {
+  const root = `#/${key}`;
+  SOURCES[key] = {
+    key, ad2l: true, past: true, ...(dv.mini && { mini: true }), root, data: () => divData(key), cache: () => divCache[key],
+    division: dv.name, kicker: `AD2L · ${dv.name}`, load: () => divGames(SOURCES[key]),
+    link: (m) => `${root}/game/${m.id}`, base: `${root}/content`,
+    empty: `No ${dv.name} games found.`,
+    // A mini also has its player auction: the Draft tab (pages/auction.js). Tools lists only what
+    // works on a finished league (pages/tools.js toolList); the Gallery is the site-wide one.
+    nav: [[`${root}/`, "standings", "Teams"], ...(dv.mini ? [[`${root}/draft`, "auction", "Draft"]] : []), [`${root}/content`, "week", "Content"], [`${root}/players`, "meta", "Meta"], [`${root}/tools`, "tools", "Tools"], ["#/gallery", "gallery", "Gallery", "nav-cta"]],
+  };
+}
 for (const [key, dv] of Object.entries(DIVISIONS)) {
   const root = `#/${dv.slug ?? key}`;
   SOURCES[key] = {
@@ -473,7 +514,8 @@ export function pageList(list, { size = PAGE_SIZE, page = 0, at = list, onChange
 // Long tables show PAGE_SIZE rows at a time (pageList); sorting goes back to the first page.
 // For the search tables (parts/tables.js): dir ("asc" | "desc") to start with, nullsLast (empty
 // values after every value, in either direction) and onSort(key, dir) after a change.
-export function sortableTable(el, columns, rows, sortKey, { toolbar = false, dir: startDir = "desc", nullsLast = false, onSort = null } = {}) {
+// rowClass(r): an extra class for a row (the Teams table marks its champion).
+export function sortableTable(el, columns, rows, sortKey, { toolbar = false, dir: startDir = "desc", nullsLast = false, onSort = null, rowClass = null } = {}) {
   let key = sortKey, dir = startDir === "asc" ? 1 : -1, density = 0, pages = null, page = 0, rowPage = 0;
   const max = Object.fromEntries(columns.filter((c) => c[4]).map(([k]) => [k, Math.max(...rows.map((r) => r[k] ?? 0)) || 1]));
   const labelOf = Object.fromEntries(columns.map(([k, l]) => [k, l]));
@@ -507,7 +549,7 @@ export function sortableTable(el, columns, rows, sortKey, { toolbar = false, dir
     el.innerHTML = `${bar}${pager}<div class="table-wrap sticky-name${density ? ` d${density}` : ""}"><table>
       <thead><tr><th scope="col" class="rank">#</th>${cols.map(([k, label, , cls, , tip]) => label ? `<th scope="col" class="sortable ${cls ?? ""}${k === key ? " sorted" : ""}" data-k="${k}" title="Sort by ${label}"
         aria-sort="${k === key ? (dir < 0 ? "descending" : "ascending") : "none"}">${label}${tip === false ? "" : info(tip ?? k)}<span class="sort-ico">${k === key ? (dir < 0 ? "▾" : "▴") : "↕"}</span></th>` : '<th scope="col"></th>').join("")}</tr></thead>
-      <tbody>${sorted.map((r, i) => `<tr><td class="rank${i < 3 ? " lead" : ""}">${String(i + 1).padStart(2, "0")}</td>${cols.map((c) => cell(c, r)).join("")}</tr>`).join("")}</tbody>
+      <tbody>${sorted.map((r, i) => `<tr${rowClass?.(r) ? ` class="${rowClass(r)}"` : ""}><td class="rank${i < 3 ? " lead" : ""}">${String(i + 1).padStart(2, "0")}</td>${cols.map((c) => cell(c, r)).join("")}</tr>`).join("")}</tbody>
     </table></div>`;
     pageList(el.querySelector("tbody"), { page: rowPage, at: el.querySelector(".table-wrap"), onChange: (p) => (rowPage = p) });
     el.querySelectorAll("th.sortable").forEach((th) => (th.onclick = () => {
@@ -633,7 +675,7 @@ export function allLeagues(src) {
 }
 export const inLeague = (src, key) => (r) => r.league === src.key && r.key === key;
 export const LEAGUE_COUNT = Object.keys(DIVISIONS).length;
-export const leagueShort = (src) => (src.all ? "every division" : src.ad2l ? DIVISIONS[src.key].short : "the scrims");
+export const leagueShort = (src) => (src.all ? "every division" : src.ad2l ? divInfo(src.key).short : "the scrims");
 
 // "2nd overall" / "Last overall" on anyone in the top or bottom 3 across every league.
 export function overallBadge(pl) {

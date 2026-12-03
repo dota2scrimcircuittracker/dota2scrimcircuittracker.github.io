@@ -15,7 +15,7 @@ import { itemLeadHtml, LAYERS } from "../lib/itemlead.js";
 import { asAd2l, sameTeams } from "../lib/unticketed.js";
 import { getMatch, currentUid, moveMatch, deleteMatch, listCasts, MAX_CASTS, addCast, deleteCast } from "../lib/store.js";
 import { info } from "../lib/glossary.js";
-import { SEASON, isPostseason } from "../lib/divisions.js";
+import { SEASON, isPostseason, regularEndOf } from "../lib/divisions.js";
 import { clock } from "../lib/items.js";
 import { firstBloodOf } from "../lib/combat.js";
 import { tagContext, gameTags, tagsHtml } from "../lib/gametags.js";
@@ -200,7 +200,8 @@ export async function renderMatch(id, src) {
   // stage, so playoff games never number on from group-stage ones.
   const pair = (g) => [g.team_a, g.team_b].map((x) => x.toLowerCase()).sort().join("|");
   const inSeries = ad2l && m.series_id != null;
-  const playoffGame = (g) => SEASON.regularEnd != null && (g.start_time ?? 0) > SEASON.regularEnd;
+  const regEnd = regularEndOf(src.cache?.());
+  const playoffGame = (g) => regEnd != null && (g.start_time ?? 0) > regEnd;
   const others = all.filter((g) => (inSeries ? g.series_id === m.series_id
     : pair(g) === pair(m) && (!ad2l || (g.series_id == null && playoffGame(g) === playoffGame(m)))))
     .sort((a, b) => (a.createdAt ?? 0) - (b.createdAt ?? 0));
@@ -428,7 +429,7 @@ export async function renderMatch(id, src) {
     ? `Unticketed AD2L game, uploaded ${when(m.createdAt)} from post-game screenshots, so no draft, gold graph or ward data.
        Wrong? ${mine ? "You can edit or delete it below." : "Anyone with the league password can edit or remove it below."}`
     : ad2l
-    ? `Played ${when(m.createdAt)} · AD2L ${SEASON.name} ticketed game ${m.match_id} ·
+    ? `Played ${when(m.createdAt)} · AD2L ${src.past ? src.division : SEASON.name} ticketed game ${m.match_id} ·
        <a href="https://www.opendota.com/matches/${m.match_id}" target="_blank" rel="noopener">OpenDota</a> ·
        <a href="https://www.dotabuff.com/matches/${m.match_id}" target="_blank" rel="noopener">Dotabuff</a>`
     : `Uploaded ${when(m.createdAt)}. Wrong? ${mine ? "You can edit or delete it below." : "Anyone with the league password can edit or remove it below."}`;

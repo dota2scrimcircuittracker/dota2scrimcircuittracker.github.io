@@ -59,6 +59,14 @@ const fillIn = (root, data) => {
   root.querySelectorAll?.("i.plus[data-pa]:not([data-done])").forEach((s) => fill(s, data));
 };
 
+// Start them when a page first has a badge to fill: most pages never do, and the file is large.
+export function watchPlusSlots() {
+  const has = () => document.querySelector("i.plus[data-pa]");
+  if (has()) return void startPlusLevels();
+  const mo = new MutationObserver(() => { if (has()) { mo.disconnect(); startPlusLevels(); } });
+  mo.observe(document.body, { childList: true, subtree: true });
+}
+
 let started = null;
 // Load the levels once and keep every slot on the page filled. Safe to call more than once.
 export function startPlusLevels(url = "data/hero-levels.json") {

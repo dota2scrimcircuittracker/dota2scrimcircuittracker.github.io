@@ -25,14 +25,17 @@ export function heroRows(matches) {
   return rows;
 }
 // Every league's player lines (tagged with the league), and every league's players on a hero,
-// best rating first. Null for scrims or if a division can't load.
+// best rating first. Null for scrims or if a division can't load. A past season or mini isn't one of
+// the current leagues, so it has no overall places: empty, without downloading every division.
 export async function overallStats(src) {
   if (!src.ad2l || src.all) return null;
+  if (src.past) return [];
   try { return (await allLeagues(src)).flatMap(({ key, matches }) => statRows(matches).map((r) => ({ ...r, league: key }))); }
   catch (e) { console.warn("overall ranks unavailable", e); return null; }
 }
 export async function overallHeroes(src) {
   if (!src.ad2l || src.all) return null;
+  if (src.past) return () => [];
   try {
     const leagues = await allLeagues(src);
     return (hero) => leagues.flatMap(({ key, matches }) => (heroRanks(matches, null, floorOf(src)).get(hero) ?? []).map((p) => ({ ...p, league: key })))
@@ -41,6 +44,7 @@ export async function overallHeroes(src) {
 }
 export async function overallHeroRows(src) {
   if (!src.ad2l || src.all) return null;
+  if (src.past) return [];
   try { return (await allLeagues(src)).flatMap(({ key, matches }) => heroRows(matches).map((r) => ({ ...r, league: key }))); }
   catch (e) { console.warn("overall ranks unavailable", e); return null; }
 }
@@ -50,6 +54,7 @@ const teamRowsCache = new WeakMap();
 export const teamRows = (matches) => teamRowsCache.get(matches) ?? teamRowsCache.set(matches, teamLeaderboard(matches)).get(matches);
 export async function overallTeamRows(src) {
   if (!src.ad2l || src.all) return null;
+  if (src.past) return [];
   try { return (await allLeagues(src)).flatMap(({ key, matches }) => teamRows(matches).map((r) => ({ ...r, league: key }))); }
   catch (e) { console.warn("overall ranks unavailable", e); return null; }
 }

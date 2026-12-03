@@ -2,7 +2,7 @@
 // Project Sybil's model) scoring every hero at every step. Start from an upcoming series, any
 // two teams, or a past game's draft (rewind to any step and branch). Loaded on first visit.
 import { recordAchievementEvent } from "../lib/achievement-events.js";
-import { esc, app, pageHead, portrait, pct, profileLinks, myTeam, DIVISIONS, ALL_DIVS, divLite, divData, gameWeeker, tabInUrl, setRoutedAt } from "../core.js";
+import { esc, app, pageHead, portrait, pct, profileLinks, myTeam, divInfo, ALL_DIVS, divLite, divData, gameWeeker, tabInUrl, setRoutedAt } from "../core.js";
 import { DRAFTER_MODES as MODES } from "../lib/pagetabs.js";
 import { tagOf } from "../lib/team-tags.js";
 import { sideOf as teamSide } from "../lib/teams.js";
@@ -92,7 +92,7 @@ export async function renderDrafter(src) {
     board.innerHTML = `<div class="panel empty">Loading the draft model…</div>`;
     gridBox.innerHTML = ""; gridCtl = null; play = null;
     data = await draftDataFor([X.div, Y.div]);
-    if (!data) { board.innerHTML = `<p class="muted">No draft model data for ${esc(DIVISIONS[X.div].short)}${X.div !== Y.div ? ` or ${esc(DIVISIONS[Y.div].short)}` : ""} yet.</p>`; opts.innerHTML = ""; return; }
+    if (!data) { board.innerHTML = `<p class="muted">No draft model data for ${esc(divInfo(X.div).short)}${X.div !== Y.div ? ` or ${esc(divInfo(Y.div).short)}` : ""} yet.</p>`; opts.innerHTML = ""; return; }
     heroes = heroIndex(data);
     // Grid heroes come by name, in the site's spelling or the draft file's.
     idOf = new Map(heroes.ids.flatMap((h) => [[heroes.name(h), h], [canonicalHero(heroes.name(h)), h]]));
@@ -460,10 +460,11 @@ export async function renderDrafter(src) {
   async function teamsMode() {
     const box = app.querySelector('.dx-mode[data-for="teams"]');
     if (!allTeams) {
-      const divs = await Promise.all(ALL_DIVS.map(async (k) => [k, await divLite(k).catch(() => null)]));
+      // A past league drafts among its own teams; this season's, across every division.
+      const divs = await Promise.all((src.past ? [src.key] : ALL_DIVS).map(async (k) => [k, await divLite(k).catch(() => null)]));
       allTeams = divs.filter(([, dd]) => dd).map(([k, dd]) => ({ k, d: dd }));
     }
-    const optsFor = (pick) => allTeams.map(({ k, d: dd }) => `<optgroup label="${esc(DIVISIONS[k].name)}">${dd.teams.map((t) => `<option value="${k}:${t.id}"${pick === `${k}:${t.id}` ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</optgroup>`).join("");
+    const optsFor = (pick) => allTeams.map(({ k, d: dd }) => `<optgroup label="${esc(divInfo(k).name)}">${dd.teams.map((t) => `<option value="${k}:${t.id}"${pick === `${k}:${t.id}` ? " selected" : ""}>${esc(t.name)}</option>`).join("")}</optgroup>`).join("");
     const own = d.teams.slice(0, 2).map((t) => `${src.key}:${t.id}`);
     box.innerHTML = `<label>Team <select id="dx-ta">${optsFor(own[0])}</select></label><span class="muted">vs</span><label>Team <select id="dx-tb">${optsFor(own[1])}</select></label>`;
     const go = () => {

@@ -2,7 +2,7 @@
 // repaint them and scroll at once (parts of the page blink in and out), so they pause while the
 // page scrolls (html.cards-still, CSS) and while a card or feed post is off screen
 // ([data-effects-offscreen]). Animated nameplates (lib/nameplates.js .np) pause off screen too: long tables hold many.
-const OFF = 'data-effects-offscreen', HOSTS = '.ft-card, .feed-post, .np';
+const OFF = 'data-effects-offscreen', HOSTS = '.ft-card, .feed-post, .np, .kofi-join';
 
 export function startCardMotion() {
   if (typeof document === 'undefined') return;

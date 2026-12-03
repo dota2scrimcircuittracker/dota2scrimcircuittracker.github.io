@@ -5,8 +5,21 @@ and change it: [maintaining.md](maintaining.md).
 
 ## Leagues and getting around
 
-- **Home page** — `/` (also `/ad2l/`) is a league picker: Scrim League and every AD2L division,
-  in the menu's order and colours.
+- **Home page** — `/` (also `/ad2l/`) is a league picker in the menu's order and colours: one
+  column of full-width cards, each tinted in its own colours: a folding card per AD2L season (AD2L
+  Season 48: its divisions and All divisions, open; tint and underline run through the divisions'
+  colours); **AD2L Minis** (each past mini a card, "Drafted <month>", folded); **AD2L Season 47** (its eight
+  divisions, folded); **Wrapped**
+  (`/#/wrapped`, gold: its own page outside any league, with a Season row (S48, S47) and a Mini row of chips
+  at the top (`?w=now|s47|<mini key>`); the player and team finders and the review tiles below follow the pick, with your own Wrapped and your team's first if you played in it; a league's bare `/wrapped` forwards there); Gallery; Scrim League last. Cards glow in their colour and a sheen
+  sweeps across on hover. Behind it (`app.js` hubBackdrop): two slow colour glows and a faint,
+  tilted wall of hero art (18 random heroes each visit, from `img/hero-art/`) drifting past,
+  faded out in the middle; still for visitors who turn motion off. Phones show two league cards a row.
+- **League menu** — the same waterfall: Scrim League, then AD2L Season 48 (divisions, All
+  divisions) AD2L Minis (Spring 2026 … Spring 2024) and AD2L Season 47, each a folding group. Only the group
+  holding the league you're in is open (the current season on the scrims); any other unfolds.
+  The menu scrolls when it's taller than the window. Only Season 48 has division data on the site;
+  a past season kept on the site would get a group of its own the same way (app.js menuGroup).
 - **Scrim League** — our scrims: paste two post-game screenshots, the stats are read in your
   browser (Tesseract OCR, no AI, no API keys), you check them, and the game is saved. Every scrim
   page lives under `/scrims/` (`/scrims/week/`, `/scrims/players/`, `/scrims/teams/<team>`…),
@@ -32,6 +45,39 @@ and change it: [maintaining.md](maintaining.md).
   division, Heroic/Aegis per sub-division; no Race), Content, Players (one tier list, everyone
   rated against the whole field) and Heroes. Read-only: no Predict or Upload, and a game opens
   in its own division.
+- **Past minis** (`/spring24/`, `/winter25/`, `/summer25/`, `/spring26/`; the "AD2L Minis" group
+  of the league menu and home page, newest first) — the short draft tournaments between seasons, read-only.
+  Teams, **Draft**, Content and Meta only (Predict, Upload, Tools and the like open Teams). `/<mini>/wrapped`
+  is the mini's awards (its own format, `lib/finish.js` miniMatches and miniResults: Bo1 groups of 4, top two into single elimination; Game of the mini in place of Series of the season; no Biggest upset or overachiever, as the model can't call minis; player awards need 4 games, not 8; player and team Wrappeds at `/<mini>/wrapped/<player>` and `/wrapped/team/<id>`, that league only, no pins or posts).
+  **Draft** (`/<mini>/draft`, `pages/auction.js`, numbers from `lib/auction.js`): the player auction
+  read against the mini. Headline tiles (spent of the budgets, players and $0 buys, bids and all-ins,
+  priciest, biggest bid war, champion and where they ranked in spend), a one-line read (how much of
+  price MMR explains, and how much of a player's mini tier rating price explains; the wording follows
+  the numbers), then tabs: **Draft board** (every player in the order put up: their own 1–5 rating for
+  each position, MMR, who put them up and "own" when the buyer did, buyer, price, bids, captains,
+  W–L, tier rating, value; their pitch on hover), **Value** (price against tier rating with the
+  fitted line, steals, overpays, cheapest and priciest per win: price divided by game wins), **Teams** (each
+  captain's budget at scale split into their buys and what was left, finish, $ per win, spend rank,
+  when they spent, biggest buy's share), **Bid wars** (the six most-bid players: every bid as a step,
+  all-ins marked, who was in it, how the player did after) and **Market** (price by pick with a
+  rolling average, each quarter's average, median price by top position, MMR against price). Players and
+  captains go by their name in the newest AD2L season they played, as on all the mini's pages (`player-names.json`,
+  `scripts/gen/gen-player-names.js`, refreshed by the sync; the sign-up name shows as an aka here), and
+  a player's dot or bar on a chart opens their profile. Captains
+  drafted on different budgets; value is rating minus what the price predicted, for players with 2+
+  games. Each
+  team is "Team <captain>": the captain, then the 4 players bought in the mini's player auction
+  (ad2l.playerbase.fun), dearest first. Team pages show each bought player's price ("Drafted for
+  $X" on the Roster cards, "$X" in the overview's roster) and the captain's total ("$X spent in the
+  draft" under the name). Every game with full stats; series are the games two
+  teams played the same evening. Not part of All Divisions, search, Fantasy or My team.
+  The list lives in `public/lib/minis.js`.
+- **Past seasons** (`/s47explorer/` … `/s47aegis/`; the "AD2L Season 47" group, Heroic and Aegis
+  apart) — S47's divisions, read-only like the minis. Teams and group-stage results are PlayOn's;
+  each roster is who played for the team that season (learned from its games, most games first).
+  A finished league: Content opens on the grand final's week, and the Bracket (Teams and Content)
+  is the playoffs as played, each week dated by its own night, champion filled in. No Wrapped notice. The list lives in
+  `public/lib/seasons-past.js`.
 - **League switching** keeps the tab you're on: Players in Champion → Warrior opens Warrior's
   Players. A team, game or player page opens that tab's list.
 - **Search** (top bar, or press `/`) — as you type, any player or team in any league: every
@@ -269,7 +315,20 @@ to the stat points and each multiplier shows the points it adds or removes.
 
 Click any player name: record, KDA, GPM, damage, kill participation, tier (with the full
 breakdown), best games, stat ranks in the league and overall, hero pool (W–L per hero) and every
-game they played (sortable). Tabs: Stats, Compare, Heroes, Combat, Laning, Items, Map, Games.
+game they played (sortable).
+
+**All leagues** (AD2L profiles, the default): a player who also played in another S48 division
+(stand-in games) or a past mini gets those games on their profile too (`parts/combined.js`, matched
+by account). A switch under the team line picks **All leagues** or **<league> only**
+(`?leagues=this`); the note beside it names each league and its game count. Record, cards, best
+games, heroes, combat, laning, items, map and the Games list (with a League column; a game opens in
+its own league) use every game. The tier letter is one rating over every game against this
+league's field, with a past mini's game counting for less: half a game when new, × 0.7 each year
+since its auction (`lib/minis.js` miniWeight; ~0.40 for Spring 2026, 0.20 for Spring 2024), and a
+past season's × 0.7 each year since it ended (`lib/seasons-past.js` seasonWeight; ~0.89 for S47 in Dec 2026). The
+breakdown shows the weighted count ("43 games in all leagues, counted as 28.2"). The league's tier
+list, stat ranks and comparisons stay this league only, a fresh start each season: **<league> only**
+shows the letter the tier list does. Tabs: Stats, Compare, Heroes, Combat, Laning, Items, Map, Games.
 Also: the average gold curve against the division's core and support averages, record
 by the team's pick number (1st … last pick) with a flag for a big last-pick gap. Games is the
 list; game analysis (one game against their usual) sits at the bottom of Stats, and a row's

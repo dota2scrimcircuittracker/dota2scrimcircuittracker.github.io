@@ -26,6 +26,10 @@ function tierBubbles(v, at) {
 export const tierInfo = (id, version) => info(version && version !== LIVE && INFO[`${id}@${version}`] ? `${id}@${version}` : id);
 
 export const INFO = {
+  // The next mini's sign-ups (pages/mini.js, lib/minis.js historyValue)
+  mini_paid: "What captains paid for them in past minis, against that auction: 50 is a middle price, 90 means they cost more than 90% of the players bought. Captains weren't bought, so they have none.",
+  mini_played: "How they played in past minis: their rating in that mini's tier list against its other players, 0-100. Needs 2 games in a mini.",
+  mini_value: "Historical value: the average of Paid and Played in each past mini, then averaged over their minis. 0-100; higher means captains rated them and they delivered.",
   // Tier-list breakdown (one bubble per stat comes from METRICS in tiers.js)
   ...Object.fromEntries(Object.entries(METRICS).map(([m, d]) => [`tm_${m}`, d.def])),
   tm_avg: "The league average for the same position. GPM and net worth are matched to this player's game length, since both climb as games go on.",
