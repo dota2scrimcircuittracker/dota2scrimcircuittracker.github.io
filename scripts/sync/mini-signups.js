@@ -12,6 +12,7 @@
 import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DIVISIONS } from "../../public/lib/divisions.js";
+import { isRemovedAccount } from "../../public/lib/removed-accounts.js";
 
 const SHEET = "1fC-PzoS76-TbTCVE-RdfSnp6SFxz55bN0L76qGx5vP4";
 const data = fileURLToPath(new URL("../../public/data/", import.meta.url));
@@ -42,7 +43,7 @@ export function readSignups(rows) {
   const by = new Map();
   for (const r of rows.slice(1)) {
     const id = /players\/(\d+)/.exec(r[at.dotabuff] ?? "")?.[1];
-    if (!id) continue;
+    if (!id || isRemovedAccount(id)) continue; // removed from the site: lib/removed-accounts.js
     const num = (v) => (/^\d+$/.test((v ?? "").trim()) ? +v : null);
     by.set(id, {
       account_id: +id, signed: r[at.time] ?? "", mmr: num(r[at.mmr]),

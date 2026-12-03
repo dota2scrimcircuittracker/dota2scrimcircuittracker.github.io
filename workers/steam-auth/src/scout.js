@@ -9,6 +9,8 @@
 //   GET  /scout/players    every named player: [{ account, name, avatar, at }].
 //   GET  /scout/<account>  one entry { account, name, avatar, at, report }, or 404.
 
+import { isRemovedAccount } from '../../../public/lib/removed-accounts.js';
+
 const json = (value, status = 200) => Response.json(value, { status });
 export const MAX_NAME = 64, MAX_BODY = 64000;
 const cleanName = (v) => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, MAX_NAME) || null : null);
@@ -46,8 +48,10 @@ export class ScoutStore {
     const url = new URL(req.url), account = url.searchParams.get('account');
     if (url.pathname === '/players') {
       const rows = [...(await this.ctx.storage.list({ prefix: 'scout:', limit: 5000 })).values()];
-      return json(rows.filter((r) => r.name).map(({ account, name, avatar, at }) => ({ account, name, avatar, at })));
+      return json(rows.filter((r) => r.name && !isRemovedAccount(r.account)).map(({ account, name, avatar, at }) => ({ account, name, avatar, at })));
     }
+    // Fav's account-purge (cosmetics.js) clears a removed player's entry; the Worker sends this.
+    if (req.method === 'DELETE') { await this.ctx.storage.delete(`scout:${account}`); return json({ removed: account }); }
     if (req.method === 'GET') { const r = await this.ctx.storage.get(`scout:${account}`); return r ? json(r) : json({ error: 'Not registered.' }, 404); }
     const entry = playerEntry(account, await req.json().catch(() => ({})), await this.ctx.storage.get(`scout:${account}`));
     await this.ctx.storage.put(`scout:${account}`, entry);
@@ -74,6 +78,7 @@ export async function scoutRequest(req, env, allowedOrigins) {
   const store = env.SCOUT.get(env.SCOUT.idFromName('scout-v1'));
   if (req.method === 'GET' && url.pathname === '/scout/players') return respond(await store.fetch('https://scout/players'));
   const wanted = /^\/scout\/(\d{1,10})$/.exec(url.pathname)?.[1];
+  if (req.method === 'GET' && isRemovedAccount(wanted)) return respond(json({ error: 'Not registered.' }, 404));
   if (req.method === 'GET' && wanted) return respond(await store.fetch(`https://scout/?account=${wanted}`));
   if (req.method !== 'POST' || url.pathname !== '/scout') return respond(json({ error: 'Not found.' }, 404));
   const token = /^Bearer (.+)$/.exec(req.headers.get('authorization') ?? '')?.[1];
@@ -83,6 +88,7 @@ export async function scoutRequest(req, env, allowedOrigins) {
   try {
     const account = await tokenAccount(token, env, `${origin ?? allowedOrigins[0]}/`);
     if (!account) return respond(json({ error: 'Your Steam session expired. Sign in again.' }, 401));
+    if (isRemovedAccount(account)) return respond(json({ error: 'This account has been removed from the site.' }, 403));
     return respond(await store.fetch(new Request(`https://scout/?account=${account}`, { method: 'POST', body })));
   } catch { return respond(json({ error: 'Scouting is temporarily unavailable.' }, 503)); }
 }

@@ -9,6 +9,7 @@ import { isAdmin, ADMIN_ACCOUNT, giftPacks, clearGifts, sendPack } from '../../.
 import { claimAchievement, fantasyFacts } from '../../../public/lib/achievements.js';
 import { checkImages } from './image-check.js';
 import { CLAUDE_ACCOUNT, CLAUDE_ACTIONS } from '../../../public/lib/claude-account.js';
+import { isRemovedAccount } from '../../../public/lib/removed-accounts.js';
 import { isPostId, postOwner, toggleReaction, reactionTally, addComment, deleteComment, dropCommenter, reactToComment, pushNotice, markNoticesSeen, cardPostId, FEED_PAGE, COMMENT_GAP, POST_GAP, MAX_IMAGES, MAX_IMAGE_BYTES, userPostId, buildUserPost, canRemovePost, feedAutoOf, setFeedAuto, pullPost, dedupePulls, mergePull, mergePulls, PULL_MERGE_MS, packHistory, setFollow, setBlock, setBan, isBanned, feedTypesOf, feedExcludesOf, feedShows, feedSortOf, feedRangeOf, FEED_RANGES, FEED_TYPES, postScore, sortFeed, castPollVote, pollTally } from '../../../public/lib/feed.js';
 import { pingTargets, plainMentions } from '../../../public/lib/mentions.js';
 import { CUP, PRIZES, CATEGORIES, MAX_STRIKES, categoryOf, entryId, seedBracket, buildBracket, dueMatches, forfeits, isVotable, decideMatch, placings, podium, arcanaCards, phaseAt, threadAccess, lateSeats, lateOpen, roundLength } from '../../../public/lib/arcana-cup.js';
@@ -90,6 +91,81 @@ const CUP_SETTLING=new Set(['cup-enter','cup-vote','cup-comment','cup-comment-de
 // action whose own row was written after it was read is refused (rolled back) rather than
 // overwriting what the Cup sent.
 const CUP_TOUCHED=new WeakMap(),cupTouched=(txn,key)=>CUP_TOUCHED.get(txn)?.add(key);
+
+// One player out of the Feed: their posts and pulls (with images, reactions and comments), their
+// comments, their reactions on posts and comments, their poll votes.
+export async function purgeFeed(txn,a) {
+  a=String(a);
+  const pin=await txn.get('feed-pin'),removed={posts:0,comments:0,reactions:0,votes:0};
+  const drop=async(post,row)=>{
+    const stored=await txn.get(row);
+    for(let i=0;i<(stored?.images?.length??0);i++)await txn.delete(`media:${post}:${i}`);
+    for(const c of await txn.get(`comments:${post}`)??[])if(c.image)await txn.delete(`cmedia:${post}:${c.id}`);
+    for(const k of [row,`react:${post}`,`comments:${post}`,`poll:${post}`])await txn.delete(k);
+    if(pin===post)await txn.delete('feed-pin');
+    removed.posts++;
+  };
+  for(const p of [`post:c:${a}:`,`post:u:${a}:`])for(const k of [...(await txn.list({prefix:p})).keys()])await drop(k.slice(5),k);
+  for(const k of [...(await txn.list({prefix:'pull:'})).keys()])if(k.split(':')[2]===a)await drop(`p:${k.slice(5)}`,k);
+  for(const [k,r] of await txn.list({prefix:'react:'}))if(r&&a in r){const {[a]:_,...rest}=r;await txn.put(k,rest);removed.reactions++;}
+  for(const [k,list] of await txn.list({prefix:'comments:',limit:20000})) {
+    const mine=(list??[]).filter(c=>String(c.account)===a&&!c.removed).length,reacted=(list??[]).filter(c=>c.reactions&&a in c.reactions).length;
+    if(!mine&&!reacted)continue;
+    const next=dropCommenter(list,a),post=k.slice(9);
+    for(const c of list)if(c.image&&!next.find(x=>x.id===c.id)?.image)await txn.delete(`cmedia:${post}:${c.id}`);
+    await txn.put(k,next);removed.comments+=mine;removed.reactions+=reacted;
+  }
+  for(const [k,v] of await txn.list({prefix:'poll:'}))if(v&&a in v){const {[a]:_,...rest}=v;await txn.put(k,rest);removed.votes++;}
+  return removed;
+}
+
+// Another player's row without `a` in it: not followed, blocked or unfollowed, no notices from them.
+// The same object back when nothing changes.
+export function forgetPlayer(state,a) {
+  if(!state)return state;
+  a=String(a);
+  const lists=['following','blocked','unfollowed'].filter(f=>Array.isArray(state[f])&&state[f].some(x=>String(x)===a));
+  const notices=(state.notices??[]).filter(n=>String(n.from??'')!==a);
+  if(!lists.length&&notices.length===(state.notices??[]).length)return state;
+  const next={...state};
+  for(const f of lists)next[f]=state[f].filter(x=>String(x)!==a);
+  if(state.notices)next.notices=notices;
+  return next;
+}
+
+// Fav's account-purge: everything the vault holds for player `a`. Their own rows (collection,
+// appearance, frozen pack cards, receipts, card ratings and self-ratings), their Feed (purgeFeed),
+// the ratings they gave, their Cup votes, comments and strikes, their Cup entries (taken out of
+// the bracket as removed, so past brackets still add up), any Feed ban, and their name in other
+// players' follows, blocks and notices (`skip` is the caller's row: the caller cleans that one).
+// Shop payments and orders (stripe:, order:) are kept as the record of money paid: the count is
+// returned so Fav can see whether there are any.
+export async function purgeAccount(txn,a,now=Date.now(),skip=null) {
+  a=String(a);
+  const removed={rows:0,...await purgeFeed(txn,a),ratingsGiven:0,cupVotes:0,cupComments:0,cupEntries:0,players:0,paymentsKept:0};
+  for(const k of [`user:${a}`,`appearance:${a}`,`packslots:${a}`])if(await txn.get(k)!==undefined){await txn.delete(k);removed.rows++;}
+  for(const p of [`receipt:${a}:`,`votes:${a}:`,`selfrating:${a}:`])for(const k of [...(await txn.list({prefix:p,limit:20000})).keys()]){await txn.delete(k);removed.rows++;}
+  for(const [k,v] of await txn.list({prefix:'votes:',limit:20000}))if(v&&a in v){const {[a]:_,...rest}=v;await txn.put(k,rest);removed.ratingsGiven++;}
+  for(const [k,v] of await txn.list({prefix:'cup:',limit:20000})) {
+    const parts=k.split(':');
+    if(parts[2]==='strikes'&&parts[3]===a){await txn.delete(k);removed.rows++;}
+    else if(parts[2]==='entry'&&String(v?.account)===a&&!v.removed){await txn.put(k,{...v,removed:now});removed.cupEntries++;}
+    else if(parts[3]==='votes'&&v&&a in v){const {[a]:_,...rest}=v;await txn.put(k,rest);removed.cupVotes++;}
+    else if(parts[3]==='thread'&&Array.isArray(v)&&v.some(c=>String(c.account)===a||(c.reactions&&a in c.reactions))){
+      removed.cupComments+=v.filter(c=>String(c.account)===a&&!c.removed).length;await txn.put(k,dropCommenter(v,a));
+    }
+  }
+  const bans=await txn.get('feed-bans');
+  if(bans&&a in bans){const {[a]:_,...rest}=bans;await txn.put('feed-bans',rest);}
+  for(const [k,state] of await txn.list({prefix:'user:',limit:5000})) {
+    if(k===`user:${skip}`)continue;
+    const next=forgetPlayer(state,a);
+    if(next!==state){await txn.put(k,next);removed.players++;}
+  }
+  for(const p of ['stripe:','order:'])for(const v of (await txn.list({prefix:p,limit:20000})).values())if(String(v?.account)===a)removed.paymentsKept++;
+  return removed;
+}
+
 export class CosmeticsVault {
   constructor(ctx,env={}) {this.ctx=ctx;this.env=env;}
   // The token shop (lib/shop.js) is off until the Worker's SHOP_ENABLED variable is "on".
@@ -827,27 +903,16 @@ export class CosmeticsVault {
         // reactions and comments), its comments, its reactions on posts and comments, its poll votes.
         else if(body.action==='feed-purge') {
           if(String(account)!==CLAUDE_ACCOUNT)throw new Error('Only the Claude account can do that.');
-          const a=CLAUDE_ACCOUNT,pin=await txn.get('feed-pin'),removed={posts:0,comments:0,reactions:0,votes:0};
-          const drop=async(post,row)=>{
-            const stored=await txn.get(row);
-            for(let i=0;i<(stored?.images?.length??0);i++)await txn.delete(`media:${post}:${i}`);
-            for(const c of await txn.get(`comments:${post}`)??[])if(c.image)await txn.delete(`cmedia:${post}:${c.id}`);
-            for(const k of [row,`react:${post}`,`comments:${post}`,`poll:${post}`])await txn.delete(k);
-            if(pin===post)await txn.delete('feed-pin');
-            removed.posts++;
-          };
-          for(const p of [`post:c:${a}:`,`post:u:${a}:`])for(const k of [...(await txn.list({prefix:p})).keys()])await drop(k.slice(5),k);
-          for(const k of [...(await txn.list({prefix:'pull:'})).keys()])if(k.split(':')[2]===a)await drop(`p:${k.slice(5)}`,k);
-          for(const [k,r] of await txn.list({prefix:'react:'}))if(r&&a in r){const {[a]:_,...rest}=r;await txn.put(k,rest);removed.reactions++;}
-          for(const [k,list] of await txn.list({prefix:'comments:',limit:20000})) {
-            const mine=(list??[]).filter(c=>String(c.account)===a&&!c.removed).length,reacted=(list??[]).filter(c=>c.reactions&&a in c.reactions).length;
-            if(!mine&&!reacted)continue;
-            const next=dropCommenter(list,a),post=k.slice(9);
-            for(const c of list)if(c.image&&!next.find(x=>x.id===c.id)?.image)await txn.delete(`cmedia:${post}:${c.id}`);
-            await txn.put(k,next);removed.comments+=mine;removed.reactions+=reacted;
-          }
-          for(const [k,v] of await txn.list({prefix:'poll:'}))if(v&&a in v){const {[a]:_,...rest}=v;await txn.put(k,rest);removed.votes++;}
-          result={state:{...saved,lastPosts:(saved.lastPosts??[]).map(()=>null)},removed};
+          result={state:{...saved,lastPosts:(saved.lastPosts??[]).map(()=>null)},removed:await purgeFeed(txn,CLAUDE_ACCOUNT)};
+        }
+        // Fav removes a player from the site (lib/removed-accounts.js): everything purgeAccount
+        // deletes. The Worker also clears their scout entry and refuses their sign-ins.
+        else if(body.action==='account-purge') {
+          if(!isAdmin(account))throw new Error('Only Fav can remove players.');
+          const target=String(body.target??'');
+          if(!/^\d{1,10}$/.test(target))throw new Error('Choose a player.');
+          if(target===account||target===CLAUDE_ACCOUNT)throw new Error("That account can't be removed.");
+          result={state:forgetPlayer(saved,target),target,removed:await purgeAccount(txn,target,this.now(),account)};
         }
         // Fav pins one post to the top of the Feed, or unpins it (body.pinned false).
         else if(body.action==='post-pin') {
@@ -1197,6 +1262,9 @@ export async function cosmeticsRequest(req,env,allowedOrigins) {
     const r=await vault.fetch(`https://vault/cmedia?post=${encodeURIComponent(cmedia[1])}&comment=${cmedia[2]}`);
     return new Response(r.body,{status:r.status,headers:{'Content-Type':r.headers.get('content-type'),'Access-Control-Allow-Origin':'*','Cache-Control':r.ok?'public, max-age=31536000, immutable':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});
   }
+  // A removed player (lib/removed-accounts.js) has no public collection, achievements, ratings or cards.
+  const namedAccount=/^\/cosmetics\/(?:collection|achievements|ratings|player-cards)\/(\d{1,10})$/.exec(url.pathname)?.[1];
+  if(req.method==='GET' && isRemovedAccount(namedAccount)) return respond(json({error:'Not found.'},404));
   const publicAccount=/^\/cosmetics\/collection\/(\d{1,10})$/.exec(url.pathname)?.[1];
   if(req.method==='GET' && publicAccount) return respond(await vault.fetch(`https://vault/collection?account=${publicAccount}`));
   const achAccount=/^\/cosmetics\/achievements\/(\d{1,10})$/.exec(url.pathname)?.[1];
@@ -1226,6 +1294,7 @@ export async function cosmeticsRequest(req,env,allowedOrigins) {
       account=/^steam:(\d{1,10})$/.exec(user?.localId??'')?.[1];
       if(!verification.ok || !account || user.disabled) return respond(json({error:'Your Steam session expired. Sign in again.'},401));
     }
+    if(isRemovedAccount(account)) return respond(json({error:'This account has been removed from the site.'},403));
     if(Number(req.headers.get('content-length')??0)>limit) return respond(json({error:'Request too large.'},413));
     const body=await req.text();if(body.length>limit) return respond(json({error:'Request too large.'},413));
     // Images are checked by the AI filter (image-check.js) before the vault sees the post.
@@ -1241,7 +1310,10 @@ export async function cosmeticsRequest(req,env,allowedOrigins) {
       const images=parsed.action==='comment'?(typeof parsed.image==='string'?[parsed.image]:[]):parsed.images;
       try {await checkImages(env.AI,Array.isArray(images)?images.slice(0,MAX_IMAGES):[]);} catch(e) {return respond(json({error:e.message},400));}
     }
-    return respond(await vault.fetch(new Request(`https://vault/action?account=${account}`,{method:'POST',headers:{'Content-Type':'application/json'},body})));
+    const answer=await vault.fetch(new Request(`https://vault/action?account=${account}`,{method:'POST',headers:{'Content-Type':'application/json'},body}));
+    // A purged player's scout entry (scout.js) goes too.
+    if(parsed?.action==='account-purge'&&answer.ok&&env.SCOUT)await env.SCOUT.get(env.SCOUT.idFromName('scout-v1')).fetch(`https://scout/?account=${encodeURIComponent(String(parsed.target))}`,{method:'DELETE'});
+    return respond(answer);
   } catch {return respond(json({error:'The collection service is temporarily unavailable.'},503));}
 }
 

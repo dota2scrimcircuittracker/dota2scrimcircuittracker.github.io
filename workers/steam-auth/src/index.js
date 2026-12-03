@@ -15,6 +15,7 @@ export { CosmeticsVault } from './cosmetics.js';
 import { scoutRequest } from './scout.js';
 export { ScoutStore } from './scout.js';
 import { statsRequest } from './stats.js';
+import { isRemovedAccount } from '../../../public/lib/removed-accounts.js';
 const STEAM_OPENID = "https://steamcommunity.com/openid/login";
 const STEAM_ID_RE = /^https:\/\/steamcommunity\.com\/openid\/id\/(\d{17})$/;
 const STEAM64_BASE = 76561197960265728n;
@@ -97,6 +98,8 @@ export default {
       if (params["openid.mode"] !== "id_res" || params["openid.op_endpoint"] !== STEAM_OPENID || params["openid.return_to"] !== expected.toString()) return text("Steam sign-in didn't complete.");
       const account = accountIdOf(params["openid.claimed_id"]);
       if (!account || !(await steamConfirms(params))) return text("Steam couldn't confirm the sign-in.", 401);
+      // Removed players (lib/removed-accounts.js) get no token.
+      if (isRemovedAccount(account)) return text("This account has been removed from the site.", 403);
       const token = await firebaseToken(JSON.parse(env.FIREBASE_SA), `steam:${account}`, { steam: Number(account) });
       const back = new URL(ret); back.hash = `fantasy-token=${token}`;
       return Response.redirect(back.toString(), 302);
