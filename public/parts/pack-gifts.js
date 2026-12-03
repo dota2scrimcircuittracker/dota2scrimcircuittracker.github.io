@@ -113,8 +113,8 @@ function showGiftNotice(state) {
   box.querySelector('[data-gift-open]').onclick = async () => {
     const tab=gifts.some(g=>(g.kind??'pack')==='pack')?'packs':'collection';
     seen();
-    const {openCollection}=await import('./collection.js');
-    await openCollection({tab});
+    const {goGallery}=await import('./collection.js');
+    goGallery(tab);
   };
 }
 addEventListener('collection-change', (e) => showGiftNotice(e.detail.state));

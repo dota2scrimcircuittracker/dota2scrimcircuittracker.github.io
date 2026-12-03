@@ -49,10 +49,10 @@ function mountGift() {
     button.id = "collection-gift"; button.className = "collection-gift"; button.type = "button";
     button.title = "Packs and collection"; button.setAttribute("aria-label", "Open packs and collection");
     button.innerHTML = `<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 13h24v6H4zm2 6h20v11H6zm10-6v17M16 13C4 13 5 2 11 4c4 1 5 9 5 9zm0 0c12 0 11-11 5-9-4 1-5 9-5 9z"/></svg><span></span>`;
+    // Always the Gallery's Packs page (in this league, else the last one), never the dialog.
     button.onclick = () => {
       const tab = document.querySelector('#nav a[data-nav="gallery"]');
-      if (!tab) return collectionCode().then((m) => m.openCollection());
-      const a = document.createElement("a"); a.href = `${tab.getAttribute("href").replace(/\/$/, "")}/packs`;
+      const a = document.createElement("a"); a.href = `${tab ? tab.getAttribute("href").replace(/\/$/, "") : "#/gallery"}/packs`;
       document.body.append(a); a.click(); a.remove();
     };
     document.getElementById("me")?.before(button);

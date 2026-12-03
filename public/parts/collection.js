@@ -91,11 +91,23 @@ const screenDexHtml=(owned,status,hero,preview,empty='<p>No loading screens matc
   return `<article class="dex-item dex-screen ${have?'collected':'uncollected'}" style="--rarity:${s.legendary?colors.legendary:SCREEN_PACK_COLOR}"><button type="button" class="dex-preview-choice" data-preview-screen="${s.id}" aria-pressed="${preview===s.id}" aria-label="Preview ${esc(s.label)}"><img src="${esc(art.src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><span>Preview</span></button><small>${s.legendary?'Legendary background · Border packs':`Loading screen · ${esc(s.hero??'Any hero')}`}</small><strong>${esc(s.label)}</strong><span>${have?'Collected':'Not collected'}</span></article>`;
 }).join('')||empty;
 
+// Your own packs and collection always open on the Gallery page, never as a dialog: in the league
+// whose tabs are showing, else #/gallery (the league you were last in). focus: a Feed post to pin.
+let pendingFocus=null;
+export function goGallery(tab='packs',focus=null){
+  if(tab==='log')tab='feed';
+  const seg=tab==='gallery'?'':tab, nav=document.querySelector('#nav a[data-nav="gallery"]');
+  const base=nav?nav.getAttribute('href').replace(/\/$/,''):'#/gallery';
+  pendingFocus=focus;
+  const a=document.createElement('a');a.href=seg?`${base}/${seg}`:base;document.body.append(a);a.click();a.remove();
+}
+
 // The collection as a dialog, or with `page` (an element) as a full page: the Gallery tab
 // (pages/gallery.js), whose own sub-tab bar (`tabBar`, the site's tabs, [data-tab] buttons)
 // switches the sections. onTab hears each tab change so the address can follow it.
 // focus: a Feed post to pin at the top (from a comment notice).
 export async function openCollection({tab='packs',viewAccount=null,cardHtml=null,name=null,adapter=null,page=null,tabBar=null,onTab=null,focus=null,slot=null}={}) {
+  if(page&&focus==null){focus=pendingFocus;pendingFocus=null;}
   if(tab==='log')tab='feed'; // the Feed replaced the Log
   const own=adapter?.account??await steamAccount().catch(()=>null), target=viewAccount??own, editable=target!=null&&target===own;
   name=name??steamName(target)??'Your Name';
@@ -998,7 +1010,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
 
 export async function mountGift() {
   let button=document.getElementById('collection-gift');
-  if(!button){button=document.createElement('button');button.id='collection-gift';button.className='collection-gift';button.type='button';button.innerHTML=gift+'<span></span>';document.getElementById('me')?.before(button);button.onclick=()=>{const tab=document.querySelector('#nav a[data-nav="gallery"]');if(!tab)return openCollection();const a=document.createElement('a');a.href=`${tab.getAttribute('href').replace(/\/$/,'')}/packs`;document.body.append(a);a.click();a.remove();};}
+  if(!button){button=document.createElement('button');button.id='collection-gift';button.className='collection-gift';button.type='button';button.innerHTML=gift+'<span></span>';document.getElementById('me')?.before(button);button.onclick=()=>goGallery('packs');}
   const account=await steamAccount().catch(()=>null);
   button.title='Packs and collection';button.setAttribute('aria-label','Open packs and collection');
   if(account!=null) {

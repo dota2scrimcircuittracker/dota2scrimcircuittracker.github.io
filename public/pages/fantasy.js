@@ -13,7 +13,7 @@ import { listFantasy, saveFantasy, listCards, steamAccount, steamSignOut } from 
 import { esc, playerLink, playerHref, teamLink, SOURCES } from "../core.js";
 import { errorBox } from "../parts/lanes.js";
 import { startSteamSignIn, mountMe, steamName } from "../parts/me.js";
-import { openCollection } from "../parts/collection.js";
+import { goGallery } from "../parts/collection.js";
 
 const POS_SHORT = { 1: "Carry", 2: "Mid", 3: "Offlane", 4: "Soft support", 5: "Hard support" };
 const POS_NAME = { 1: "Pos 1 · Carry", 2: "Pos 2 · Mid", 3: "Pos 3 · Offlane", 4: "Pos 4 · Soft support", 5: "Pos 5 · Hard support" };
@@ -301,7 +301,7 @@ export async function mountFantasy(host, viewSrc, scope = null) {
     flip(c, !c.classList.contains("flipped"));
   });
 
-  host.querySelector('#ft-collection')?.addEventListener('click',()=>openCollection({tab:'customize',name:meP.name,cardHtml:card(meP,roleOf(me),{own:true})}));
+  host.querySelector('#ft-collection')?.addEventListener('click',()=>goGallery('customize'));
 
   if (open) {
     sync();

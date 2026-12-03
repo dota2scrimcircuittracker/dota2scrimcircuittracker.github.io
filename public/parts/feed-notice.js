@@ -42,8 +42,8 @@ function showCommentNotice(state) {
     box.querySelector('[data-notice-dismiss]').onclick = hide;
     box.querySelector('[data-notice-open]').onclick = async () => {
       hide();
-      const { openCollection } = await import('./collection.js');
-      await openCollection(n.kind === 'cup' ? { tab: 'cup' } : { tab: 'feed', focus: n.post });
+      const { goGallery } = await import('./collection.js');
+      n.kind === 'cup' ? goGallery('cup') : goGallery('feed', n.post);
     };
   }
 }
