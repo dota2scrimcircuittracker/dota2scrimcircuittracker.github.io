@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { applyPackGrants } from '../public/lib/cosmetics-engine.js';
 import { fantasyFacts, rewardLabel, rewardGrantable, ACHIEVEMENTS, achievementStatus, claimAchievement, claimable } from '../public/lib/achievements.js';
 import { fantasyEntries, madeCount, leagueFacts } from '../workers/steam-auth/src/cosmetics.js';
 import { packOdds, oddsText, ODDS_ROWS } from '../public/lib/pack-types.js';
@@ -251,4 +252,17 @@ test('sending a pack earns Generous', () => {
   assert.equal(ACHIEVEMENTS.find((a) => a.id === 'send-pack').stat, 'packsSent');
   assert.deepEqual(claimAchievement({ packs: [] }, 'send-pack', { packsSent: 1 }).packs, ['common']);
   assert.throws(() => claimAchievement({}, 'send-pack', { packsSent: 0 }), /haven't earned/);
+});
+
+test('rating 100 cards pays a legendary pack', () => {
+  assert.throws(() => claimAchievement({ packs: [] }, 'rate-100', { rated: 99 }), /haven't earned/);
+  assert.deepEqual(claimAchievement({ packs: [] }, 'rate-100', { rated: 100 }).packs, ['legendary']);
+});
+
+test('players who claimed it as an epic pack get one legendary pack, once', () => {
+  const before = { packs: [], grants: ['screens-2026-10'] };
+  const after = applyPackGrants(before, 1, '17449298');
+  assert.deepEqual(after.packs, ['legendary']);
+  assert.deepEqual(applyPackGrants(after, 2, '17449298').packs, ['legendary']);
+  assert.deepEqual(applyPackGrants(before, 1, '999').packs, []);
 });

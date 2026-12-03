@@ -31,7 +31,7 @@ export const ACHIEVEMENTS = [
   { id: 'followers-25', group: 'Feed', title: 'Fan favourite', text: 'Have 25 followers.', stat: 'followers', goal: 25, reward: 'epic:signature' },
   { id: 'rate-5', group: 'Cards', title: 'Critic', text: "Rate 5 cards from other players.", stat: 'rated', goal: 5, reward: 'common' },
   { id: 'rate-25', group: 'Cards', title: 'Tastemaker', text: "Rate 25 cards from other players.", stat: 'rated', goal: 25, reward: 'rare' },
-  { id: 'rate-100', group: 'Cards', title: 'Hall of fame judge', text: "Rate 100 cards from other players.", stat: 'rated', goal: 100, reward: 'epic' },
+  { id: 'rate-100', group: 'Cards', title: 'Hall of fame judge', text: "Rate 100 cards from other players.", stat: 'rated', goal: 100, reward: 'legendary' },
   { id: 'cards-1', group: 'Cards', title: 'Designer', text: 'Save a card design.', stat: 'cards', goal: 1, reward: 'common:border' },
   { id: 'cards-3', group: 'Cards', title: 'Full set', text: 'Save all 5 of your card designs.', stat: 'cards', goal: 5, reward: 'rare:border' },
   { id: 'legend-5', group: 'Cards', title: 'Crowd pleaser', text: 'Get 5 legendary votes on one of your cards.', stat: 'legendaryVotes', goal: 5, reward: 'rare:finish' },

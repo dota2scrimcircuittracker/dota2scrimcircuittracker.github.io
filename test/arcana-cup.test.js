@@ -202,7 +202,7 @@ test('vault cup: two brackets, Fav removes entries, three strikes ends entering,
   assert.equal((await as(FAV,{action:'cup-extend',hours:1})).status,400); // nothing is open any more
   assert.equal((await cup()).threadCounts.artistic[m0.id],0); // the comment Fav removed
   await cup(); // a second look sends nothing more
-  const packs=[];for(const a of accounts)packs.push(...(await storage.get(`user:${a}`)).packs.filter(p=>!['common','screens'].includes(p)));
+  const packs=[];for(const a of accounts.filter(a=>a!==FAV))packs.push(...(await storage.get(`user:${a}`)).packs.filter(p=>!['common','screens'].includes(p))); // Fav enters nothing (and has a pack grant of their own)
   assert.deepEqual(packs.sort(),['epic','epic','legendary','legendary','rare']); // artistic 1-3 (not the removed card), funny 1-2
   const artWinners=view.categories.artistic.order.filter(id=>id!==m1.a).slice(0,3).map(owner);
   assert.ok(!artWinners.includes(owner(m1.a))||view.categories.artistic.entries.some(e=>e.account===owner(m1.a)&&!e.removed));

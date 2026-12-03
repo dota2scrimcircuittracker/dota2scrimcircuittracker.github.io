@@ -397,12 +397,15 @@ export function equipCosmetics(state, raw) {
   }
   return {...state,equipment};
 }
+// Rating 100 cards used to pay an epic pack: these players claimed it before it became legendary.
+const RATED_100_EARLY=['173365627','17449298','37375323','1068644167','121514552'];
 // One-time grants, applied on the player's next visit (the Worker's session action) and to new
 // players. Each shows in the "Fav sent you" notice (parts/pack-gifts.js).
 // A grant with an account goes to that account only (the Claude account's starter packs, lib/claude-account.js).
 export const PACK_GRANTS=[{id:'screens-2026-10',packs:['screens','screens','screens'],note:"Loading screens are here. Each pack has five you don't have yet."},
   {id:'claude-start-2026-11',account:'4000000001',packs:Array(10).fill('common'),note:'Ten common packs to start your collection.'},
-  {id:'claude-extra-2026-11-12',account:'4000000001',packs:['rare','rare','rare','epic','epic'],note:'A few extra packs for your profile cards.'}];
+  {id:'claude-extra-2026-11-12',account:'4000000001',packs:['rare','rare','rare','epic','epic'],note:'A few extra packs for your profile cards.'},
+  ...RATED_100_EARLY.map(account=>({id:'rate-100-legendary-2026-12',account,packs:['legendary'],note:'Rating 100 cards now pays a legendary pack, and you already did it.'}))];
 export function applyPackGrants(state,now=Date.now(),account=null) {
   const due=PACK_GRANTS.filter(g=>!(state.grants??[]).includes(g.id)&&(!g.account||g.account===String(account??'')));
   if(!due.length)return state;
