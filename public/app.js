@@ -14,6 +14,7 @@ import { tabList, PLAYERS_PAGE_TABS, HEROES_PAGE_TABS, PREDICT_TABS, DRAFTER_MOD
 import { mountMe, myLeagueHome } from "./parts/me.js";
 import { watchPlusSlots } from "./lib/hero-levels.js";
 import { startCardMotion } from "./lib/card-motion.js";
+import { perfOn, setPerfMode, watchLag } from "./lib/perf-mode.js";
 
 // Upload (and editing an upload) and Predictions load on first visit.
 // Stream card (parts/stream-card.js): hide the site from the first frame; the card opens once the profile loads.
@@ -129,6 +130,14 @@ cbBox.onchange = () => {
   document.documentElement.classList.toggle("cb", cbBox.checked);
   try { localStorage.setItem("colorblind", cbBox.checked ? "1" : "0"); } catch { /* not remembered */ }
 };
+// Performance mode (lib/perf-mode.js): html.perf stops the animations; saved like the theme. The lag
+// check turns it on by itself (and says so) until the visitor picks either way here.
+const perfBox = document.getElementById("perf-mode");
+perfBox.checked = perfOn();
+perfBox.onchange = () => setPerfMode(perfBox.checked);
+addEventListener("perfmode", (e) => { perfBox.checked = e.detail.on; });
+addEventListener("storage", (e) => { if (e.key === "perfMode") { const on = ["1", "auto"].includes(e.newValue); document.documentElement.classList.toggle("perf", on); perfBox.checked = on; } });
+watchLag();
 // Move subtabs (core.js tabRail): page tabs in a column down the left. Redraws the page.
 const railBox = document.getElementById("rail-mode");
 try { railBox.checked = localStorage.getItem("moveSubtabs") === "1"; } catch { /* storage blocked */ }

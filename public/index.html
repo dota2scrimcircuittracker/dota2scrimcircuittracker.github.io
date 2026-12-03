@@ -45,10 +45,11 @@
   <!-- Card finish, border, arcana and editor styles load with the card code (lib/card-styles.js). -->
   <!-- Phone layout last, so it wins on equal specificity. -->
   <link rel="stylesheet" href="mobile.css">
-  <!-- Colour-blind mode and the theme (settings cog), set before the first paint so the colours don't flash. -->
+  <!-- Colour-blind mode, performance mode and the theme (settings cog), set before the first paint so the colours don't flash. -->
   <script>try {
     const h = document.documentElement, theme = localStorage.getItem("theme");
     if (localStorage.getItem("colorblind") === "1") h.classList.add("cb");
+    if (["1", "auto"].includes(localStorage.getItem("perfMode"))) h.classList.add("perf");
     if (theme === "light" || theme === "grey") { h.classList.add(theme); document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#efe9df" : "#2b2d31"; }
   } catch { /* storage blocked */ }</script>
 </head>
@@ -95,6 +96,7 @@
           </div>
           <label class="settings-row"><input type="checkbox" id="cb-mode"> Colour-blind mode</label>
           <label class="settings-row" title="Page tabs (Table, Matches, Stats…) , and the Content page's weeks, move into a sidebar that slides in from the left edge"><input type="checkbox" id="rail-mode"> Move subtabs</label>
+          <label class="settings-row" title="Pauses the site's animations: moving backgrounds, card effects and shimmer. Turns on by itself if the site runs slowly in your browser."><input type="checkbox" id="perf-mode"> Performance mode</label>
           <label class="settings-team"><span class="menu-label">My team</span><select id="my-team"><option value="">None set</option></select>
             <small>Hero grids read the draft model against this team. Kept in this browser.</small></label>
           <!-- Time machine: only on pages it applies to (app.js timeBar); its week panel opens in place. -->

@@ -2,6 +2,7 @@
 // A finish draws a <canvas class="fx-canvas" data-fx="..." data-amt data-spd> inside the card's .particles layer
 // (lib/cosmetics.js cosmeticLayers). One shared animation loop runs only the canvases that are on screen.
 // data-amt scales the particle count and data-spd the speed (both 1 = as authored), read every frame.
+import { calmMotion } from './perf-mode.js';
 const RAIN = {
   rainfx:   { n: 70,  speed: 520, len: 16, wind: -40,  blobs: 2, rise: .15, mist: .10, flash: false, alpha: .75, dark: false },
   downpour: { n: 150, speed: 820, len: 24, wind: -170, blobs: 2, rise: .2,  mist: .16, flash: true,  alpha: .85, dark: true },
@@ -220,7 +221,8 @@ export const CANVAS_FINISHES = Object.freeze({ 'fx-rain': 'rainfx', 'fx-downpour
 
 const live = new Map();
 let raf = 0, last = 0;
-const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Still under reduced motion or performance mode (lib/perf-mode.js).
+const still = calmMotion;
 const dpr = () => Math.min(1.5, window.devicePixelRatio || 1);
 let io = null, ro = null;
 
@@ -274,5 +276,6 @@ if (typeof document !== 'undefined' && typeof IntersectionObserver !== 'undefine
   new MutationObserver(list => { for (const m of list) m.addedNodes.forEach(scan); }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener('visibilitychange', kick);
   document.addEventListener('card-preview-motion', kick);
+  addEventListener('perfmode', kick); // performance mode turned off: move again
   scan(document.documentElement);
 }

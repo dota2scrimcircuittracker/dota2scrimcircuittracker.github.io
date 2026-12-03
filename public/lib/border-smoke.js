@@ -5,6 +5,7 @@
 // band, tearing into ragged tendrils past it, licking a few px into the art. Light comes from the top left,
 // so the smoke reads as volume rather than a flat glow. Without WebGL it returns null and the CSS frame stays.
 // Real cards use it through lib/smoke-fx.js (local only until SMOKE_LIVE); the _review pages call it directly.
+import { calmMotion } from './perf-mode.js';
 
 export const PAD = 54;
 
@@ -550,7 +551,8 @@ function program(look, mode, shape = false) {
   const U = {}; for (const n of ['uRes', 'uSize', 'uCard', 'uDpr', 'uTime', 'uBorder', 'uRadius', 'uScale', 'uReach', 'uTurb', 'uRise', 'uDensity', 'uLight', 'uEmit', 'uFlash', 'uC0', 'uC1', 'uC2', 'uC3', 'uB0', 'uB1', 'uB2', 'uB3', 'uBlend', 'uMask', 'uSwirl', 'uLanes', 'uStars', 'uArt', 'uArtOn', 'uArtRect', 'uArtFade', 'uFlow', 'uWA', 'uWB', 'uOver', 'uGlow', 'uPoly', 'uPolyN']) U[n] = gl.getUniformLocation(prog, n);
   P = { prog, U }; G.progs.set(key, P); return P;
 }
-const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Still under reduced motion or performance mode (lib/perf-mode.js).
+const reduced = calmMotion;
 // Smoke moves slowly, so 30 frames a second looks the same as 60 for half the work.
 const FRAME = 1 / 30;
 function loop(t) {
@@ -568,6 +570,7 @@ function loop(t) {
   if (G.list.size && !reduced()) G.raf = requestAnimationFrame(loop);
 }
 const kick = () => { if (G && !G.raf && G.list.size && !reduced()) { G.last = 0; G.raf = requestAnimationFrame(loop); } };
+if (typeof addEventListener === 'function') addEventListener('perfmode', kick); // performance mode turned off: move again
 
 // glow (sig mode): true = a halo behind a scene signature's letters, 'outline' = a ring round its art.
 export function attachSmoke(el, styleId, { border = 6, radius = 14, speed = 1, amount = 1, maxDpr = 2, mode = 'border', sig = null,

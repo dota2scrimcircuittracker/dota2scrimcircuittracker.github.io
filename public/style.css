@@ -3517,6 +3517,11 @@ button.tour-next:hover:not(:disabled), button.tour-primary:hover:not(:disabled) 
 .cup-notice { width: min(320px, calc(100vw - 32px)); }
 .cup-notice em { font-style: normal; font-weight: 700; color: var(--accent); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }
 @keyframes tour-in { from { transform: translateY(16px); opacity: 0; } }
+.perf-notice { width: min(320px, calc(100vw - 32px)); }
+/* Performance mode (settings cog, lib/perf-mode.js): every animation runs straight to its end, once.
+   Looping backgrounds hold still, fade-ins show at once, and animationend still fires for code that waits
+   on it. Hover transitions stay: they run once and stop. */
+html.perf *, html.perf *::before, html.perf *::after { animation-duration: 1ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; }
 @media (max-width: 760px) {
   /* Phones: one slim bar across the bottom: the question and both buttons on a line. */
   .tour-invite { left: 8px; right: 8px; bottom: 8px; width: auto; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; }
