@@ -179,7 +179,8 @@ uniform vec2 uRes,uSize,uCard;uniform vec3 uC0,uC1,uC2,uC3,uB0,uB1,uB2,uB3;unifo
 float hash(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
   return mix(mix(hash(i),hash(i+vec2(1,0)),u.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),u.x),u.y);}
-float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){v+=a*noise(p);p=m*p;a*=.5;}return v;}
+uniform float uOctaves;
+float fbm(vec2 p){float v=0.,a=.5;mat2 m=mat2(1.6,1.2,-1.2,1.6);for(int i=0;i<5;i++){if(float(i)>=uOctaves)break;v+=a*noise(p);p=m*p;a*=.5;}return v;}
 vec3 paint(vec3 c0,vec3 c1,vec3 c2,vec3 c3,float den,float lit,float hi){
   vec3 col=mix(c0,c1,smoothstep(.2,.55,den));
   col=mix(col,c2,smoothstep(.45,.8,den)*(.35+.65*lit));
@@ -483,7 +484,8 @@ void main(){
 
 function compile(gl, type, src) {
   const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
-  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+  // Asking for the status waits for the compile; with background linking (ready()) the link status is read instead.
+  if (!G?.par && !gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
   return s;
 }
 
@@ -531,6 +533,7 @@ function shared() {
   const gl = c.getContext('webgl', { premultipliedAlpha: true, alpha: true, antialias: false });
   G = { c, gl, progs: new Map(), list: new Set(), raf: 0, last: 0 };
   if (!gl) return null;
+  G.par = gl.getExtension('KHR_parallel_shader_compile');
   G.buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, G.buf);
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
   gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
@@ -548,8 +551,20 @@ function program(look, mode, shape = false) {
   gl.attachShader(prog, compile(gl, gl.FRAGMENT_SHADER, FRAG.replace('precision highp float;\n',
     `precision highp float;\n#define uLook ${look.toFixed(1)}\n#define uMode ${mode.toFixed(1)}\n#define SHAPE ${shape ? 1 : 0}\n`)));
   gl.bindAttribLocation(prog, 0, 'a'); gl.linkProgram(prog);
+  P = { prog, U: null }; G.progs.set(key, P); return P;
+}
+// Is the program linked? Asking for a uniform waits for the link, which takes a quarter to a full second per
+// program on Windows (the browser turns the shader into Direct3D). Where the browser can link in the
+// background (KHR_parallel_shader_compile: Chrome; Firefox 148 had no such option in testing) the effect waits a few frames instead.
+function ready(P) {
+  if (P.U) return true;
+  const gl = G.gl, prog = P.prog;
+  if (P.failed || (G.par && !gl.getProgramParameter(prog, G.par.COMPLETION_STATUS_KHR))) return false;
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) { P.failed = true; console.warn('smoke shader', gl.getProgramInfoLog(prog)); return false; }
   const U = {}; for (const n of ['uRes', 'uSize', 'uCard', 'uDpr', 'uTime', 'uBorder', 'uRadius', 'uScale', 'uReach', 'uTurb', 'uRise', 'uDensity', 'uLight', 'uEmit', 'uFlash', 'uC0', 'uC1', 'uC2', 'uC3', 'uB0', 'uB1', 'uB2', 'uB3', 'uBlend', 'uMask', 'uSwirl', 'uLanes', 'uStars', 'uArt', 'uArtOn', 'uArtRect', 'uArtFade', 'uFlow', 'uWA', 'uWB', 'uOver', 'uGlow', 'uPoly', 'uPolyN']) U[n] = gl.getUniformLocation(prog, n);
-  P = { prog, U }; G.progs.set(key, P); return P;
+  // fbm's octave count is a uniform so the compiler doesn't unroll it (about 3x faster to build); always 5.
+  gl.useProgram(prog); gl.uniform1f(gl.getUniformLocation(prog, 'uOctaves'), 5);
+  P.U = U; return true;
 }
 // Still under reduced motion or performance mode (lib/perf-mode.js).
 const reduced = calmMotion;
@@ -582,7 +597,7 @@ export function attachSmoke(el, styleId, { border = 6, radius = 14, speed = 1, a
   const base = typeof styleId === 'object' ? styleId : ALL[styleId]; if (!base) throw new Error(`No smoke style ${styleId}`);
   const PAD = pad;
   if (!shared()) return null;
-  const gl = G.gl, P = program(LOOK[base.look] ?? 0, MODES[mode] ?? 0, !!shape), U = P.U;
+  const gl = G.gl, P = program(LOOK[base.look] ?? 0, MODES[mode] ?? 0, !!shape);
   const cols = base.colors.map(rgb), colsB = (base.colorsB ?? base.colors).map(rgb);
   const c = document.createElement('canvas'); c.className = 'smoke-canvas';
   const place = (k) => { const o = PAD * k; Object.assign(c.style, { left: `-${o}px`, top: `-${o}px`, width: `calc(100% + ${o * 2}px)`, height: `calc(100% + ${o * 2}px)` }); };
@@ -628,6 +643,8 @@ export function attachSmoke(el, styleId, { border = 6, radius = 14, speed = 1, a
     if (!W || !H) it.size(); // started while hidden (a collapsed page, a background tab)
     if (stopped || !W || !H || gl.isContextLost()) return;
     const v = base, k = opts.unit, w = c.clientWidth / k, h = c.clientHeight / k;
+    if (!ready(P)) { if (reduced() && !P.failed) setTimeout(it.draw, 50); return; } // still linking: a still frame tries again shortly
+    const U = P.U;
     gl.useProgram(P.prog);
     gl.viewport(0, 0, W, H); gl.scissor(0, 0, W, H);
     gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, artTex); gl.uniform1i(U.uArt, 1);
