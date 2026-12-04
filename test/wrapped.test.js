@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { withDerived } from "../public/lib/stats.js";
-import { seasonGames, seasonAwards, playerWrapped, leadChanges, overachievers, nemesisOf, validCard, targetedBans, heroPlays, byPlayer, seasonResults, deadTimeOf, biggestHitOf, highlightsOf, personalityOf, TRAITS, PERSONALITY_NAMES, UNNAMED_PAIRS, leaguePersonalities, PERSONALITY_CAP, medalStars, seriesCloseness, leadSwings } from "../public/lib/wrapped.js";
+import { seasonGames, seasonAwards, playerWrapped, leadChanges, overachievers, nemesisOf, validCard, targetedBans, heroPlays, byPlayer, seasonResults, deadTimeOf, biggestHitOf, highlightsOf, rampagesOf, personalityOf, TRAITS, PERSONALITY_NAMES, UNNAMED_PAIRS, leaguePersonalities, PERSONALITY_CAP, medalStars, seriesCloseness, leadSwings } from "../public/lib/wrapped.js";
 
 // A game: a's five are players a1..a5 on heroes ha1..ha5 (b likewise); winner "a" or "b".
 let gid = 0;
@@ -306,4 +306,12 @@ test("nemesis strip lists every game against it, oldest first, with their hero a
   const games = [g("b", 3, "lina"), g("a", 2, "kez"), g("b", 1, "puck"), g("b", 4, "kez")];
   const x = playerWrapped(games, "a1").nemesisMore;
   assert.deepEqual(x.strip.map((s) => [s.hero, s.won]), [["puck", false], ["kez", true], ["lina", false], ["kez", false]]);
+});
+
+test("rampagesOf counts rampages, most first; null with none", () => {
+  const row = (id, t, multi) => ({ m: { id, start_time: t }, p: { multi } });
+  assert.equal(rampagesOf([row("1", 1, [2, 1, 0, 0]), row("2", 2, null)]), null);
+  const r = rampagesOf([row("1", 1, [0, 0, 1, 1]), row("2", 2, [0, 0, 0, 2]), row("3", 3, [0, 0, 0, 1]), row("4", 4, [3, 0, 0, 0])]);
+  assert.equal(r.total, 4);
+  assert.deepEqual(r.list.map((x) => [x.m.id, x.n]), [["2", 2], ["3", 1], ["1", 1]]);
 });

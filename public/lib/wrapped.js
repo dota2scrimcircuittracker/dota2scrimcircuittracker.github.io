@@ -117,6 +117,7 @@ export function playerWrapped(games, key, { cuts = null, awards = [], results = 
     dead: deadTimeOf(rows),
     hit: biggestHitOf(rows),
     highlights: highlightsOf(rows),
+    rampages: rampagesOf(rows),
     personality: personalityOf(players, me),
     ...phasesOf(rows, results),
     // The new version's extras (pages/wrapped.js, FAV_WALLS): Fav's feedback, 2026-11-24.
@@ -230,6 +231,15 @@ export function highlightsOf(rows) {
     if (p.first_blood === 1) firstBloods++;
   }
   return { games: xs.length, multi, streak, firstBloods };
+}
+
+// Rampages in rows [{ m, p }]: { total, list: [{ m, p, n }] } with the games that had one, most
+// first, then latest first. Null with none, so no slide shows.
+export function rampagesOf(rows) {
+  const list = rows.filter(({ p }) => Array.isArray(p.multi) && p.multi[3] > 0).map(({ m, p }) => ({ m, p, n: p.multi[3] }));
+  if (!list.length) return null;
+  list.sort((a, b) => b.n - a.n || (b.m.start_time ?? 0) - (a.m.start_time ?? 0));
+  return { total: list.reduce((t, x) => t + x.n, 0), list };
 }
 
 // Dota personalities: how a player plays, from where they rank among players with MIN_GAMES on

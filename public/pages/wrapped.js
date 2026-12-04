@@ -6,7 +6,7 @@ import { app, wrappedSrcData, esc, pageHead, playerLink, teamLink, heroLink, fmt
 import { loadNicknames, nicknameOf, readableName } from "../lib/nicknames.js";
 import { hasDetails, playerKey, mainAccount } from "../lib/stats.js";
 import { laneCuts, LANE_GROUPS } from "../lib/lanes.js";
-import { seasonGames, seasonAwards, playerWrapped, byPlayer, PLAYER_CARDS, MIN_GAMES, seasonOver, seasonResults, mergeResults, leaguePersonalities, mainTeamOf, rankedRecords, rankedSplit, MIN_RANKED } from "../lib/wrapped.js";
+import { seasonGames, seasonAwards, playerWrapped, byPlayer, PLAYER_CARDS, MIN_GAMES, seasonOver, seasonResults, mergeResults, leaguePersonalities, mainTeamOf, rankedRecords, rankedSplit, MIN_RANKED, rampagesOf } from "../lib/wrapped.js";
 import { heroImg, HERO_META } from "../lib/hero-meta.js";
 import { heroArt } from "../lib/hero-art.js";
 import { screenArt, cardArtwork } from "../lib/card-art.js";
@@ -254,6 +254,7 @@ function playerCards(src, w, scope = { name: leagueName(src), league: false }) {
   const clip = !scope.league && !src.past && clipOf(w.key);
   if (clip) add({ key: "clip", tone: 4, ...(w.clipHero ? { hero: w.clipHero, fixed: true } : { hero: null }), kicker: `${pn}'s top play`, body: clipHtml(clip) });
   if (!scope.league) { const c = highlightsCard(w, pn, !more.early); if (c) add(c); }
+  if (!scope.league) { const c = rampageCard(src, w.rampages, `${pn}'s rampages`, "rampages"); if (c) add(c); }
   if (!scope.league) for (const c of [earlyMore(more.early, pn, field), fightMore(more.fight, pn, field)]) if (c) add(c);
   if (!scope.league && w.playoffs) add(playoffsCard(src, w));
   if (!scope.league) { const c = clutchMore(more.clutch, pn); if (c) add(c); }
@@ -419,7 +420,17 @@ function highlightsCard(w, pn, fb = true) {
   if (topI < 0 && h.streak < 3 && !fbs) return null;
   const head = topI >= 0 ? big(fmt(h.multi[topI]), `${MULTI[topI].toLowerCase()}${h.multi[topI] === 1 ? "" : "s"}`) : h.streak >= 3 ? big(esc(streakName(h.streak))) : big(fmt(fbs), fbs === 1 ? "first blood" : "first bloods");
   return { key: "highlights", tone: 6, pick: [], kicker: `${pn}'s highlight reel`,
-    body: `${head}${stats(["Doubles", "Triples", "Ultras", "Rampages"].map((label, i) => [label, fmt(h.multi[i])]))}${h.streak >= 3 ? line(`Longest streak: ${gold(esc(streakName(h.streak)))} (${h.streak === 10 ? "10+" : h.streak} kills without dying)`) : ""}${fbs ? line(`Drew first blood ${gold(plural(fbs, "time"))}`) : ""}` };
+    body: `${head}${stats(["Doubles", "Triples", "Ultras", "Rampages"].map((label, i) => (i === 3 && !h.multi[3] ? null : [label, fmt(h.multi[i])])))}${h.streak >= 3 ? line(`Longest streak: ${gold(esc(streakName(h.streak)))} (${h.streak === 10 ? "10+" : h.streak} kills without dying)`) : ""}${fbs ? line(`Drew first blood ${gold(plural(fbs, "time"))}`) : ""}` };
+}
+// Rampage counter: how many, and each game with one. r: rampagesOf (lib/wrapped.js); null → no slide.
+// who: name the player on each row (team and league Wrapped), else the hero.
+function rampageCard(src, r, kicker, key, who = false) {
+  if (!r) return null;
+  const shown = r.list.slice(0, 5).map((x) => ({ ...x, hero: x.p.hero })), opp = (x) => esc(x.p.team === "a" ? x.m.team_b : x.m.team_a);
+  return { key, tone: 6, ...(who ? { hero: shown[0].p.hero, fixed: true } : { pick: shown.map((x) => x.p.hero) }), kicker,
+    body: `${big(fmt(r.total), r.total === 1 ? "rampage" : "rampages")}${heroRows(src, shown, (x) => (x.n > 1 ? `×${x.n}` : ""),
+      (x) => `${who ? `${heroLink(src, x.p.hero)} · ` : ""}vs ${opp(x)} · <a href="${src.root}/game/${esc(x.m.id)}">game</a>`,
+      who ? (x) => playerLink(src, x.p) : undefined)}${r.list.length > shown.length ? line(`and ${plural(r.list.length - shown.length, "more game")}`) : ""}` };
 }
 // Time spent dead, with something it'd have covered.
 const hm = (s) => { const t = Math.round(s / 60), h = Math.floor(t / 60), m = t % 60; return h ? `${h}<small>h</small> ${m}<small>m</small>` : `${m}<small>m</small>`; };
@@ -1333,7 +1344,7 @@ const localNote = (names) => (names.length ? `<p class="wr-local-note">${isLocal
 const CATEGORY_OF = {
   intro: "Season", finish: "Season",
   heroes: "Heroes", bans: "Heroes", "m-items": "Heroes", nemesis: "Heroes",
-  signature: "Fighting", best: "Fighting", highlights: "Fighting", "m-early": "Fighting", "m-fight": "Fighting", hit: "Fighting", clip: "Fighting",
+  signature: "Fighting", best: "Fighting", highlights: "Fighting", rampages: "Fighting", "m-early": "Fighting", "m-fight": "Fighting", hit: "Fighting", clip: "Fighting",
   rating: "Form", playoffs: "Form", "m-clutch": "Form", lane: "Form", "m-farm": "Form", "m-assists": "Form", mvps: "Form",
   "m-vision": "Around the map", "m-map": "Around the map", "m-siege": "Around the map",
   dead: "Personality", "m-hands": "Personality", personality: "Personality",
@@ -1342,12 +1353,12 @@ const CATEGORY_OF = {
 };
 const CATEGORIES = ["Season", "Heroes", "Fighting", "Form", "Around the map", "Personality", "Performance", "Summary"];
 const RAIL_LABEL = { intro: "Their season", finish: "Team result", heroes: "Top heroes", bans: "Banned against", "m-items": "Item race", nemesis: "Nemesis",
-  signature: "Signature", best: "Best game", highlights: "Highlight reel", "m-early": "Most active time", "m-fight": "In the fight", hit: "Biggest hit", clip: "Top play",
+  signature: "Signature", best: "Best game", highlights: "Highlight reel", rampages: "Rampages", "m-early": "Most active time", "m-fight": "In the fight", hit: "Biggest hit", clip: "Top play",
   rating: "Season in one line", playoffs: "Playoffs", "m-clutch": "Comeback", lane: "Laning", "m-farm": "Last hits", "m-assists": "Assists", mvps: "MVPs",
   "m-vision": "Vision", "m-map": "The work nobody sees", "m-siege": "Siege mode",
   dead: "Time in the grey", "m-hands": "Hands and mouth", personality: "Personality",
   "perf-team": "In the team", "perf-division": "In the division", "perf-league": "Across AD2L", summary: "Summary", end: "That's a wrap",
-  "t-record": "The record", "t-series": "Series of the season", "t-ranked": "Ranked season", "t-heroes": "Heroes", "t-map": "The work nobody sees", showdown: "Division showdown" };
+  "t-record": "The record", "t-series": "Series of the season", "t-ranked": "Ranked season", "t-heroes": "Heroes", "t-rampages": "Rampages", "rampages-div": "Rampages", "rampages-all": "Rampages", "t-map": "The work nobody sees", showdown: "Division showdown" };
 const plainText = (s) => String(s).replace(/<[^>]*>/g, "");
 // Leaderboards and cup slides sit under a part already named for their scope: drop "AD2L · ".
 const railLabel = (c) => (RAIL_LABEL[c.key] && inWords(RAIL_LABEL[c.key])) ?? c.rail ?? (c.key.startsWith("award:") ? plainText(c.kicker).replace(/^.* won /, "") : /^(board-|cup-)/.test(c.key) ? plainText(c.kicker).replace(/^.*? · /, "") : plainText(c.kicker));
@@ -2053,6 +2064,8 @@ async function renderTeamWrapped(src, id) {
   const tm = FAV_WALLS && teamMapOf(new Map(div.d.teams.map((x) => [x.id, teamGames(div.games, x.id)])), id);
   if (tm) played.push({ key: "t-map", tone: 5, hero: null, sig: tm.top?.[1] ? tm.top[0] : null, kicker: "The work nobody sees",
     body: `${big(tm.stacks.toFixed(1), "stacks a game")}${line(`Camps stacked by the five of you, every game.${tm.top?.[1] ? ` Most by ${esc(tm.top[0])} (${tm.top[1]}).` : ""}`)}${stats([["Runes a game", tm.runes.toFixed(1)], ["Smoke kills a game", tm.smoke.toFixed(1)]])}${chips([`#${tm.ranks.stacks.rank} of ${tm.ranks.stacks.of} for stacks`, `#${tm.ranks.runes.rank} of ${tm.ranks.runes.of} for runes`])}` });
+  const ramp = rampageCard(src, rampagesOf(teamGames(div.games, id).flatMap(({ m, side }) => (m.players ?? []).filter((p) => p.team === side).map((p) => ({ m, p })))), "Your rampages", "t-rampages", true);
+  if (ramp) played.push(ramp);
   part("How you played", "Vision, fights, timing, objectives", played);
   const top = t.heroes.map((h) => h.hero);
   mountStory(box, {
@@ -2197,6 +2210,8 @@ export async function renderWrapped(src, who = null) {
 }
 
 // The season review of one league (#/<division>/wrapped/review): its awards as a story.
+// Every player row of some games: [{ m, p }].
+const allRows = (games) => games.flatMap((m) => (m.players ?? []).map((p) => ({ m, p })));
 async function renderReview(src) {
   const season = seasonOf(src);
   footSeason = season;
@@ -2221,7 +2236,7 @@ async function renderReview(src) {
     return [{ label: `${scope} · ${inWords("Season averages")}`, cards: bs.filter((b) => !b.one).map((b) => b.card) }, { label: `${scope} · In one game`, cards: bs.filter((b) => b.one).map((b) => b.card) }].filter((x) => x.cards.length);
   };
   if (divShown) {
-    parts.push({ n: 1, label: `${dname} awards`, cards: [partCard(1, `${dname} awards`, `${plural(div.games.length, "game")} ${src.mini ? "in the mini" : "this season"}`), ...awardsOf(src, div)] });
+    parts.push({ n: 1, label: `${dname} awards`, cards: [partCard(1, `${dname} awards`, `${plural(div.games.length, "game")} ${src.mini ? "in the mini" : "this season"}`), ...awardsOf(src, div), rampageCard(src, rampagesOf(allRows(div.games)), `Rampages in ${esc(dname)}`, "rampages-div", true)].filter(Boolean) });
     const dd = leagueDraftCards(src, leagueDraftOf(div.games, { heroCount: HERO_META.length }), dname);
     if (dd.length) parts.push({ n: parts.length + 1, label: `${dname} drafts`, cards: [partCard(parts.length + 1, `${dname} drafts`, "Bans, picks and the meta"), ...dd] });
     for (const x of boardParts(src, div, dname)) parts.push({ n: parts.length + 1, ...x });
@@ -2229,7 +2244,7 @@ async function renderReview(src) {
   // A division's review stops at its own awards: AD2L's are their own review (#/wrapped/review).
   if (src.all && leagueShown) {
     const showdown = FAV_WALLS && showdownCard(await allDivisions().then(divisionShowdown).catch((e) => (console.warn("division showdown unavailable", e), null)), null);
-    parts.push({ n: parts.length + 1, label: "AD2L awards", cards: [partCard(parts.length + 1, "AD2L awards", `${plural(all.games.length, "game")} in every division`), ...awardsOf(SOURCES.all, all), showdown].filter(Boolean) });
+    parts.push({ n: parts.length + 1, label: "AD2L awards", cards: [partCard(parts.length + 1, "AD2L awards", `${plural(all.games.length, "game")} in every division`), ...awardsOf(SOURCES.all, all), showdown, rampageCard(SOURCES.all, rampagesOf(allRows(all.games)), "Rampages across AD2L", "rampages-all", true)].filter(Boolean) });
     const divDrafts = await Promise.all(DIVISIONS_LIST.map((x) => wrappedData(SOURCES[x.key]).then((w) => ({ name: x.name, d: leagueDraftOf(w.games) })).catch(() => null)));
     const dd = leagueDraftCards(SOURCES.all, leagueDraftOf(all.games, { heroCount: HERO_META.length }), "AD2L", [...divDrafts].reverse().filter(Boolean));
     if (dd.length) parts.push({ n: parts.length + 1, label: "AD2L drafts", cards: [partCard(parts.length + 1, "AD2L drafts", "Bans, picks and the meta across every division"), ...dd] });
