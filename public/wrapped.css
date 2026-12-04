@@ -308,6 +308,14 @@
 .wr-tile-locked .wr-tile-state { color: #c2b8aa; }
 @media (prefers-reduced-motion: reduce) { .wr-tile, .wr-tile-art { transition: none; } .wr-tile:hover, .wr-tile:hover .wr-tile-art { transform: none; } }
 .wr-pin-msg { margin: 0; min-height: 1.2em; color: var(--dust); font-size: .85rem; }
+/* The Video button's length slider (pages/wrapped.js mountStory). */
+.wr-vid-opts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; color: var(--dust); font-size: .85rem; }
+.wr-vid-opts[hidden] { display: none; }
+.wr-vid-opts label { display: inline-flex; align-items: center; gap: 8px; }
+.wr-vid-opts input[type="range"] { width: 160px; accent-color: #e8b64c; }
+.wr-vid-opts output { min-width: 3ch; color: #efe7da; font-variant-numeric: tabular-nums; }
+.wr-vid-opts .wr-pin { background: #efe7da; color: #111; }
+.wr-vid-opts [data-vid-go] { background: #e8b64c; }
 
 /* The pinned card on a profile: a small card beside the head. */
 .wr-pinned { width: min(260px, 100%); margin: 12px 0; }

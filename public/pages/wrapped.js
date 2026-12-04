@@ -37,6 +37,7 @@ import { itemImg, itemName } from "../lib/items.js";
 import { signatureHtml } from "../lib/signatures.js";
 import { DEFAULT_EQUIPMENT } from "../lib/cosmetics-catalog.js";
 import { slideMs, highlightCards, resumeKey, resumeAt, lowData } from "../lib/story-player.js";
+import { canRecord, slideVideo, slideCycles, seamlessSeconds, loopPlan, MIN_SECONDS, MAX_SECONDS, DEFAULT_SECONDS } from "../lib/slide-video.js";
 
 // The page's styles live in their own file, added once on first use.
 function addStyles() {
@@ -1407,6 +1408,11 @@ function mountStory(root, { title, railTitle, opening, parts, ending, pins = nul
         </div>
       </div>
       <p class="wr-pin-msg" role="status"></p>
+      <div class="wr-vid-opts" hidden>
+        <label>Length <input type="range" min="${MIN_SECONDS}" max="${MAX_SECONDS}" step="1" value="${DEFAULT_SECONDS}" data-vid-len> <output>${DEFAULT_SECONDS} s</output></label>
+        <button type="button" class="wr-pin" data-vid-go>Download video</button>
+        <button type="button" class="wr-pin" data-vid-cancel>Cancel</button>
+      </div>
     </div>`;
   let pinned = pins?.pinned ?? null;
   const pinnable = (c) => !!pins?.own && !!c.div && (PLAYER_CARDS.includes(c.key) || c.key.startsWith("award:"));
@@ -1465,7 +1471,7 @@ function mountStory(root, { title, railTitle, opening, parts, ending, pins = nul
     if (opened) offer = null;
     const resumeBtn = offer != null && at === 0 ? `<button type="button" class="wr-resume" data-resume>Continue from card ${offer + 1} ›</button>` : "";
     const modeBtn = mode ? `<button type="button" class="wr-share wr-modebtn" data-mode>${mode.label}</button>` : "";
-    stage.innerHTML = cardHtml(cards[at], { pin: resumeBtn + modeBtn + (share ? '<button type="button" class="wr-share" data-share>Share</button>' : "") + '<button type="button" class="wr-share wr-shot" data-shot>Image</button>' + postBtn(cards[at]) + pinBtn(cards[at]), index: at });
+    stage.innerHTML = cardHtml(cards[at], { pin: resumeBtn + modeBtn + (share ? '<button type="button" class="wr-share" data-share>Share</button>' : "") + '<button type="button" class="wr-share wr-shot" data-shot>Image</button>' + (canRecord() ? '<button type="button" class="wr-share wr-shot" data-video>Video</button>' : "") + postBtn(cards[at]) + pinBtn(cards[at]), index: at });
     fillPlayerCard(stage, cards[at]);
     // Screen readers hear the kicker and the big line, not the whole card (the stage isn't live).
     // Read before countUp, which starts the numbers at 0.
@@ -1589,6 +1595,48 @@ function mountStory(root, { title, railTitle, opening, parts, ending, pins = nul
       if (navigator.share && matchMedia("(pointer: coarse)").matches) await navigator.share({ title: share.title, url });
       else { await navigator.clipboard.writeText(url); msg.textContent = "Link to this slide copied. It shows this Wrapped's card when you post it."; }
     } catch (err) { if (err?.name !== "AbortError") msg.textContent = `Copy this link: ${url}`; }
+    holds.delete("busy");
+  });
+  // Video: the slide as a looping MP4 (lib/slide-video.js), without its Fantasy card (too slow to
+  // draw frame by frame). The button opens a length slider; Download makes it. The slider starts at
+  // the shortest length that loops seamlessly and says whether the chosen one does or crossfades.
+  // Made in the page, in any browser, in about the clip's own length (lib/slide-layers.js).
+  // Phones: the share sheet with the video attached. Elsewhere: downloaded (a clipboard
+  // can't hold a video).
+  const vidOpts = root.querySelector(".wr-vid-opts"), vidLen = vidOpts.querySelector("[data-vid-len]"), vidOut = vidOpts.querySelector("output");
+  const VID_SKIP = ".wr-pin, .wr-share, .wr-switch, .wr-resume, .wr-pc";
+  let cycles = [];
+  const showLen = () => { vidOut.textContent = `${vidLen.value} s · ${loopPlan(cycles, vidLen.value * 1000, 30).seamless ? "loops seamlessly" : "crossfades to loop"}`; };
+  vidLen.addEventListener("input", showLen);
+  stage.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-video]")) return;
+    e.stopPropagation();
+    cycles = slideCycles(stage.querySelector(".wr-card"), VID_SKIP);
+    vidLen.value = String(seamlessSeconds(cycles) ?? DEFAULT_SECONDS);
+    showLen();
+    vidOpts.hidden = !vidOpts.hidden;
+    if (vidOpts.hidden) holds.delete("video"); else { holds.add("video"); msg.textContent = ""; vidOpts.scrollIntoView({ block: "nearest" }); }
+  });
+  vidOpts.querySelector("[data-vid-cancel]").addEventListener("click", () => { vidOpts.hidden = true; holds.delete("video"); });
+  vidOpts.querySelector("[data-vid-go]").addEventListener("click", async (e) => {
+    const go = e.currentTarget, card = stage.querySelector(".wr-card"), btn = stage.querySelector("[data-video]");
+    const seconds = Number(vidLen.value), name = `wrapped-slide-${at + 1}.mp4`;
+    go.disabled = vidLen.disabled = true; if (btn) btn.disabled = true;
+    msg.textContent = "Making the video…"; holds.add("busy");
+    try {
+      const blob = await slideVideo(card, { seconds, skip: VID_SKIP, onProgress: (p) => { msg.textContent = `Making the video… ${Math.round(p * 100)}%`; } });
+      const file = new File([blob], name, { type: "video/mp4" });
+      vidOpts.hidden = true; holds.delete("video");
+      if (matchMedia("(pointer: coarse)").matches && navigator.canShare?.({ files: [file] })) {
+        try { await navigator.share({ files: [file], title: share?.title ?? title }); msg.textContent = ""; }
+        catch (err) { if (err?.name !== "AbortError") throw err; msg.textContent = ""; }
+      } else {
+        const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: name });
+        a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        msg.textContent = "Slide video downloaded.";
+      }
+    } catch (err) { msg.textContent = `Couldn't make the video (${err.message}).`; }
+    go.disabled = vidLen.disabled = false; if (btn) btn.disabled = false;
     holds.delete("busy");
   });
   // Image: the slide on screen as a picture. Phones: the share sheet with the picture attached.
