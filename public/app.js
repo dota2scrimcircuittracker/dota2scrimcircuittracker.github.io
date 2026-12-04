@@ -553,7 +553,7 @@ function renderHub() {
     </div>
   </section>`;
 }
-// Behind the home page: two slow colour glows and a faint, tilted wall of hero art drifting by, faded
+// Behind the home page: two colour glows and a faint, tilted wall of hero art, held still, faded
 // out behind the cards (style.css .hub-bg). 18 heroes picked at random each visit, each shown twice
 // to fill the wall; a hero with no art file just drops out.
 function hubBackdrop() {

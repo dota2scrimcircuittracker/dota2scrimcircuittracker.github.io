@@ -582,28 +582,23 @@ h1 { font: 900 clamp(44px, 7vw, 84px)/.9 var(--display); text-transform: upperca
 .hub-group-body .hub-inner { background: linear-gradient(135deg, rgba(var(--bone-rgb), .1), rgba(var(--bone-rgb), .02)), var(--stone-2); }
 html.light .hub-group[open] .hub-group-body { background: rgba(255, 255, 255, .35); }
 
-/* Home page backdrop (app.js hubBackdrop): two colour glows drifting, and a faint tilted wall of
-   hero art sliding slowly past, faded out in the middle so the cards stay easy to read. */
+/* Home page backdrop (app.js hubBackdrop): two colour glows and a faint tilted wall of hero art, faded
+   out in the middle so the cards stay easy to read. Held still: drifting, they kept Firefox's renderer
+   at a third of a CPU core on a fast PC and pinned it on slower ones (Dec 2026). */
 .hub-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.hub-bg::before, .hub-bg::after { content: ""; position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: .2; animation: hub-orb 28s ease-in-out infinite alternate; }
+.hub-bg::before, .hub-bg::after { content: ""; position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: .2; }
 .hub-bg::before { top: -30vmax; left: -25vmax; background: radial-gradient(circle, #5aa9e6 0, #a58bff 30%, transparent 65%); }
-.hub-bg::after { bottom: -35vmax; right: -25vmax; background: radial-gradient(circle, #ff9a3c 0, #ef6b73 30%, transparent 65%); animation-delay: -14s; }
-/* The fade-out mask sits on a wrapper that never moves, and the wall has no filter: a masked,
-   filtered layer bigger than the screen was being re-composited on every frame of the drift. */
+.hub-bg::after { bottom: -35vmax; right: -25vmax; background: radial-gradient(circle, #ff9a3c 0, #ef6b73 30%, transparent 65%); }
 .hub-wall-mask { position: absolute; inset: 0; -webkit-mask-image: radial-gradient(ellipse 42% 48% at 50% 46%, transparent 35%, #000 100%); mask-image: radial-gradient(ellipse 42% 48% at 50% 46%, transparent 35%, #000 100%); }
 .hub-wall {
   position: absolute; inset: -25% -15%; display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; align-content: start;
-  transform: rotate(-9deg); opacity: .14; will-change: transform;
-  animation: hub-drift 120s linear infinite alternate;
+  transform: rotate(-9deg); opacity: .14;
 }
 .hub-wall img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
-@keyframes hub-drift { from { transform: rotate(-9deg) translate3d(0, 0, 0); } to { transform: rotate(-9deg) translate3d(-7%, -10%, 0); } }
-@keyframes hub-orb { to { transform: translate3d(14vmax, 10vmax, 0); } }
-.hub-bg::before, .hub-bg::after { will-change: transform; }
 html.light .hub-wall { opacity: .1; }
 html.light .hub-bg::before, html.light .hub-bg::after { opacity: .12; }
 @media (max-width: 560px) { .hub-wall { grid-template-columns: repeat(4, 1fr); gap: 8px; inset: -20% -40%; } }
-@media (prefers-reduced-motion: reduce) { .hub-wall, .hub-bg::before, .hub-bg::after { animation: none; } .hub-rows > .hub-all, .hub-group > summary, .hub-rows > .hub-all::before, .hub-group > summary::before { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .hub-rows > .hub-all, .hub-group > summary, .hub-rows > .hub-all::before, .hub-group > summary::before { transition: none; } }
 .page-head p { max-width: 68ch; color: var(--dust); margin: 14px 0 0; }
 h2 {
   font: 800 22px/1 var(--display); text-transform: uppercase; letter-spacing: .06em;

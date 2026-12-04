@@ -13,8 +13,8 @@ and change it: [maintaining.md](maintaining.md).
   (`/#/wrapped`, gold: its own page outside any league, with a Season row (S48, S47) and a Mini row of chips
   at the top (`?w=now|s47|<mini key>`); the player and team finders and the review tiles below follow the pick, with your own Wrapped and your team's first if you played in it; a league's bare `/wrapped` forwards there); Gallery; Scrim League last. Cards glow in their colour and a sheen
   sweeps across on hover. Behind it (`app.js` hubBackdrop): two slow colour glows and a faint,
-  tilted wall of hero art (18 random heroes each visit, from `img/hero-art/`) drifting past,
-  faded out in the middle; still for visitors who turn motion off. Phones show two league cards a row.
+  tilted wall of hero art (18 random heroes each visit, from `img/hero-art/`), held still,
+  faded out in the middle (moving, it kept Firefox's renderer busy). Phones show two league cards a row.
 - **League menu** — the same waterfall: Scrim League, then AD2L Season 48 (divisions, All
   divisions) AD2L Minis (Spring 2026 … Spring 2024) and AD2L Season 47, each a folding group. Only the group
   holding the league you're in is open (the current season on the scrims); any other unfolds.

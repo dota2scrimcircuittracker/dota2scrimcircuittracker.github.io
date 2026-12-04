@@ -2403,10 +2403,10 @@ async function renderPastHub(scope) {
 const htmlNode = (html) => { const t = document.createElement("template"); t.innerHTML = html.trim(); return t.content.firstElementChild; };
 
 // The backdrop behind the hub and every Wrapped story: a tilted wall of hero art (img/hero-art/),
-// rows drifting in turn, dimmed so what's over it stays readable. A fresh shuffle of every hero
+// held still (wrapped.css), dimmed so what's over it stays readable. A fresh shuffle of every hero
 // each visit, 12 different heroes a row (5 rows, 60 of the 127), so no row shows the same hero twice
 // on screen. Added once the page has drawn and fetched at low priority, so it never holds the page
-// up; lazy, so heroes still off screen wait until they drift in. Still where motion is turned down.
+// up; lazy, so heroes off screen never load.
 function addCollage(host) {
   if (!host || host.querySelector(":scope > .wr-collage")) return;
   const pool = WALL_HEROES.slice();
@@ -2415,9 +2415,8 @@ function addCollage(host) {
   const urls = pool.map((h) => new URL(`../${heroArt(h).src.replace("img/hero-art/", "img/hero-art-bg/")}`, import.meta.url).href);
   if (urls.length < 12) return;
   const per = 12, rows = Array.from({ length: 5 }, (_, r) => Array.from({ length: per }, (_, i) => urls[(r * per + i) % urls.length]));
-  // Each row twice over, so its drift loops without a gap (the copy is the same files, already loaded).
   const img = (u) => `<img src="${esc(u)}" alt="" loading="lazy" decoding="async" fetchpriority="low">`;
-  const row = (r, i) => `<div class="wr-collage-row${i % 2 ? " is-rev" : ""}">${[...r, ...r].map(img).join("")}</div>`;
+  const row = (r, i) => `<div class="wr-collage-row${i % 2 ? " is-rev" : ""}">${r.map(img).join("")}</div>`;
   const draw = () => { if (host.isConnected && !host.querySelector(":scope > .wr-collage")) host.insertAdjacentHTML("afterbegin", `<div class="wr-collage" aria-hidden="true"><div class="wr-collage-wall">${rows.map(row).join("")}</div></div>`); };
   (window.requestIdleCallback ?? ((fn) => setTimeout(fn, 200)))(draw, { timeout: 1500 });
 }

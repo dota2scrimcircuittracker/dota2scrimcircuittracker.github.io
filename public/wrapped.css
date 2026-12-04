@@ -243,15 +243,15 @@
 @keyframes wr-collage-in { from { opacity: 0; } }
 .wr-collage-wall { position: absolute; inset: -25% -20%; display: grid; grid-auto-rows: 1fr; gap: 14px; transform: rotate(-8deg);
   opacity: .55; }
-.wr-collage-row { display: flex; gap: 14px; width: max-content; filter: brightness(.42) saturate(.85); animation: wr-collage-drift 180s linear infinite; }
-.wr-collage-row.is-rev { animation-direction: reverse; animation-duration: 220s; }
+/* Held still, like the home page's wall (style.css .hub-bg): drifting rows kept Firefox's renderer busy. */
+.wr-collage-row { display: flex; gap: 14px; width: max-content; filter: brightness(.42) saturate(.85); }
+.wr-collage-row.is-rev { margin-left: -170px; } /* every other row offset half a tile, as a brick wall */
 .wr-collage-row img { width: 340px; height: 100%; min-height: 200px; object-fit: cover; border-radius: 14px; }
 /* Dark in the middle where the tiles sit, the art showing at the edges; fades into the page at the bottom. */
 .wr-collage::after { content: ""; position: absolute; inset: 0;
   background: radial-gradient(ellipse 55% 60% at 50% 50%, rgba(12, 11, 10, .88), rgba(12, 11, 10, .45) 70%, rgba(12, 11, 10, .2)),
     linear-gradient(180deg, rgba(12, 11, 10, .55), transparent 25%, transparent 75%, rgba(12, 11, 10, .8)); }
-@keyframes wr-collage-drift { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .wr-collage, .wr-collage-row { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .wr-collage { animation: none; } }
 .wr-hub { display: grid; gap: 12px; justify-items: center; padding: 0 0 24px; }
 /* Each season's tiles under its own heading (S48, S47, Minis). */
 .wr-hub-season { width: var(--hub-w, min(1100px, 100%)); margin: 6px 0 -4px; padding-bottom: 4px; border-bottom: 1px solid var(--seam-2); font: 700 .8rem var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
@@ -583,7 +583,7 @@ body:has(.wr-full) { overflow: hidden; }
    lettering go, the signature holds still, backgrounds, the collage and slide borders stop moving (the wall still fades in). */
 html.wr-lite .wr-finish, html.wr-lite .wr-sig canvas { display: none; }
 html.wr-lite .wr-sig *, html.wr-lite .wr-sig *::before, html.wr-lite .wr-sig *::after { animation: none !important; }
-html.wr-lite .wr-wall, html.wr-lite .wr-collage-row { animation: none !important; }
+html.wr-lite .wr-wall { animation: none !important; }
 /* Animated slide borders stay drawn, frozen. */
 html.wr-lite .wr-border *, html.wr-lite .wr-border *::before, html.wr-lite .wr-border *::after { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: no-preference) {
