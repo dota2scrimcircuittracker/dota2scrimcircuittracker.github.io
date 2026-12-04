@@ -119,7 +119,8 @@ and change it: [maintaining.md](maintaining.md).
 - **Breadcrumbs and titles** — player, hero, team and game pages show league › list › page; the
   browser tab names the page first ("Players · AD2L S48 Warrior").
 - **Guided tour** ("New here?" in the footer) — tours AD2L divisions only: its first stop waits
-  for you to pick one (Scrim League is hidden). Pause it and the button reads Resume. Spec:
+  for you to pick one (Scrim League is hidden). Its last basic stop opens the League menu on the
+  Minis and past seasons. Pause it and the button reads Resume. Spec:
   `docs/superpowers/specs/2026-09-29-guided-tour-design.md`.
 - **Feedback** (footer, and Tools in the nav) — anyone can mark up the site and say what they'd change: Snip (drag a
   box), Click (pick an element), Draw, and Use site (browse to another page). Every mark asks for

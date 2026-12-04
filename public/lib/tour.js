@@ -70,6 +70,9 @@ const CORE = [
     enter: async (t) => {
       document.body.classList.add("tour-pick");
       const hub = document.querySelector("#app .hub-season");
+      // The home page folds the seasons into groups ("AD2L Seasons" > "Now playing"): open them,
+      // or the box points at a closed fold.
+      for (let d = hub?.closest("details"); d; d = d.parentElement.closest("details")) d.open = true;
       if (visible(hub)) return hub;
       const btn = document.getElementById("league-btn");
       if (document.getElementById("league-menu").hidden) await t.click(btn);
@@ -170,6 +173,28 @@ const CORE = [
       input.value = ""; input.dispatchEvent(new Event("input"));
       input.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
       input.blur();
+    },
+  },
+  {
+    title: "Minis and past seasons",
+    text: "The League menu also holds the AD2L Minis (draft tournaments, and sign-ups for the next one) and finished seasons. Each has the same pages: standings, games, players and heroes, and a mini also has its auction Draft. The home page lists them too.",
+    // The menu opens only the group you're in: fold the current season, unfold Minis and the
+    // past seasons, and box them (the menu scrolls, so bring them into view).
+    enter: async (t) => {
+      const menu = document.getElementById("league-menu");
+      if (menu.hidden) await t.click(document.getElementById("league-btn"));
+      const [current, ...groups] = menu.querySelectorAll(".lm-group");
+      if (!groups.length) return null;
+      current.open = false;
+      groups.forEach((g) => (g.open = true));
+      groups[0].scrollIntoView({ block: "nearest" });
+      return groups;
+    },
+    leave: () => {
+      const m = document.getElementById("league-menu"); if (!m.hidden) document.getElementById("league-btn").click();
+      // Back to the menu's own folding: only the group holding this league open (app.js route).
+      const mine = m.querySelector("a.current")?.closest(".lm-group") ?? m.querySelector(".lm-group");
+      m.querySelectorAll(".lm-group").forEach((g) => (g.open = g === mine));
     },
   },
 ];
