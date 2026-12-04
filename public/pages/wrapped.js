@@ -158,11 +158,11 @@ export function seasonDone(src, d) {
   return seasonOver(d, { split: !!DIVISIONS[src.key]?.views && !src.view });
 }
 // load: how a division's file is read (Wrapped's copy; the notice reads what the page itself loads).
-// Fav, 2026-12-04: the All AD2L review stays closed after every final is played and reads
-// "Coming soon" until Fav releases it (set false then). The preview link and the dev server still open it.
+// Fav, 2026-12-04: the All AD2L review (#/wrapped/review) stays closed after every final is played
+// and reads "Coming soon" until Fav releases it (set false then). Player, team and division Wrapped
+// open as usual, a player's league-wide ranks included. The preview link and the dev server still open it.
 const ALL_HELD = true;
 async function unlocked(src, d, load = wrappedSrcData) {
-  if (src.all && ALL_HELD) return false;
   if (!src.all) return seasonDone(src, d);
   for (const k of Object.keys(DIVISIONS)) if (!seasonDone(SOURCES[k], await load(SOURCES[k]))) return false;
   return true;
@@ -2206,7 +2206,7 @@ async function renderReview(src) {
   let all = null, div = null;
   // A division's review shows its own awards only: it doesn't wait on every division's (All's review does).
   try { [all, div] = await Promise.all([src.all ? wrappedData(SOURCES.all) : null, src.all ? null : wrappedData(src)]); } catch (e) { app.innerHTML = `${pageHead(kicker, title)}${errorBox(e)}`; return; }
-  const divShown = !!div && (src.past || div.open || isLocal()), leagueShown = !!all && (all.open || canPreview());
+  const divShown = !!div && (src.past || div.open || isLocal()), leagueShown = !!all && ((all.open && !ALL_HELD) || canPreview());
   const dname = src.all ? null : leagueName(src);
   if (src.all ? !leagueShown : !divShown) {
     app.innerHTML = `${pageHead(kicker, title)}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">${src.all && ALL_HELD ? "Coming soon" : "Locked"}</p><h3>${src.all && ALL_HELD ? `The ${esc(season)} AD2L review is coming soon` : `The ${esc(season)} review opens when the season ends`}</h3><p>${dname ? `${dname}'s awards unlock once its grand final is played.` : ALL_HELD ? "Every division's grand final is played; the league-wide awards are on their way. Each division's review and every player's own Wrapped are open now." : "The league's awards unlock once every division's grand final is played. Every player's own Wrapped opens on their profile then too."}</p><p><a href="#/wrapped">Back to every Wrapped</a></p></div></section>`;
@@ -2244,7 +2244,7 @@ async function renderReview(src) {
   const myRecap = mine ? mine.replace("/player/", "/wrapped/") : null;
   fullPage("#/wrapped", "Every Wrapped", season).innerHTML = `<section class="wr-review"></section>`;
   mountStory(app.querySelector(".wr-review"), {
-    title, railTitle: esc(title), share: { url: pageUrl(src.all ? "#/wrapped/review" : `${src.root}/wrapped/review`), title: `${title} · ${src.all ? "AD2L" : `AD2L ${dname}`}` }, extra: localNote([divShown && !src.past && !div.open && dname, src.all && leagueShown && !all.open && "AD2L"].filter(Boolean)),
+    title, railTitle: esc(title), share: { url: pageUrl(src.all ? "#/wrapped/review" : `${src.root}/wrapped/review`), title: `${title} · ${src.all ? "AD2L" : `AD2L ${dname}`}` }, extra: localNote([divShown && !src.past && !div.open && dname, src.all && leagueShown && (!all.open || ALL_HELD) && "AD2L"].filter(Boolean)),
     opening: { key: "open", tone: 1, hero: null, ...(src.all ? { ad2l: true } : {}), kicker: `AD2L ${esc(src.past ? season : SEASON.long)}`, body: `${big("Wrapped")}${dname ? `${line(src.mini ? "The mini in review" : "The season in review")}${line(`${dname}'s awards.`)}` : ""}${line('<span class="wr-hint">Tap or press → to go on</span>')}` },
     parts: FAV_WALLS ? slideParts(parts) : parts,
     ending: { key: "end", tone: 5, hero: null, kicker: "That's a wrap", body: `${big(`GG, ${esc(season)}`)}${line(src.past ? '<a href="#/wrapped">Every Wrapped</a>' : myRecap ? `<a href="${myRecap}">Open your own Wrapped</a>` : "Every player's own Wrapped is on their profile. Sign in with Steam to find yours.")}` },
@@ -2486,5 +2486,6 @@ function wirePicker(pick, list, exact, part, miss) {
 export async function reviewOpen(src) {
   if (!src?.ad2l) return false;
   src = whole(src);
+  if (src.all && ALL_HELD) return false;
   return unlocked(src, await src.data(), (s) => s.data()).catch(() => false);
 }
