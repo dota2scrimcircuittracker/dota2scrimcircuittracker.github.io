@@ -158,7 +158,11 @@ export function seasonDone(src, d) {
   return seasonOver(d, { split: !!DIVISIONS[src.key]?.views && !src.view });
 }
 // load: how a division's file is read (Wrapped's copy; the notice reads what the page itself loads).
+// Fav, 2026-12-04: the All AD2L review stays closed after every final is played and reads
+// "Coming soon" until Fav releases it (set false then). The preview link and the dev server still open it.
+const ALL_HELD = true;
 async function unlocked(src, d, load = wrappedSrcData) {
+  if (src.all && ALL_HELD) return false;
   if (!src.all) return seasonDone(src, d);
   for (const k of Object.keys(DIVISIONS)) if (!seasonDone(SOURCES[k], await load(SOURCES[k]))) return false;
   return true;
@@ -1248,7 +1252,7 @@ const cameFrom = () => {
 const pageUrl = (route) => location.origin + addressOf(route);
 const shareUrl = (src, key) => `${location.origin}/${slugOf(DIVISIONS_LIST.find((d) => d.key === src.key) ?? { key: src.key })}/wrapped/${key}/`;
 const partCard = (n, label, sub) => ({ key: `part${n}`, tone: [3, 5, 6, 1][n - 1] ?? 4, hero: null, kicker: `Part ${n}`, body: `${big(label)}${sub ? line(sub) : ""}` });
-const lockedCard = (what) => ({ key: "locked", tone: 4, hero: null, kicker: "Coming soon", body: `${big("Not yet")}${line(`${what} unlock once every division's grand final is played.`)}` });
+const lockedCard = (what) => ({ key: "locked", tone: 4, hero: null, kicker: "Coming soon", body: `${big("Not yet")}${line(ALL_HELD ? `${what} are coming soon.` : `${what} unlock once every division's grand final is played.`)}` });
 const awardsOf = (s, d) => d.awards.map((a) => {
   const c = awardCard(s, a, d.teamName);
   if (!c?.body) return null;
@@ -2205,7 +2209,7 @@ async function renderReview(src) {
   const divShown = !!div && (src.past || div.open || isLocal()), leagueShown = !!all && (all.open || canPreview());
   const dname = src.all ? null : leagueName(src);
   if (src.all ? !leagueShown : !divShown) {
-    app.innerHTML = `${pageHead(kicker, title)}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">Locked</p><h3>The ${esc(season)} review opens when the season ends</h3><p>${dname ? `${dname}'s awards unlock once its grand final is played.` : "The league's awards unlock once every division's grand final is played."} Every player's own Wrapped opens on their profile then too.</p><p><a href="#/wrapped">Back to every Wrapped</a></p></div></section>`;
+    app.innerHTML = `${pageHead(kicker, title)}<section class="wr-page"><div class="wr-locked panel"><p class="wr-kicker">${src.all && ALL_HELD ? "Coming soon" : "Locked"}</p><h3>${src.all && ALL_HELD ? `The ${esc(season)} AD2L review is coming soon` : `The ${esc(season)} review opens when the season ends`}</h3><p>${dname ? `${dname}'s awards unlock once its grand final is played.` : ALL_HELD ? "Every division's grand final is played; the league-wide awards are on their way. Each division's review and every player's own Wrapped are open now." : "The league's awards unlock once every division's grand final is played. Every player's own Wrapped opens on their profile then too."}</p><p><a href="#/wrapped">Back to every Wrapped</a></p></div></section>`;
     return;
   }
   const parts = [];
@@ -2294,7 +2298,7 @@ async function renderHub(src) {
   const artOf = (d) => { const h = topHero(d), a = h && heroArt(h); return a ? { hero: h, url: new URL(`../${a.src}`, import.meta.url).href } : null; };
   const seasonGamesOf = (d) => seasonGames(d.games).length;
   const tiles = [
-    hubTile({ href: "#/wrapped/review", name: "All AD2L", sub: `${plural(seasonGamesOf(all), "game")} · every division`, open: done.every(Boolean), preview: canPreview(), color: "#e8b64c", dark: "#7a3f12", art: artOf(all) }),
+    hubTile({ href: "#/wrapped/review", name: "All AD2L", sub: `${plural(seasonGamesOf(all), "game")} · every division`, open: !ALL_HELD && done.every(Boolean), soon: ALL_HELD, preview: canPreview(), color: "#e8b64c", dark: "#7a3f12", art: artOf(all) }),
     ...divs.map((d, i) => hubTile({ href: `${SOURCES[d.key].root}/wrapped/review`, name: d.name, sub: `${plural(seasonGamesOf(datas[i]), "game")} · ${plural(datas[i].teams.length, "team")}`, open: done[i], color: d.color, dark: d.dark, art: artOf(datas[i]) })),
   ];
   // Signed in: your own Wrapped and your team's come first, in your division's colours, each on
@@ -2314,13 +2318,13 @@ async function renderHub(src) {
 }
 
 const hubAccount = async () => (isLocal() ? new URLSearchParams(location.search).get("wrapAs") : null) ?? await steamAccount().catch(() => null);
-const hubTile = ({ href, name, sub, open, color, dark, art, kicker = `AD2L ${SEASON.name}`, preview = isLocal() }) => `<a class="wr-tile${open ? "" : " wr-tile-locked"}" href="${href}" style="--tc:${color};--td:${dark}">
+const hubTile = ({ href, name, sub, open, color, dark, art, kicker = `AD2L ${SEASON.name}`, preview = isLocal(), soon = false }) => `<a class="wr-tile${open ? "" : " wr-tile-locked"}" href="${href}" style="--tc:${color};--td:${dark}">
       ${art ? `<img class="wr-tile-art" src="${esc(art.url)}" alt="" loading="lazy" decoding="async">` : ""}
       <span class="wr-tile-kicker">${esc(kicker)}</span>
       <b class="wr-tile-name">${esc(name)}</b>
       <span class="wr-tile-mark">Wrapped</span>
       <span class="wr-tile-sub">${sub}</span>
-      <span class="wr-tile-state">${open ? "Open ›" : preview ? `Locked · ${isLocal() ? "local " : ""}preview ›` : "Opens when the season ends"}</span>
+      <span class="wr-tile-state">${open ? "Open ›" : preview ? `Locked · ${isLocal() ? "local " : ""}preview ›` : soon ? "Coming soon" : "Opens when the season ends"}</span>
     </a>`;
 
 // The hub page itself: the season and mini picker, the two finders (for that season or mini),
