@@ -77,6 +77,7 @@ export const SERIES_BEST_OF = {
   20864: 3, // Voyager grand final, a Bo3 (Fav, 2026-11-25): Quasar Dreams 2–1 Farmers Farming Forever
   20854: 3, // Explorer grand final, a Bo3 (Fav, 2026-11-25): The Petting Zoo Rejects 2–0 Stanley's Soldiers
   20884: 3, // Warrior grand final, a Bo3 (Fav, 2026-11-25): Savage Sabres 2–1 Daddy's okay actually…
+  21052: 3, // Heroic grand final, a Bo3 (Fav, 2026-12-04): Certified Gec Moment 2–1 Wasted.Crashout
 };
 // A league's series plus its announced ones that PlayOn hasn't posted yet (no PlayOn series
 // with the same teams within 4 days; a team still to be decided matches anyone). Every known
