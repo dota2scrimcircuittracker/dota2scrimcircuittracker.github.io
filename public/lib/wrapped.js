@@ -846,7 +846,9 @@ export function rankedRecords(field, ranked, since, ranks = new Map()) {
     if (w + l < MIN_RANKED) continue;
     const sorted = lobbies.sort((a, b) => a - b), from = sorted.length >= 3 ? sorted[Math.floor(sorted.length / 2)] : null;
     const to = ranks.get(acct) ?? null;
-    const climb = from && to ? medalStars(to) - medalStars(from) : null;
+    // An Immortal now has no stars: their lobbies average Divine 5 at best, so a star count would
+    // read every one as +1 ★. Null, so they go on MMR alone.
+    const climb = from && to && to < 80 ? medalStars(to) - medalStars(from) : null;
     out.push({ key: e.key, p: e.p, wins: w, losses: l, net: w - l, mmr: (w - l) * MMR_PER_GAME, from, to, climb, hero: mostPlayed(e.rows) });
   }
   return out.sort((a, b) => b.mmr - a.mmr || (b.climb ?? -99) - (a.climb ?? -99) || b.wins + b.losses - (a.wins + a.losses));

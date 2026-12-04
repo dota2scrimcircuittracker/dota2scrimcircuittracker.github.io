@@ -41,3 +41,20 @@ test("Most sandbagged is the same from the packed ranked games", { skip: !have.l
   for (const { key, d } of parts) check([key], d.games, startOf(d.series));
   check(parts.map((x) => x.key), parts.flatMap(({ d }) => d.games), since);
 });
+
+// An Immortal has no stars: a Divine 5 lobby start reading as +1 ★ cut every Immortal who lost
+// MMR from Biggest thrower (and let them past the star check for Most sandbagged).
+test("unit: rankedRecords goes on MMR alone for an Immortal", async () => {
+  const { rankedSplit } = await import("../public/lib/wrapped.js");
+  const games = (n, won) => Array.from({ length: n }, (_, i) => [100 + i, won(i) ? 1 : 0, 75]).flat();
+  const ranked = { 1: games(30, (i) => i < 10), 2: games(30, (i) => i < 20) }; // 10-20 and 20-10
+  const field = ["1", "2"].map((k) => ({ key: k, p: { account_id: Number(k) }, rows: [] }));
+  const recs = rankedRecords(field, ranked, 90, new Map([["1", 80], ["2", 80]]));
+  assert.ok(recs.every((r) => r.from === 75 && r.to === 80 && r.climb === null));
+  const { up, down } = rankedSplit(recs);
+  assert.deepEqual(down.map((r) => [r.key, r.mmr]), [["1", -250]]);
+  assert.deepEqual(up.map((r) => [r.key, r.mmr]), [["2", 250]]);
+  // A Divine still counts stars: Divine 5 start, Divine 4 now, losing MMR, stays a thrower.
+  const d4 = rankedRecords(field.slice(0, 1), ranked, 90, new Map([["1", 74]]));
+  assert.equal(d4[0].climb, -1);
+});

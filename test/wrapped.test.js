@@ -124,7 +124,7 @@ test("sandbagged and thrower: MMR (+25 a win, -25 a loss) in ranked since the se
     101: pubs([50, 1, 31], ...at(52)),
     // 1-20, -475 MMR, Archon 5 lobbies to Archon 4 now, 1 star down: the thrower.
     202: pubs(...at(45, 0), [160, 1, 45]),
-    // 40-0, +1000 MMR, only 1 star (Divine 5 to Immortal): the sandbagger.
+    // 40-0, +1000 MMR, Divine 5 to Immortal (no stars, so on MMR alone): the sandbagger.
     203: pubs(...at(75), ...at(75)),
     // 0-19: under MIN_RANKED, left out of both.
     204: pubs(...at(30, 0, 19)),
@@ -132,7 +132,7 @@ test("sandbagged and thrower: MMR (+25 a win, -25 a loss) in ranked since the se
   const ranks = new Map([["101", 53], ["202", 44], ["203", 80]]);
   const s = seasonAwards(games, { ranked, since: 100, ranks }).find((a) => a.key === "sandbagged");
   assert.equal(s.player, "b3");
-  assert.deepEqual([s.from, s.to, s.climb, s.wins, s.losses, s.mmr], [75, 80, 1, 40, 0, 1000]);
+  assert.deepEqual([s.from, s.to, s.climb, s.wins, s.losses, s.mmr], [75, 80, null, 40, 0, 1000]);
   assert.deepEqual(s.top.map((t) => [t.key, t.mmr]), [["b3", 1000], ["a1", 500]]);
   const t = seasonAwards(games, { ranked, since: 100, ranks }).find((a) => a.key === "thrower");
   assert.deepEqual([t.player, t.mmr, t.climb], ["b2", -475, -1]);
