@@ -2327,8 +2327,7 @@ const hubTile = ({ href, name, sub, open, color, dark, art, kicker = `AD2L ${SEA
 // then its reviews. finds: { people, myRecap, teams, myTeam }, or null while they load.
 function drawHub(scope, tiles, finds) {
   const name = scope.mini ? scope.mini.name : scope.label;
-  app.innerHTML = `<div class="wr-hubpage">${pageHead("AD2L", "Wrapped")}<section class="wr-hub">
-      <p class="wr-hub-lead">Pick a season or a mini, then find any player's or team's Wrapped from it, or open its awards.</p>
+  app.innerHTML = `<div class="wr-hubpage"><section class="wr-hub">
       ${scopeBar(scope.id)}
       <div class="wr-finds">
         ${playerPicker(finds?.people ?? [], finds?.myRecap, !finds)}
