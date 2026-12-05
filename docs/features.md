@@ -72,6 +72,55 @@ and change it: [maintaining.md](maintaining.md).
   draft" under the name). Every game with full stats; series are the games two
   teams played the same evening. Not part of All Divisions, search, Fantasy or My team.
   The list lives in `public/lib/minis.js`.
+- **The next mini's war room** (`/winter26/`, before its auction): the captains' tool. Tabs:
+  - **How it works** (last tab): where the numbers come from, and links to the rules and info
+    sheet. The format and dates aren't repeated: captains know them.
+  - **Scouting**: every sign-up with MMR, league form (MMR points from their tier-list rating this
+    season and last), effective MMR, the positions they'd play, expected price, worth and value
+    (worth minus price). Filter by role, hide captains, search. A name opens the player's card: league
+    seasons (tier, rating, W–L, position, top heroes), past minis (price and how dear, tier, record,
+    team finish), past captaining, and buttons to target or avoid them with a personal max bid.
+  - **Captains**: the captains with their budgets (estimated from MMR before the auction, live after),
+    and how each spent in past minis they captained. Live: purse, roster, safe max bid, roles needed.
+  - **My plan**: pick yourself, rate each role (Spend big / Normal / Cheap / Have it), and the budget
+    splits itself (editable). Each role shows who its money buys. Targets with max bids, avoids, notes,
+    save and load as a file. Stays in the browser.
+  - **War room**: follows the auction on playerbase.fun live (paste its link), or runs by hand
+    (tick captains, enter each sale). The player on the block gets a verdict ("Bid up to $X", "Only
+    a bargain", "Pass"), a bid range bar (steal / fair / worth / walk away, with the current bid), the
+    reasons, and who can outbid you. Then recommendations for each role you still need (filled roles
+    drop out, any open one can be hidden), the pool by position with short roles flagged, every
+    team's roster and purse, and the latest sales. The verdict's reasons are the advisor's three steps:
+    worth to you (worth on form × fit in the role you'd seat them), the next best deal for that role,
+    and the most to pay (where this player stops beating that deal), capped by safe money or your max.
+  - **Practice** (localhost only for now): a full auction against AI captains on the likely captains'
+    estimated budgets (`lib/mini-sim.js`): snake nomination order, opening bids, a bid clock, 4 buys.
+    The AI captains bid with the same advisor, each with a temperament (balanced, star chaser, bargain
+    hunter, spends early, wildcard) and noise, calibrated to play like the four past auctions' captains:
+    they mostly put up the highest MMR left, open at $1 a third of the time, raise by the real
+    raises, and splurge on their first buy the way real captains did (about one in five bets 60%+ of
+    the budget on one player). Replaying the four past rooms lands within ~$43 a player of the real
+    prices. Expected prices run ~10% high at the start of an auction and ~10% low at the
+    end, as real ones did. You put players up on your turn (the advisor suggests
+    three), bid by button, exact amount, keys 1–4, or auto-bid to the advisor's figure; pass; skip to
+    your next chance. Speeds Normal/Fast/Blitz; a seed replays a draft. Ends with each team's rating
+    (effective MMR × seat fit, best seating), grades, your buys against the advisor's figures, and the
+    bargains you let go. Nothing saved.
+    Below the room, every player left in a sortable table (MMR, effective MMR, positions, league tier,
+    pubs, what they should go for, your most, value; a box to show only ones who fit a position you
+    still need; on your turn a Put up button on every row, at the opening bid in Or anyone), then
+    Teams (every roster and the latest sales). Your roster has all five position buttons (ones a
+    player rates 1–2 faded): click one to seat a player there (yourself too), which changes what you
+    still need and what the advisor pays; click it again for auto. Beside it, **Captains** (each
+    captain's money, the most they can bid, buys left and positions still needed, most money first)
+    and **Position pool** (players left at each position by MMR band, counted by main role or any
+    they play, effective or listed MMR, with teams still needing each; click a count, a position or
+    a band to filter the players-left table).
+  - **Scouting card** (on the block, in the War room and Practice): officials (each AD2L division
+    this season and last, with team, tier, W–L, position, K/D/A, heroes), past minis, main role in
+    pubs and officials, and recent pubs (`data/mini-pubs.json` from `scripts/minis/mini-pubs.js`, one
+    OpenDota call per sign-up, last 60 days: games, win rate, positions guessed from lane and farm,
+    top heroes, last 10 games). Position cells leave off positions a player rates 1 or 2.
 - **Past seasons** (`/s47explorer/` … `/s47aegis/`; the "AD2L Season 47" group, Heroic and Aegis
   apart) — S47's divisions, read-only like the minis. Teams and group-stage results are PlayOn's;
   each roster is who played for the team that season (learned from its games, most games first).
@@ -110,6 +159,32 @@ and change it: [maintaining.md](maintaining.md).
   so a table can be shared. Values come from the team, Players and Heroes pages' own functions
   (`lib/tables.js`); an AD2L team's win % is PlayOn's record (`lib/teams.js` `seriesRecords`).
   Spec: `docs/superpowers/specs/2026-10-06-team-tables-design.md`.
+  The builder's second mode, **Wrapped card** (a Table / Wrapped card switch at its top,
+  `&card=player|team|hero`, `public/parts/card-builder.js`, logic in `lib/card-builder.js`), makes one
+  Wrapped slide about one player, team or hero: up to 6 of the table's stats (the first is the big
+  number, each with its rank among the league's rows with 3+ games), any hero's wallpaper (site art,
+  portrait, card art, loading screens) or none, a colour, any shop finish, border and signature (not
+  personal items), an entrance (rise, slide, pop, deal, fade, none), wallpaper motion (drift, zoom,
+  pan, still), the hero model (moving, still, none), a shape (9:16, 4:5, square), and its own title
+  and caption. A fresh card opens on the league's leader with their best-ranked stats and an auto
+  look; **Auto-generate the look** reshuffles it, **Auto-pick their best stats** redoes the stats,
+  **Match my wallpaper** keeps the wallpaper and picks a tone, border, finish and signature to suit its
+  colours (read from the picture; Steam's pictures can't be read, so the hero's own art stands in;
+  `lib/card-builder.js` matchLook), and every part stays editable. **Describe it** reads plain English: look words first ("inferno
+  finish", "gold border", "Storm Spirit wallpaper", "pop", "purple", "square", "in Champion",
+  "surprise me"), then the site search for the name and stats ("best warder" → the leader in wards;
+  stat names the search doesn't know match the stat list). A player or team card can cover **the
+  season, one game or one series** (`&game=<match id>`, `&series=<any of its match ids>`): the same
+  columns over just those games ("/ game" drops on one game; records and side splits are hidden),
+  ranked against every player's or team's game (or series) in the league, with the date, opponent
+  and result on the card, the hero they played as the wallpaper, a picker of their games (newest
+  first), their best one in the first stat, their latest, and a link to the game page. A series is
+  the games sharing a series id, else (scrims) the same two teams within 4 hours. Describe it reads
+  "Fav's best game by GPM", "best GPM game in Champion" (the league's top single game), "last
+  series", "vs/against <team>" and a match id or game page address. "match the wallpaper" picks the look from it. Download image saves the slide as a PNG
+  (the slides' Share → Image); Download video saves it as a looping MP4 of 2–15 s (`lib/slide-video.js`,
+  the slides' Video). Everything is in the address, so a card is a link. The slide is drawn
+  by `pages/wrapped.js` `builtCardHtml`.
 - **Shareable addresses** — the address bar shows real paths (`/warrior/players/`), so a link
   pasted into Discord previews as that page (its title, description and a card in the league's
   colours). Pages without a preview (player pages, older weeks, uploaded games) keep `/#/…`

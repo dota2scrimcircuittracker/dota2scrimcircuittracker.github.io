@@ -635,3 +635,16 @@ html.wr-lite .wr-border *, html.wr-lite .wr-border *::before, html.wr-lite .wr-b
 
 /* A team name in a slide's big title: its logo at the title's size, not the 17px inline one. */
 .wr-big .team-logo.inline-team-logo { width: .95em; height: .95em; margin-right: .18em; vertical-align: -.1em; border-radius: .12em; object-fit: contain; }
+
+/* The card builder's animation choices (parts/card-builder.js; .cb-story[data-enter], [data-motion]). */
+@media (prefers-reduced-motion: no-preference) {
+  .cb-story[data-enter="slide"] .wr-stage :is(.wr-body > *, .wr-stats > div, .wr-chip) { animation-name: wr-slide; }
+  .cb-story[data-enter="pop"] .wr-stage :is(.wr-body > *, .wr-stats > div, .wr-chip) { animation-name: wr-pop; animation-timing-function: cubic-bezier(.3, 1.6, .5, 1); }
+  .cb-story[data-enter="deal"] .wr-stage :is(.wr-body > *, .wr-stats > div, .wr-chip) { animation-name: wr-deal; }
+  .cb-story[data-enter="fade"] .wr-stage :is(.wr-body > *, .wr-stats > div, .wr-chip) { animation-name: wr-in; animation-duration: .9s; }
+  .cb-story[data-enter="none"] .wr-stage :is(.wr-card, .wr-art, .wr-body > *, .wr-stats > div, .wr-chip) { animation: none; }
+  .cb-story[data-motion="zoom"] .wr-stage .wr-wall { animation: none; }
+  .cb-story[data-motion="still"] .wr-stage :is(.wr-wall, .wr-wall img) { animation: none; }
+  .cb-story[data-motion="pan"] .wr-stage .wr-wall { animation: none; }
+  .cb-story[data-motion="pan"] .wr-stage .wr-wall img { width: auto; min-width: 130%; max-width: none; animation: wr-wall 6s ease-out both, wr-pan 24s ease-in-out .4s infinite alternate; }
+}

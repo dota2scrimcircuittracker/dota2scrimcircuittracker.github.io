@@ -13,7 +13,7 @@ export function toolList(src) {
     src.past && { id: "wrapped", name: `${src.division} Wrapped`, sub: `${src.mini ? "The mini" : "The division"} in review: its awards, drafts and season averages.`, href: `${src.root}/wrapped/review` },
     src.ad2l && !src.past && { id: "wrapped", name: `${SEASON.name} Wrapped`, sub: "The season in review: every division's awards and any player's own Wrapped. Opens when the season ends.", href: "#/wrapped" },
     { id: "stream", name: "Stream kit", sub: "Any teams' or players' cards for OBS: animated, transparent, ready to import.", href: `${src.root}/stream-kit` },
-    { id: "table", name: "Table builder", sub: "Any stat, any filter, as one sortable table.", href: `${src.root}/search?table=team` },
+    { id: "table", name: "Table builder", sub: "Any stat, any filter, as one sortable table, or as a Wrapped card.", href: `${src.root}/search?table=team` },
     { id: "feedback", name: "Feedback", sub: "Mark up any page and say what you'd change.", action: "feedback" },
   ].filter(Boolean);
 }

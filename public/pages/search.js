@@ -12,6 +12,8 @@ import { STANDINGS_TABS, SCRIM_TEAMS_TABS, PLAYERS_PAGE_TABS, HEROES_PAGE_TABS, 
 import { loadSearch } from "../parts/searchindex.js";
 import { KINDS, parseTable, tableParams, tableState } from "../lib/tables.js";
 import { drawTable, builderHtml, wireBuilder, tableLeaguesFrom, leagueLabel as tableLeague } from "../parts/tables.js";
+import { parseCard, cardParams } from "../lib/card-builder.js";
+import { cardBuilderHtml, wireCardBuilder } from "../parts/card-builder.js";
 
 const EXAMPLES = ["radiant win rate", "first pick", "pudge ban rate", "ward map", "hero tier list"];
 const TYPES = [["all", "All"], ["team", "Teams"], ["player", "Players"], ["hero", "Heroes"], ["pages", "Pages"]];
@@ -33,17 +35,21 @@ export async function renderSearch(src) {
   const link = (o) => `${root}/search?${new URLSearchParams(o)}`;
   // The table builder: its state (&table=team|player|hero&cols=…) and scope (&league=, else this one).
   let tst = parseTable(p);
+  // Its second mode, the Wrapped card builder (&card=player|team|hero&who=…, lib/card-builder.js).
+  let cst = tst ? null : parseCard(p);
   const homeLeague = src.all ? "all" : src.ad2l ? (src.view ? `${src.key}_${src.view}` : src.key) : "scrim";
   let tleague = tableLeaguesFrom(homeLeague).includes(p.get("league")) && SOURCES[p.get("league")] ? p.get("league") : homeLeague;
   const tableLink = (kind, cols, sort = null) => link({ ...(q && { q }), ...Object.fromEntries(tableParams({ kind, cols, sort })), ...(tleague !== homeLeague && { league: tleague }) });
   // Under every table search builds: open it in the builder, or start a fresh one of that kind.
   const tableActs = (kind, cols, sort) => `<div class="tt-acts"><a class="sr-go" href="${tableLink(kind, cols, sort)}">Edit this table →</a>
     <a href="${link({ table: kind, ...(tleague !== homeLeague && { league: tleague }) })}">Build my own table →</a></div>`;
+  const CARD_KEYS = ["card", "who", "stats", "hero", "art", "tone", "finish", "border", "sig", "enter", "motion", "model", "shape", "head", "note", "game", "series"];
   const keepTable = () => {
     const u = new URL(location.href);
-    for (const k of ["table", "cols", "sort", "dir", "min", "weeks", "team", "league"]) u.searchParams.delete(k);
-    if (tst) {
-      for (const [k, v] of tableParams(tst)) u.searchParams.set(k, v);
+    for (const k of ["table", "cols", "sort", "dir", "min", "weeks", "team", "league", ...CARD_KEYS]) u.searchParams.delete(k);
+    const state = tst ? tableParams(tst) : cst ? cardParams(cst) : null;
+    if (state) {
+      for (const [k, v] of state) u.searchParams.set(k, v);
       if (tleague !== homeLeague) u.searchParams.set("league", tleague);
     }
     history.replaceState(history.state, "", u.pathname + u.search + u.hash);
@@ -55,8 +61,18 @@ export async function renderSearch(src) {
     drawTable(el, lg, tableState(el.dataset.kind, el.dataset.cols.split(","), el.dataset.sort));
   });
   const leagueSelect = () => `<label class="sr-lgpick">League <select class="sr-tlg">${tableLeaguesFrom(homeLeague).filter((k) => SOURCES[k]).map((k) => `<option value="${k}"${k === tleague ? " selected" : ""}>${esc(tableLeague(k))}</option>`).join("")}</select></label>`;
-  setTitle(q ? `“${q}”` : tst ? "Table" : "Search", "Search");
-  app.innerHTML = `<header class="page-head reveal"><div class="kicker">Search</div><h1>${q ? esc(q) : tst ? "Table builder" : "Search"}</h1></header>
+  setTitle(q ? `“${q}”` : tst ? "Table" : cst ? "Wrapped card" : "Search", "Search");
+  // Table or Wrapped card: the builder's two modes, same league.
+  const modes = (on) => {
+    const b = (id, label) => `<button type="button" class="seg${on === id ? " on" : ""}" data-mode="${id}" aria-pressed="${on === id}">${label}</button>`;
+    return `<div class="segs tt-modes" role="group" aria-label="Build">${b("table", "Table")}${b("card", "Wrapped card")}</div>`;
+  };
+  // The other mode's address, from the builder as it is now: same rows kind and league.
+  const modeHref = (mode) => {
+    const lg = tleague !== homeLeague ? { league: tleague } : {};
+    return mode === "table" ? link({ table: cst?.kind ?? "team", ...lg }) : link({ card: tst?.kind ?? "player", ...lg });
+  };
+  app.innerHTML = `<header class="page-head reveal"><div class="kicker">Search</div><h1>${q ? esc(q) : tst ? "Table builder" : cst ? "Wrapped card builder" : "Search"}</h1></header>
     <form class="sr-form" role="search"><input id="sr-q" type="search" value="${esc(q)}" aria-label="Search the site"
       placeholder="Players, teams, heroes, stats…" autocomplete="off"><button type="submit" class="seg on">Search</button></form>
     <div id="sr-body"><div class="panel empty">Loading every league…</div></div>`;
@@ -65,7 +81,7 @@ export async function renderSearch(src) {
     e.preventDefault();
     const v = form.querySelector("#sr-q").value.trim();
     if (v) navigate(link({ q: v, ...(st.type !== "all" && { type: st.type }), ...(st.league !== "all" && { in: st.league }),
-      ...(tst && Object.fromEntries(tableParams(tst))), ...(tst && tleague !== homeLeague && { league: tleague }) }));
+      ...(tst && Object.fromEntries(tableParams(tst))), ...(cst && Object.fromEntries(cardParams(cst))), ...((tst || cst) && tleague !== homeLeague && { league: tleague }) }));
   };
   let index;
   try { index = await loadSearch(); }
@@ -121,17 +137,19 @@ export async function renderSearch(src) {
   };
 
   const draw = () => {
-    const builder = tst ? `<section class="sr-card tt-card">${q ? `<h2 class="sr-title">Table builder</h2>` : ""}${builderHtml(tst, tleague, homeLeague)}</section>` : "";
+    const builder = tst ? `<section class="sr-card tt-card">${q ? `<h2 class="sr-title">Table builder</h2>` : ""}${modes("table")}${builderHtml(tst, tleague, homeLeague)}</section>`
+      : cst ? `<section class="sr-card tt-card cb-card">${q ? `<h2 class="sr-title">Wrapped card builder</h2>` : ""}${modes("card")}${cardBuilderHtml(cst, tleague, homeLeague)}</section>` : "";
     const firstCard = res.cards.find((c) => c.topic.table);
     // "Build my own table": the kind the results are about, else teams.
     const buildKind = res.table?.kind ?? (firstCard && Object.keys(firstCard.topic.table)[0]) ?? "team";
-    const buildLink = tst ? "" : `<a class="sr-build" href="${link({ table: buildKind, ...(tleague !== homeLeague && { league: tleague }) })}">Build my own table →</a>`;
+    const buildLink = tst || cst ? "" : `<a class="sr-build" href="${link({ table: buildKind, ...(tleague !== homeLeague && { league: tleague }) })}">Build my own table →</a>`;
     const after = () => {
       if (tst) wireBuilder(body.querySelector(".tt-builder"), tst, tleague, (next, lg) => { tst = next; tleague = lg; keepTable(); });
+      if (cst) wireCardBuilder(body.querySelector(".cb-builder"), cst, tleague, homeLeague, (next, lg) => { cst = next; tleague = lg; keepTable(); });
       mount(body);
     };
     if (!q || res.empty) {
-      body.innerHTML = `${builder}${tst && !q ? "" : `<div class="panel empty sr-empty"><strong>${q ? `Nothing on the site matches “${esc(q)}”` : "Search players, teams, heroes and stats"}</strong>
+      body.innerHTML = `${builder}${(tst || cst) && !q ? "" : `<div class="panel empty sr-empty"><strong>${q ? `Nothing on the site matches “${esc(q)}”` : "Search players, teams, heroes and stats"}</strong>
         Try ${EXAMPLES.map((x) => `<a href="${link({ q: x })}">${esc(x)}</a>`).join(" · ")} ${buildLink}</div>`}`;
       return after();
     }
@@ -147,7 +165,7 @@ export async function renderSearch(src) {
     // The query asks for every team, player or hero: the table leads.
     const T = res.table;
     const titles = T ? res.cards.filter((c) => c.topic.table?.[T.kind]).map((c) => c.topic.title).join(", ") || KINDS[T.kind].presets[0].name : "";
-    const tableFirst = T && !tst ? `<section class="sr-card sr-tablefirst"><h2 class="sr-title">Every ${KINDS[T.kind].one}: ${esc(titles)}</h2>
+    const tableFirst = T && !tst && !cst ? `<section class="sr-card sr-tablefirst"><h2 class="sr-title">Every ${KINDS[T.kind].one}: ${esc(titles)}</h2>
         ${leagueSelect()}<div class="tt-table" data-kind="${T.kind}" data-cols="${T.cols.join(",")}" data-sort="${T.sort}"></div>
         ${tableActs(T.kind, T.cols, T.sort)}</section>` : "";
     const directHtml = direct.map((d) => `<a class="sr-hit sr-direct" href="${d.href}">
@@ -171,7 +189,7 @@ export async function renderSearch(src) {
       return `<div class="sr-name"><a class="sr-hit" href="${leagueHref(root, { path: pg.path })}"><span class="sh-kind">Page</span><b>${esc(pg.title)}</b></a>
         ${tabs.length ? `<div class="sr-links">${tabs.map(([id, l]) => `<a href="${leagueHref(root, { path: pg.path, tab: id })}">${esc(l)}</a>`).join("")}</div>` : ""}</div>`;
     };
-    const nothing = !direct.length && !cards.length && !names.length && !pages.length && !tableFirst && !tst;
+    const nothing = !direct.length && !cards.length && !names.length && !pages.length && !tableFirst && !tst && !cst;
     body.innerHTML = `${did}${filters}${builder}
       ${nothing ? `<div class="panel empty">Nothing here with these filters.</div>` : ""}
       ${tableFirst}
@@ -185,6 +203,8 @@ export async function renderSearch(src) {
   draw();
 
   body.addEventListener("click", (e) => {
+    const go = e.target.closest(".tt-modes [data-mode]");
+    if (go) { if (!go.classList.contains("on")) navigate(modeHref(go.dataset.mode)); return; }
     const ty = e.target.closest("[data-sr-type]");
     if (ty) { st.type = ty.dataset.srType; keepUrl(); return draw(); }
     const sc = e.target.closest("[data-scope]");

@@ -64,6 +64,12 @@ export const NEXT_MINI = {
   nights: ["2026-12-10", "2026-12-17", "2027-01-07"], // Thursdays, 9 PM US Eastern
   mmrCap: 7000,
   batch: 20,
+  // The auction on playerbase.fun (ad2l.playerbase.fun/auction/<id>) once the admins make it: the
+  // war room (pages/mini.js) follows it live. Until then captains can paste its link in the room.
+  auction: null,
+  // Captains the admins have confirmed (account ids), before the auction names them all. The draft
+  // room puts them first among the likely captains.
+  captains: ["173365627"], // Fav
   rules: "https://tinyurl.com/AD2LMiniRules",
   info: "https://tinyurl.com/WinterMini2026Info",
   signup: "https://tinyurl.com/WinterMini2026",

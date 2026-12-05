@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { MINIS, NEXT_MINI, miniStatus, miniShape, percentile, historyValue } from "../public/lib/minis.js";
 import { DIVISIONS } from "../public/lib/divisions.js";
-import { parseCsv, readSignups } from "../scripts/sync/mini-signups.js";
+import { parseCsv, readSignups, mergeSignups } from "../scripts/sync/mini-signups.js";
 
 test("the next mini is not a division or a past mini, and its key is a plain league key", () => {
   assert.match(NEXT_MINI.key, /^[a-z0-9]+$/);
@@ -59,4 +59,9 @@ second line"
   assert.equal(s.length, 1);
   assert.deepEqual(s[0], { account_id: 111, signed: "11/29/2026 10:00:00", mmr: 5900, pos: [1, 1, 1, 5, 5], captain: "Maybe", blurb: "changed my mind, pos 4" });
   assert.equal(parseCsv(csv)[1][13], 'support, "only" support\nsecond line');
+});
+
+test("mergeSignups: Captains, then Players, then Responses; each player once, the first tab wins", () => {
+  const cap = { account_id: 1, named: true }, dup = { account_id: 1, named: false }, p2 = { account_id: 2 }, r3 = { account_id: 3 }, r2 = { account_id: 2, mmr: 9 };
+  assert.deepEqual(mergeSignups([cap], [dup, p2], [r2, r3]), [cap, p2, r3]);
 });

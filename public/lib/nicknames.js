@@ -1,7 +1,11 @@
-// Names the site shows in place of a player's own, everywhere (a league joke): rosters, games,
-// search, link previews. By account id. The names they go by in game are in aliases.js, so
-// uploads and scrims under those names get this one too.
-export const NICKNAMES = { 19192564: "[REDACTED]" };
+// The name everyone calls a player, shown everywhere in place of their PlayOn name, Steam name and
+// site nickname: rosters, games, Wrapped, feed, search, link previews. By MAIN account id (the
+// first on their roster; smurf games use it too). Add one when a player keeps renaming. Names they
+// go by in game are in aliases.js, so uploads and scrims under those names get this one too.
+export const NICKNAMES = {
+  19192564: "[REDACTED]", // a league joke
+};
+export const commonName = id => NICKNAMES[id] ?? null;
 
 // A chosen nickname with no Latin letter or digit (all Japanese, all symbols) is not shown: the
 // site falls back to the AD2L name so everyone can read it. Null for those.

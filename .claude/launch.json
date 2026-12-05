@@ -120,6 +120,67 @@
       "env": {
         "PORT": "56145"
       }
+    },
+    {
+      "name": "wrapped-rollout-build",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "../DSL-wrapped-rollout/server.js",
+        "C:/Users/Jonah/AppData/Local/Temp/claude/f301de8cb615cd2d/4efa9995-f6bd-46fc-af94-bfe3b80fb6df/scratchpad/site"
+      ],
+      "port": 3017,
+      "autoPort": false,
+      "env": {
+        "PORT": "3017"
+      }
+    },
+    {
+      "name": "dsl-push-worktree",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "../dsl-push/server.js"
+      ],
+      "port": 56145,
+      "autoPort": false,
+      "env": {
+        "PORT": "56145"
+      }
+    },
+    {
+      "name": "arcana-profile-worktree",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "../DSL-arcana-profile/server.js"
+      ],
+      "port": 3016,
+      "autoPort": false,
+      "env": {
+        "PORT": "3016"
+      }
+    },
+    {
+      "name": "wrapped-push-worktree",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "C:/Users/Jonah/AppData/Local/Temp/claude/6a8f83c68b49b6f8/69d46933-a06d-4a6c-aea2-848b847419be/scratchpad/pushwt/server.js"
+      ],
+      "port": 56145,
+      "autoPort": false,
+      "env": {
+        "PORT": "56145"
+      }
+    },
+    {
+      "name": "winter-mini-worktree",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "../DSL-winter-mini/server.js"
+      ],
+      "port": 3021,
+      "autoPort": false,
+      "env": {
+        "PORT": "3021"
+      }
     }
   ]
 }

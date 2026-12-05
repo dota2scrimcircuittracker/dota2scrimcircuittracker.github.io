@@ -1,0 +1,454 @@
+// The Winter Mini war room (pages/mini.js, #/winter26/): the captain's plan (My plan tab) and the
+// live auction (War room tab). Numbers from lib/mini-draft.js.
+// The room's state comes from one of three places, best first:
+//   live:    playerbase.fun's auction state, every 3 s (through the steam-auth Worker's /auction/<id>;
+//            localhost:3000 may read it directly). After 3 failed reads it falls back to manual.
+//   manual:  captains and sales entered by hand (kept in this browser).
+//   guess:   before either, the likeliest captains on budgets from their MMR, so prices show early.
+// The plan and the room stay in this browser (localStorage); nothing is sent anywhere.
+import { esc, fmt } from "../core.js";
+import { NEXT_MINI, MINIS, miniShort } from "../lib/minis.js";
+import { heroImg } from "../lib/hero-meta.js";
+import {
+  ROLES, ROLE_NAMES, SLOTS, fromFeed, manualRoom, manualStep, readRoom, bidRange, rivals, recommend, splitBudget, mainRoles,
+} from "../lib/mini-draft.js";
+
+const PLAN_KEY = `${NEXT_MINI.key}-plan`, ROOM_KEY = `${NEXT_MINI.key}-room`;
+const WORKER = "https://steam-auth.ad2lstats.workers.dev";
+const POLL = 3000, RETRY = 15000, FAILS = 3;
+
+// ---------- small renderers, shared with pages/mini.js ----------
+
+export const money = (v) => (v == null ? "—" : `$${fmt(Math.round(v))}`);
+export const signed = (v, unit = "") => (v == null ? "—" : `${v > 0 ? "+" : v < 0 ? "−" : "±"}${unit}${fmt(Math.abs(Math.round(v)))}`);
+// A player's own 1–5 rating for each position: a cell per position they rate 3+ (1 or 2 are left
+// off; the title still lists all five), brighter = keener, their top ones outlined.
+const liked = (p) => (p.pos?.length ? ROLES.filter((r) => (p.pos[r - 1] ?? 3) >= 3) : ROLES);
+export const posCells = (p) => `<span class="au-pos" title="${ROLES.map((r) => `Pos ${r} ${ROLE_NAMES[r - 1]}: ${p.pos?.[r - 1] ?? "—"}/5`).join("\n")}">${liked(p).map((r) => `<b class="${mainRoles(p.pos).includes(r) ? "au-top" : ""}" style="--v:${p.pos?.[r - 1] ?? 0}">${r}</b>`).join("")}</span>`;
+export const tierTag = (t, title = "") => (t ? `<span class="rc-tier t-${t}"${title ? ` title="${esc(title)}"` : ""}>${t}</span>` : "");
+export const roleTag = (r, cls = "") => `<span class="mr-role r${r} ${cls}" title="${ROLE_NAMES[r - 1]}">Pos ${r}</span>`;
+// What we know about a player, for the block: league teams and form, past minis, and recent pubs
+// (data/mini-pubs.json, scripts/minis/mini-pubs.js): games, win rate, the positions they play, their
+// heroes and their last 10 games. Pub positions are guessed from lane and farm.
+const daysAgo = (t) => { const d = Math.floor((Date.now() / 1000 - t) / 86400); return d < 1 ? "today" : d === 1 ? "yesterday" : `${d} days ago`; };
+const pct = (w, n) => (n ? `${Math.round((w / n) * 100)}%` : "—");
+// A hero's portrait (its name when there's no art), named on hover.
+const heroPic = (h, title = h) => { const src = heroImg(h); return src ? `<img class="sc-pic" src="${esc(src)}" alt="${esc(h)}" title="${esc(title)}" loading="lazy">` : `<span title="${esc(title)}">${esc(h)}</span>`; };
+export function pubsHtml(p) {
+  const s = p.pubs;
+  if (!s) return `<p class="mr-muted">No pub data yet.</p>`;
+  if (!s.n) return `<p class="mr-muted">No public games in the last ${p.pubDays} days (private profile, or not playing).</p>`;
+  const roles = s.pos.map((v, i) => [i + 1, v]).filter(([, v]) => v >= 10).sort((a, b) => b[1] - a[1]);
+  return `<p><b>${s.n}</b> games in ${p.pubDays} days · won <b>${pct(s.w, s.n)}</b> · last played ${daysAgo(s.last)}${s.ranked < s.n ? ` · ${s.n - s.ranked} unranked` : ""}</p>
+    <p class="sc-roles">Plays like ${roles.map(([r, v]) => `<span class="mr-role r${r}">Pos ${r}</span> ${v}%`).join(" ")}</p>
+    <p class="sc-heroes">${s.heroes.map(([h, n, w]) => `<span class="sc-hero">${heroPic(h, `${h}: ${w}–${n - w}`)}<small>${n} · ${pct(w, n)}</small></span>`).join("")}</p>
+    <p class="sc-recent" aria-label="Last ${s.recent.length} games, newest first">${s.recent.map(([t, h, w, k, d, a, q]) => `<span class="${w ? "w" : "l"}" title="${esc(h)} · ${w ? "won" : "lost"} · ${k}/${d}/${a} · Pos ${q} · ${daysAgo(t)}">${w ? "W" : "L"}</span>`).join("")}</p>`;
+}
+const miniName = (key) => { const m = MINIS.find((x) => x.key === key); return m ? miniShort(m) : key; };
+export function scoutCard(p) {
+  const lg = (p.leagues ?? []).slice(0, 3), mm = (p.hist ?? []).slice(-3).reverse();
+  const leaguePos = lg.find((l) => l.pos)?.pos, pubPos = p.pubs?.main;
+  return `<div class="sc-card">
+    <div class="sc-col"><h4>Officials</h4>${lg.length ? `<ul class="sc-list">${lg.map((l) => `<li>${tierTag(l.tier)}<b>${esc(l.season)} ${esc(l.division)}</b>${l.team ? ` · ${esc(l.team)}` : ""}<br><small class="mr-muted">${l.wins}–${l.games - l.wins}${l.pos ? ` · Pos ${l.pos}` : ""}${l.kda ? ` · ${l.kda.join("/")} K/D/A` : ""}${l.heroes?.length ? `<span class="sc-lgheroes">${l.heroes.map(([h]) => heroPic(h)).join("")}</span>` : ""}</small></li>`).join("")}</ul>` : `<p class="mr-muted">No AD2L league games this season or last.</p>`}
+      ${mm.length ? `<p class="mr-muted sc-minis">Past minis: ${mm.map((e) => `${esc(miniName(e.mini))} ${e.captain ? "captain" : money(e.price)}${e.finish ? ` (${e.finish}${["th", "st", "nd", "rd"][e.finish % 100 > 10 && e.finish % 100 < 14 ? 0 : e.finish % 10] ?? "th"})` : ""}`).join(" · ")}</p>` : ""}
+      <p class="sc-main">Main role: ${pubPos ? `<b>Pos ${pubPos}</b> in pubs` : "pubs unknown"} · ${leaguePos ? `<b>Pos ${leaguePos}</b> in officials` : "no officials"}${p.main?.length ? ` · signed up for ${p.main.map((r) => `Pos ${r}`).join("/")}` : ""}</p></div>
+    <div class="sc-col"><h4>Recent pubs</h4>${pubsHtml(p)}</div></div>`;
+}
+export const scoutLink = (p) => `<button type="button" class="mr-name" data-scout="${esc(p.account_id)}">${esc(p.name ?? `Player ${p.account_id}`)}</button>`;
+const edgeCls = (v) => (v > 3 ? "up" : v < -3 ? "down" : "");
+const plain = (n) => String(n ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+
+// A captain's money as a bar: what's spent of their whole budget, the rest still to spend.
+export const meter = (left, spent) => { const all = Math.max(1, left + spent); return `<span class="mr-meter" title="${money(spent)} spent, ${money(left)} left"><i style="width:${((spent / all) * 100).toFixed(1)}%"></i></span>`; };
+const spentOf = (t) => (t.buys ?? []).reduce((x, b) => x + (b.price ?? 0), 0);
+
+// ---------- the plan (localStorage) ----------
+
+const blankPlan = () => ({ me: null, budget: null, priority: {}, roleBudget: {}, targets: [], avoid: [], maxBid: {}, hide: [], notes: "" });
+let plan = (() => { try { return { ...blankPlan(), ...JSON.parse(localStorage.getItem(PLAN_KEY) ?? "{}") }; } catch { return blankPlan(); } })();
+const listeners = new Set();
+export const onChange = (f) => (listeners.add(f), () => listeners.delete(f));
+const changed = () => { for (const f of listeners) f(); };
+export const getPlan = () => plan;
+export function setPlan(patch) {
+  plan = { ...plan, ...patch };
+  try { localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch {}
+  changed();
+}
+// Target / avoid a player (one list at a time), and their personal max bid.
+export function toggleList(list, id) {
+  id = String(id);
+  const other = list === "targets" ? "avoid" : "targets";
+  const on = plan[list].includes(id);
+  setPlan({ [list]: on ? plan[list].filter((x) => x !== id) : [...plan[list], id], [other]: plan[other].filter((x) => x !== id) });
+}
+export function setMaxBid(id, v) {
+  const maxBid = { ...plan.maxBid };
+  if (v == null || v === "" || Number.isNaN(Number(v))) delete maxBid[id]; else maxBid[id] = Math.max(0, Math.round(Number(v)));
+  setPlan({ maxBid });
+}
+
+// ---------- the room ----------
+
+let ctx = null; // set by startRoom: { players, signups, guessCaptains, curve }
+let saved = (() => { try { return JSON.parse(localStorage.getItem(ROOM_KEY) ?? "{}"); } catch { return {}; } })();
+const feed = { id: saved.auction ?? NEXT_MINI.auction ?? null, room: null, status: "off", at: 0, fails: 0, timer: null, error: "" };
+let manual = saved.manual ?? null;
+const saveRoom = () => { try { localStorage.setItem(ROOM_KEY, JSON.stringify({ auction: feed.id, manual })); } catch {} };
+
+// The room in use: live, else manual, else the guess.
+export function currentRoom() {
+  if (feed.room && feed.status !== "down") return feed.room;
+  if (manual) return manual;
+  return ctx ? manualRoom(ctx.guessCaptains, SLOTS) : null;
+}
+export const roomSource = () => (feed.room && feed.status !== "down" ? "live" : manual ? "manual" : "guess");
+export const feedStatus = () => ({ ...feed });
+
+const feedUrl = (id) => (location.hostname === "localhost" && location.port === "3000"
+  ? `https://ad2l.api.playerbase.fun/api/auctions/${id}/state/?format=json`
+  : `${WORKER}/auction/${id}`);
+
+async function poll() {
+  clearTimeout(feed.timer);
+  if (!feed.id || !new RegExp(`^#/${NEXT_MINI.key}(/|$)`).test(location.hash)) { feed.status = feed.id ? feed.status : "off"; return; }
+  if (document.hidden) { feed.timer = setTimeout(poll, POLL); return; }
+  try {
+    const res = await fetch(feedUrl(feed.id), { cache: "no-store" });
+    if (!res.ok) throw new Error(res.status === 404 ? "No auction with that number." : `The auction site answered ${res.status}.`);
+    feed.room = fromFeed(await res.json(), ctx?.signups ?? []);
+    feed.fails = 0; feed.at = Date.now(); feed.error = "";
+    feed.status = /CLOSED|FINISHED|DONE|COMPLETE/i.test(feed.room.state ?? "") ? "closed" : "live";
+  } catch (e) {
+    feed.fails++; feed.error = e.message || "Couldn't reach the auction.";
+    if (feed.fails >= FAILS && feed.status !== "down") {
+      feed.status = "down";
+      // Carry on by hand from where the feed left off.
+      if (feed.room && !manual) { manual = { ...feed.room, source: "manual", open: null }; saveRoom(); }
+    }
+  }
+  changed();
+  if (feed.status !== "closed") feed.timer = setTimeout(poll, feed.status === "down" ? RETRY : POLL);
+}
+// The auction's number from a playerbase.fun link or a bare number.
+export const auctionId = (s) => { const m = String(s ?? "").match(/(?:auctions?\/)?(\d{1,7})\/?(?:[?#].*)?$/); return m ? Number(m[1]) : null; };
+export function connect(id) {
+  feed.id = id; feed.room = null; feed.fails = 0; feed.error = ""; feed.status = id ? "connecting" : "off";
+  saveRoom(); changed();
+  if (id) poll(); else clearTimeout(feed.timer);
+}
+export function startRoom(c) {
+  ctx = c;
+  if (feed.id && feed.status === "off") { feed.status = "connecting"; poll(); }
+}
+function stepManual(step) {
+  manual = manualStep(manual, step);
+  saveRoom(); changed();
+}
+
+// Me in a read room: by account, else by name.
+export function myTeam(read) {
+  if (!plan.me) return null;
+  return read.teams.find((t) => t.account_id && t.account_id === String(plan.me.account_id)) ?? read.teams.find((t) => plain(t.name) === plain(plan.me.name)) ?? null;
+}
+// My purse and the roles I still need: from the room once I'm in it, else from the plan.
+export function myBudget(read) {
+  const me = myTeam(read);
+  if (me) return { purse: me.purse, roles: me.open, me };
+  const self = plan.me ? ctx.players.get(String(plan.me.account_id)) : null;
+  const purse = plan.budget ?? (self ? ctx.budgetFor(self.mmr) : null);
+  return { purse, roles: ROLES.filter((r) => !(self?.main ?? []).slice(0, 1).includes(r)), me: null };
+}
+// Me as the room sees me: my team once I'm in it, else a stand-in with my purse and roles. With the
+// plan the room should use (role budgets filled in from the split). Null when just watching.
+export function meInRoom(read) {
+  if (!plan.me) return { team: null, plan };
+  const { purse, roles, me } = myBudget(read);
+  const team = me ?? { id: null, name: plan.me.name, open: roles, safeMax: purse ?? Infinity, maxBid: purse ?? Infinity, purse, left: SLOTS, buys: [] };
+  // The advice is capped only by role budgets the captain typed in; the auto split is shown, not enforced.
+  return { team, plan: { ...plan, avoid: [...plan.avoid, String(plan.me.account_id)], roleAuto: roleBudgets(purse, team.open) } };
+}
+// What each role gets: the captain's own figures where set, else the split by priority.
+export function roleBudgets(purse, roles) {
+  const want = roles.filter((r) => plan.priority[r] !== "skip");
+  const auto = purse ? splitBudget(purse, want, plan.priority) : {};
+  return Object.fromEntries(want.map((r) => [r, plan.roleBudget[r] ?? auto[r] ?? null]));
+}
+
+// ---------- My plan ----------
+
+export function planHtml(read) {
+  const { purse, roles, me } = myBudget(read);
+  const caps = read.teams;
+  const opts = [...ctx.players.values()].sort((a, b) => a.name.localeCompare(b.name));
+  const capIds = new Set(caps.map((t) => t.account_id).filter(Boolean));
+  const meSel = `<select id="mr-me"><option value="">Just watching</option>
+      ${caps.length ? `<optgroup label="${roomSource() === "guess" ? "Likely captains" : "Captains"}">${caps.map((t) => `<option value="${esc(t.account_id ?? `name:${t.name}`)}" ${plan.me && (String(plan.me.account_id) === t.account_id || plain(plan.me.name) === plain(t.name)) ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</optgroup>` : ""}
+      <optgroup label="Everyone signed up">${opts.filter((p) => !capIds.has(String(p.account_id))).map((p) => `<option value="${esc(p.account_id)}" ${plan.me && String(plan.me.account_id) === String(p.account_id) ? "selected" : ""}>${esc(p.name)}</option>`).join("")}</optgroup></select>`;
+  const budgets = roleBudgets(purse, roles);
+  const total = Object.values(budgets).reduce((t, v) => t + (v ?? 0), 0);
+  const self = plan.me ? ctx.players.get(String(plan.me.account_id)) : null;
+  const pri = (r) => ["high", "mid", "low", "skip"].map((k) => `<button type="button" class="mr-seg ${(plan.priority[r] ?? "mid") === k ? "on" : ""}" data-pri="${r}:${k}">${{ high: "Spend big", mid: "Normal", low: "Cheap", skip: "Have it" }[k]}</button>`).join("");
+  const typical = (r) => {
+    // What the money set aside for this role buys: the best player left who plays it priced within it.
+    const b = budgets[r];
+    if (b == null) return "";
+    const fit = read.pool.filter((p) => p.plays.includes(r)).map((p) => ({ p, ...read.prices.get(String(p.account_id)) })).filter((x) => x.price <= b).sort((a, c) => c.p.eff - a.p.eff)[0];
+    return fit ? `buys about a ${fmt(Math.round(fit.p.eff / 100) * 100)} effective-MMR player, e.g. ${scoutLink(fit.p)} (${money(fit.price)})` : "too little for anyone who plays it";
+  };
+  const roleRows = ROLES.map((r) => {
+    const mine = !roles.includes(r);
+    return `<div class="mr-plan-role ${mine ? "mine" : ""}">
+      <div class="mr-plan-role-k">${roleTag(r)}<small>${ROLE_NAMES[r - 1]}</small></div>
+      ${mine ? `<p class="mr-muted">${me ? "Filled." : self ? "Your own role." : "Filled."}</p>` : `<div class="mr-segs">${pri(r)}</div>
+      ${plan.priority[r] === "skip" ? `<p class="mr-muted">Not buying for it.</p>` : `<label class="mr-money"><span>$</span><input type="number" min="0" step="1" inputmode="numeric" data-role-budget="${r}" value="${budgets[r] ?? ""}" placeholder="auto"></label>
+      <p class="mr-muted">${plan.roleBudget[r] != null ? `<button type="button" class="link-btn" data-role-auto="${r}">auto</button> · ` : ""}${typical(r)}</p>`}`}
+    </div>`;
+  }).join("");
+  const listRow = (id, kind) => {
+    const p = ctx.players.get(id) ?? read.pool.find((x) => String(x.account_id) === id);
+    if (!p) return "";
+    const m = read.prices.get(id) ?? {};
+    const gone = read.sold.get(id);
+    return `<li class="${gone ? "gone" : ""}">${scoutLink(p)}<span class="mr-muted">${fmt(p.mmr)} · ${p.plays.map((r) => `Pos ${r}`).join("/")}</span>
+      <span class="mr-muted">${gone ? `sold ${money(gone.price)}` : `~${money(m.price)}`}</span>
+      ${kind === "targets" ? `<label class="mr-money sm"><span>max $</span><input type="number" min="0" step="1" inputmode="numeric" data-max="${esc(id)}" value="${plan.maxBid[id] ?? ""}" placeholder="—"></label>` : ""}
+      <button type="button" class="link-btn" data-unlist="${kind}:${esc(id)}" aria-label="Remove">✕</button></li>`;
+  };
+  return `<div class="mr-plan">
+    <section class="mr-box"><h3>Who are you?</h3>
+      <div class="mr-row">${meSel}
+        <label class="mr-money"><span>Budget $</span><input type="number" id="mr-budget" min="0" step="1" inputmode="numeric" value="${purse ?? ""}" ${me ? "disabled title=\"From the auction\"" : ""}></label></div>
+      <p class="mr-muted">${me ? `In the room: ${money(me.purse)} left, ${me.left} buy${me.left === 1 ? "" : "s"} to make.` : plan.me ? (plan.budget != null ? "Your own budget figure." : "Budget estimated from your MMR until the auction shows the real one.") : ""}</p>
+    </section>
+    <section class="mr-box mr-wide"><h3>Where your money goes</h3>
+      ${purse ? `<p class="mr-muted">${money(total)} of ${money(purse)} planned${total !== purse ? ` · <b class="${total > purse ? "mr-bad" : ""}">${total > purse ? `${money(total - purse)} over` : `${money(purse - total)} spare`}</b>` : ""}</p>` : ""}
+      <div class="mr-plan-roles">${roleRows}</div>
+    </section>
+    <section class="mr-box"><h3>Targets <small>${plan.targets.length}</small></h3>
+            <ul class="mr-list">${plan.targets.map((id) => listRow(id, "targets")).join("") || `<li class="mr-muted">None yet.</li>`}</ul></section>
+    <section class="mr-box"><h3>Avoid <small>${plan.avoid.length}</small></h3>
+            <ul class="mr-list">${plan.avoid.map((id) => listRow(id, "avoid")).join("") || `<li class="mr-muted">None.</li>`}</ul></section>
+    <section class="mr-box mr-wide"><h3>Notes</h3><textarea id="mr-notes" rows="4" placeholder="Anything to remember on the night">${esc(plan.notes)}</textarea>
+      <div class="mr-row"><button type="button" id="mr-export">Save plan to a file</button><label class="mr-file"><input type="file" id="mr-import" accept="application/json"> Load a plan</label><button type="button" class="danger" id="mr-clear">Clear plan</button></div></section>
+  </div>`;
+}
+
+export function wirePlan(root, rerender) {
+  root.addEventListener("change", (e) => {
+    const t = e.target;
+    if (t.id === "mr-me") {
+      const v = t.value, self = v.startsWith("name:") ? null : ctx.players.get(v);
+      const cap = currentRoom()?.captains.find((c) => (c.account_id ?? `name:${c.name}`) === v);
+      setPlan({ me: v ? { account_id: self ? String(self.account_id) : cap?.account_id ?? null, name: self?.name ?? cap?.name ?? v.slice(5) } : null, budget: null, roleBudget: {} });
+    }
+    if (t.id === "mr-budget") setPlan({ budget: t.value === "" ? null : Math.max(0, Math.round(+t.value)), roleBudget: {} });
+    if (t.dataset.roleBudget) { const r = +t.dataset.roleBudget; const rb = { ...plan.roleBudget }; if (t.value === "") delete rb[r]; else rb[r] = Math.max(0, Math.round(+t.value)); setPlan({ roleBudget: rb }); }
+    if (t.dataset.max) setMaxBid(t.dataset.max, t.value);
+    if (t.id === "mr-import" && t.files?.[0]) t.files[0].text().then((s) => { try { const p = JSON.parse(s); setPlan({ ...blankPlan(), ...p }); } catch { alert("That file isn't a saved plan."); } });
+  });
+  root.addEventListener("input", (e) => { if (e.target.id === "mr-notes") { plan.notes = e.target.value; try { localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch {} } });
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.pri) { const [r, k] = b.dataset.pri.split(":"); const rb = { ...plan.roleBudget }; delete rb[r]; setPlan({ priority: { ...plan.priority, [r]: k }, roleBudget: rb }); }
+    if (b.dataset.roleAuto) { const rb = { ...plan.roleBudget }; delete rb[b.dataset.roleAuto]; setPlan({ roleBudget: rb }); }
+    if (b.dataset.unlist) { const [kind, id] = b.dataset.unlist.split(":"); toggleList(kind, id); }
+    if (b.id === "mr-export") {
+      const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" }));
+      Object.assign(document.createElement("a"), { href: url, download: `${NEXT_MINI.key}-draft-plan.json` }).click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+    if (b.id === "mr-clear" && confirm("Clear your whole plan: targets, avoids, budgets and notes?")) setPlan(blankPlan());
+  });
+  void rerender;
+}
+
+// ---------- War room ----------
+
+const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)} min ago`; };
+export function statusPill() {
+  const src = roomSource(), f = feed;
+  if (src === "live") return `<span class="mr-pill live"><i></i>Live · auction ${f.id} · ${f.status === "closed" ? "closed" : `updated ${ago(f.at)}`}</span>`;
+  if (f.status === "connecting") return `<span class="mr-pill"><i></i>Connecting to auction ${f.id}…</span>`;
+  if (f.status === "down") return `<span class="mr-pill down"><i></i>Feed down (${esc(f.error)}) · manual mode, retrying</span>`;
+  if (src === "manual") return `<span class="mr-pill manual"><i></i>Manual mode</span>`;
+  return `<span class="mr-pill"><i></i>Before the draft · likely captains, estimated budgets</span>`;
+}
+
+// The bid range as a bar: green up to the steal price, gold to the walk-away, red past it; ticks for
+// fair and worth, a needle for the current bid.
+function rangeBar(b, bid) {
+  // Never a bargain past where you'd walk away.
+  b = { ...b, steal: Math.min(b.steal, b.walkAway) };
+  const top = Math.max(10, b.walkAway, b.fair, b.worth, bid ?? 0) * 1.25;
+  const x = (v) => `${Math.min(100, (Math.max(0, v) / top) * 100).toFixed(1)}%`;
+  return `<div class="mr-range" role="img" aria-label="${esc(`Steal under ${money(b.steal)}, fair ${money(b.fair)}, worth ${money(b.worth)}, walk away at ${money(b.walkAway)}`)}">
+    <div class="mr-range-track"><i class="steal" style="width:${x(b.steal)}"></i><i class="ok" style="left:${x(b.steal)};width:calc(${x(b.walkAway)} - ${x(b.steal)})"></i><i class="over" style="left:${x(b.walkAway)}"></i>
+      <span class="mr-tick fair" style="left:${x(b.fair)}"><b>Fair ${money(b.fair)}</b></span>
+      ${b.worth !== b.fair ? `<span class="mr-tick worth" style="left:${x(b.worth)}"><b>Worth ${money(b.worth)}</b></span>` : ""}
+      ${bid != null ? `<span class="mr-needle" style="left:${x(bid)}"><b>Bid ${money(bid)}</b></span>` : ""}</div>
+    <div class="mr-range-legend"><span><i class="steal"></i>Steal under ${money(b.steal)}</span><span><i class="ok"></i>Worth bidding</span><span><i class="over"></i>Walk away past ${money(b.walkAway)}</span></div></div>`;
+}
+
+function blockHtml(read, me) {
+  const room = currentRoom(), open = room.open;
+  const src = roomSource();
+  const p = open ? (ctx.players.get(open.account_id) ?? read.pool.find((x) => String(x.account_id) === open.account_id)) : null;
+  const picker = src !== "live" ? `<div class="mr-picker"><input type="search" id="mr-find" placeholder="Who's up? Type a name" autocomplete="off" value="${esc(blockQuery)}"><div id="mr-find-list" class="mr-find-list">${findList(read)}</div></div>` : "";
+  if (!p) return `<section class="mr-box mr-block empty"><h3>On the block</h3>${src === "live" ? `<p class="mr-big">Waiting for the next player…</p>` : ""}${picker}</section>`;
+  const mine_ = meInRoom(read);
+  const b = bidRange(read, p, mine_.team, mine_.plan);
+  const leader = open.leader != null ? read.teams.find((t) => t.id === open.leader) : null;
+  const rv = rivals(read, p, me?.id, open.bid ?? 0);
+  const verdict = b.verdict === "pass" ? `<p class="mr-verdict"><small>The call</small>Pass</p>` : b.verdict === "cheap" ? `<p class="mr-verdict"><small>The call</small>Only a bargain: up to <b>${money(b.walkAway)}</b></p>` : `<p class="mr-verdict"><small>The call</small>Bid up to <b>${money(b.walkAway)}</b></p>`;
+  const mine = leader && me && leader.id === me.id;
+  const over = open.bid != null && b.verdict !== "pass" && open.bid > b.walkAway;
+  const sale = src !== "live" ? `<form class="mr-sale" id="mr-sale"><b>Sold to</b><select name="captain" required><option value="">Captain…</option>${read.teams.filter((t) => t.left).map((t) => `<option value="${t.id}">${esc(t.name)} · ${money(t.purse)}</option>`).join("")}</select>
+      <label class="mr-money"><span>$</span><input name="price" type="number" min="0" step="1" inputmode="numeric" required></label><button type="submit" class="primary">Sold</button></form>` : "";
+  return `<section class="mr-block mr-box ${src === "live" ? "live" : ""}">
+    <div class="mr-block-head"><div><small>On the block</small><h3>${scoutLink(p)}</h3>
+      <p class="mr-muted">${fmt(p.mmr)} MMR${p.bonus ? ` · plays like ${fmt(p.eff)} (${signed(p.bonus)} league form)` : ""} · ${posCells(p)}</p></div>
+      ${open.bid != null ? `<div class="mr-bid"><small>Top bid${open.all_in ? " · all in" : ""}</small><b>${money(open.bid)}</b><span>${leader ? esc(leader.name) : ""}${mine ? " (you)" : ""}</span></div>` : ""}</div>
+    <div class="mr-call ${b.verdict}${over ? " over" : ""}">${verdict}
+    ${over ? `<p class="mr-warn">The bid is past your walk-away.</p>` : ""}
+    ${rangeBar(b, open.bid)}
+    <ol class="pr-steps">${b.reasons.map((w) => `<li>${esc(w)}</li>`).join("")}</ol></div>
+    ${scoutCard(p)}
+    ${p.refuses.length ? `<p class="mr-muted">Won't play ${p.refuses.map((r) => `Pos ${r}`).join(", ")}.${p.blurb ? ` “${esc(p.blurb)}”` : ""}</p>` : p.blurb ? `<p class="mr-muted">“${esc(p.blurb)}”</p>` : ""}
+    <div class="mr-rivals"><b>Who can outbid you</b>${rv.length ? `<ul>${rv.slice(0, 8).map((t) => `<li style="--w:${Math.min(100, (t.purse / Math.max(1, rv[0].purse, ...rv.map((x) => x.purse))) * 100).toFixed(1)}%"><span>${esc(t.name)}</span><span class="mr-muted">${money(t.purse)} · ${t.left} left · needs ${t.open.filter((r) => p.plays.includes(r)).map((r) => `Pos ${r}`).join("/")}</span></li>`).join("")}</ul>${rv.length > 8 ? `<p class="mr-muted">+${rv.length - 8} more</p>` : ""}` : `<p class="mr-muted">Nobody else needs them and can pay more: a cheap buy.</p>`}</div>
+    ${sale}${picker}
+  </section>`;
+}
+let blockQuery = "";
+function findList(read) {
+  if (!blockQuery.trim()) return "";
+  const q = plain(blockQuery);
+  return read.pool.filter((p) => plain(p.name).includes(q)).slice(0, 8).map((p) => `<button type="button" data-put="${esc(p.account_id)}">${esc(p.name)} <small>${fmt(p.mmr)} · ${p.plays.map((r) => `Pos ${r}`).join("/")}</small></button>`).join("") || `<p class="mr-muted">Nobody left by that name.</p>`;
+}
+
+function teamHtml(read, me) {
+  const { purse, roles } = myBudget(read);
+  if (!getPlan().me) return `<section class="mr-box mr-me"><h3>Your team</h3><p class="mr-muted">Pick yourself on My plan to get recommendations for your roles.</p></section>`;
+  const hidden = getPlan().hide;
+  const roleBtns = ROLES.map((r) => {
+    const open = roles.includes(r), hid = hidden.includes(r);
+    return `<button type="button" class="mr-role-btn ${open ? (hid ? "hid" : "open") : "filled"}" ${open ? `data-hide="${r}" aria-pressed="${!hid}"` : "disabled"} title="${open ? (hid ? "Hidden: click to show" : "Open: click to hide") : "Filled"}">Pos ${r}</button>`;
+  }).join("");
+  return `<section class="mr-box mr-me"><h3>${me ? esc(me.name) : esc(getPlan().me.name)}</h3>
+    <div class="mr-me-money"><div><small>Left</small><b>${money(purse)}</b></div>${me ? `<div><small>Safe to bid</small><b>${money(me.safeMax)}</b></div><div><small>Buys left</small><b>${me.left}</b></div>` : ""}</div>${me ? meter(me.purse, spentOf(me)) : ""}
+    ${me ? `<ol class="mr-roster">${me.roster.map((p, i) => `<li>${i ? "" : `<span class="mr-cap">C</span>`}${p.name ? scoutLink(p) : "—"}<span class="mr-muted">${p.plays?.map((r) => `Pos ${r}`).join("/") ?? ""}</span><span>${i ? money(p.price) : ""}</span></li>`).join("")}</ol>` : ""}
+    <div class="mr-role-btns"><small>Roles to fill</small>${roleBtns}</div>
+  </section>`;
+}
+
+function recsHtml(read, me) {
+  const pl = getPlan();
+  if (!pl.me) return "";
+  // Before I'm in the room a stand-in team; never myself (until then I'm still in the pool).
+  const { team, plan: eff } = meInRoom(read);
+  const recs = recommend(read, team, { ...eff, roleBudget: eff.roleAuto }, { per: 5, hide: pl.hide });
+  if (!recs.length) return `<section class="mr-box"><h3>Recommended</h3><p class="mr-muted">No open roles shown.</p></section>`;
+  return `<section class="mr-box mr-recs"><h3>Recommended by role</h3>
+    <div class="mr-rec-grid">${recs.map((g) => `<div class="mr-rec"><header>${roleTag(g.role)}<small>${ROLE_NAMES[g.role - 1]}${g.budget != null ? ` · plan ${money(g.budget)}` : ""}</small></header>
+      <ol>${g.players.map((x) => `<li class="${x.target ? "target" : ""}">${scoutLink(x.p)}<span class="mr-muted">${fmt(x.p.mmr)}${x.p.bonus ? ` <em class="${edgeCls(x.p.bonus)}">${signed(x.p.bonus)}</em>` : ""}</span><span>~${money(x.price)}</span><span class="mr-edge ${edgeCls(x.edge)}">${signed(x.edge, "$")}</span>${roomSource() !== "live" ? `<button type="button" class="link-btn" data-put="${esc(x.p.account_id)}" title="Put on the block">▲</button>` : ""}</li>`).join("") || `<li class="mr-muted">Nobody left in budget.</li>`}</ol></div>`).join("")}</div></section>`;
+}
+
+function poolHtml(read) {
+  const cut = read.scarcity;
+  return `<section class="mr-box mr-wide"><h3>Pool by position <small>${read.pool.length} left</small></h3>
+    <div class="mr-pool">${ROLES.map((r) => {
+      const self = String(getPlan().me?.account_id ?? ""), s = cut[r - 1], list = read.pool.filter((p) => p.plays.includes(r) && String(p.account_id) !== self).sort((a, b) => b.eff - a.eff);
+      return `<div class="mr-pool-col ${s.tight > 1.2 ? "short" : ""}"><header>${roleTag(r)}<small>${s.need} need · ${s.supply} good left${s.tight > 1.2 ? " · short" : ""}</small></header>
+        <ol>${list.slice(0, 12).map((p) => { const m = read.prices.get(String(p.account_id)) ?? {}; return `<li class="${getPlan().targets.includes(String(p.account_id)) ? "target" : getPlan().avoid.includes(String(p.account_id)) ? "avoid" : ""}">${scoutLink(p)}<span class="mr-muted">${fmt(p.eff)}</span><span>${money(m.price)}</span></li>`; }).join("")}${list.length > 12 ? `<li class="mr-muted">+${list.length - 12} more</li>` : ""}</ol></div>`;
+    }).join("")}</div></section>`;
+}
+
+function boardHtml(read, me) {
+  const room = currentRoom();
+  const sales = [...room.sales].reverse().slice(0, 12);
+  return `<section class="mr-box mr-wide"><h3>Teams</h3>
+    <div class="mr-board">${read.teams.map((t) => `<article class="${me && t.id === me.id ? "me" : ""}"><header><b>${esc(t.name)}</b><span>${money(t.purse)}</span></header>${meter(t.purse, spentOf(t))}
+      <ol>${t.buys.map((p) => `<li>${scoutLink(p)}<span>${money(p.price)}</span></li>`).join("")}${Array.from({ length: t.left }, () => `<li class="mr-muted">—</li>`).join("")}</ol>
+      <footer>${t.left ? `${t.open.map((r) => roleTag(r)).join("") || "any role"}` : `<span class="mr-done">Full</span>`}</footer></article>`).join("")}</div>
+    ${sales.length ? `<h3>Latest sales</h3><ol class="mr-sales">${sales.map((s) => { const p = ctx.players.get(s.account_id) ?? { account_id: s.account_id, name: "?" }; return `<li>${scoutLink(p)}<span class="mr-muted">to ${esc(read.teams.find((t) => t.id === s.captain)?.name ?? "?")}</span><b>${money(s.price)}</b></li>`; }).join("")}</ol>${roomSource() === "manual" ? `<button type="button" id="mr-undo">Undo last sale</button>` : ""}` : ""}
+  </section>`;
+}
+
+function setupHtml() {
+  const guess = ctx.guessCaptains;
+  const ids = new Set(guess.map((c) => c.account_id));
+  const list = [...ctx.players.values()].sort((a, b) => (ids.has(String(b.account_id)) - ids.has(String(a.account_id))) || a.name.localeCompare(b.name));
+  return `<section class="mr-box mr-wide" id="mr-setup"><h3>Run the room by hand</h3>
+    <div class="mr-setup-list">${list.map((p) => `<label><input type="checkbox" name="cap" value="${esc(p.account_id)}" ${ids.has(String(p.account_id)) ? "checked" : ""}><span>${esc(p.name)}</span><small>${fmt(p.mmr)}${p.captain ? ` · ${esc(p.captain)}` : ""}</small><span class="mr-money sm"><span>$</span><input type="number" min="0" step="1" inputmode="numeric" name="budget-${esc(p.account_id)}" value="${ctx.budgetFor(p.mmr)}"></span></label>`).join("")}</div>
+    <div class="mr-row"><button type="button" class="primary" id="mr-start">Start the room</button><button type="button" id="mr-cancel-setup">Cancel</button></div></section>`;
+}
+
+let settingUp = false;
+export function roomHtml(read) {
+  const src = roomSource(), f = feed;
+  const me = myTeam(read);
+  const bar = `<div class="mr-connect">${statusPill()}
+    <form id="mr-connect" class="mr-row"><input name="auction" placeholder="Auction link or number" value="${f.id ?? ""}" autocomplete="off"><button type="submit">${f.id ? "Reconnect" : "Go live"}</button>${f.id ? `<button type="button" id="mr-disconnect">Disconnect</button>` : ""}</form>
+    ${src === "live" ? "" : manual ? `<button type="button" class="danger" id="mr-reset">Reset hand-run room</button>` : `<button type="button" id="mr-setup-open">Run by hand</button>`}</div>`;
+  if (settingUp) return `${bar}${setupHtml()}`;
+  return `${bar}
+    <div class="mr-room">
+      <div class="mr-room-main">${blockHtml(read, me)}${recsHtml(read, me)}</div>
+      <div class="mr-room-side">${teamHtml(read, me)}</div>
+    </div>
+    ${poolHtml(read)}
+    ${boardHtml(read, me)}`;
+}
+
+export function wireRoom(root, rerender) {
+  root.addEventListener("submit", (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    if (e.target.id === "mr-connect") {
+      const id = auctionId(fd.get("auction"));
+      if (!id) { alert("Paste the auction's playerbase.fun link, or its number."); return; }
+      connect(id);
+    }
+    if (e.target.id === "mr-sale") {
+      const open = currentRoom().open;
+      if (!open) return;
+      document.activeElement?.blur();
+      stepManual({ type: "sale", account_id: open.account_id, captain: Number(fd.get("captain")), price: Math.max(0, Math.round(+fd.get("price"))) });
+      blockQuery = "";
+    }
+  });
+  root.addEventListener("input", (e) => {
+    if (e.target.id !== "mr-find") return;
+    blockQuery = e.target.value;
+    const box = root.querySelector("#mr-find-list");
+    if (box) box.innerHTML = findList(readRoom(currentRoom(), ctx.players));
+  });
+  root.addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    if (b.dataset.put) {
+      document.activeElement?.blur(); // the search box: let the room redraw
+      if (!manual) { // putting someone up starts a hand-run room from the guess
+        manual = manualRoom(ctx.guessCaptains, SLOTS);
+      }
+      blockQuery = "";
+      stepManual({ type: "open", account_id: b.dataset.put });
+    }
+    if (b.dataset.hide) { const r = +b.dataset.hide, h = getPlan().hide; setPlan({ hide: h.includes(r) ? h.filter((x) => x !== r) : [...h, r] }); }
+    if (b.id === "mr-undo") stepManual({ type: "undo" });
+    if (b.id === "mr-disconnect") connect(null);
+    if (b.id === "mr-setup-open") { settingUp = true; rerender(); }
+    if (b.id === "mr-cancel-setup") { settingUp = false; rerender(); }
+    if (b.id === "mr-reset" && confirm("Clear the hand-run room: its captains and every sale entered?")) { manual = null; saveRoom(); changed(); }
+    if (b.id === "mr-start") {
+      const box = root.querySelector("#mr-setup");
+      const caps = [...box.querySelectorAll("input[name=cap]:checked")].map((c, i) => {
+        const p = ctx.players.get(c.value);
+        return { id: i + 1, name: p.name, mmr: p.mmr, purse: Math.max(0, Math.round(+box.querySelector(`[name="budget-${CSS.escape(c.value)}"]`).value || 0)), account_id: String(p.account_id) };
+      });
+      if (caps.length < 2) { alert("Tick at least two captains."); return; }
+      manual = manualRoom(caps, SLOTS); settingUp = false; saveRoom(); changed();
+    }
+  });
+}

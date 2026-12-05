@@ -57,3 +57,5 @@ Completed feedback tickets: ID · date · what was done. Names stay out (this re
 - FB-7M5NUQ · 2026-11-12 · Saved for later: docs/ideas/2026-11-12-tier-scoring-feedback.md
 - FB-1IFSMS · 2026-11-12 · Saved for later: docs/ideas/2026-11-12-tier-scoring-feedback.md
 - FB-V9SNSM · 2026-11-12 · Saved for later: docs/ideas/2026-11-12-tier-scoring-feedback.md
+- FB-KUTCAP · 2026-12-02 · Handled in a DM
+- FB-H8R6SW · 2026-12-02 · Handled in a DM

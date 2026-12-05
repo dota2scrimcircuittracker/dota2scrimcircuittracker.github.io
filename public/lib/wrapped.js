@@ -5,7 +5,7 @@ import { playerKey, mainAccount, gameMvp, mvpRate, hasDetails, isRemake, playerS
 import { laneBoard } from "./lanes.js";
 import { postseason, playoffPicture, TBD } from "./playoffs.js";
 import { fitRatings, gameSeriesOdds, gamePostOdds } from "./predict.js";
-import { isPostseason, groupStage } from "./divisions.js";
+import { isPostseason, groupStage, CONFIRMED_FINAL } from "./divisions.js";
 import { isPlayed } from "./schedule.js";
 import { miniResults } from "./finish.js";
 import { ordinal } from "./ranks.js";
@@ -588,8 +588,8 @@ function phasesOf(rows, results) {
 // How each team's season went: its group stage (its table's place, game and series records) and
 // its playoffs (bracket, finish, series record, who knocked it out). d: a division's { teams,
 // series }; split: Heroic/Aegis (two brackets). { teams: Map id -> { team, group: { rank, of,
-// division, gw, gl, w, t, l }, playoff: { bracket, place, size, label, w, l, out: { by, label,
-// score } | null, alive } | null }, playoffSeries: Set of bracket series ids, champions: [{ team,
+// division, gw, gl, w, t, l }, playoff: { bracket, place, size, label, w, l, gw, gl, out: { by,
+// label, score } | null, alive } | null }, playoffSeries: Set of bracket series ids, champions: [{ team,
 // bracket, final: { against, score } }] }.
 // A mini has its own format (lib/finish.js miniResults).
 export function seasonResults(d, { split = false } = {}) {
@@ -624,6 +624,9 @@ export function seasonResults(d, { split = false } = {}) {
     for (const id of ids) {
       const mine = ms.filter((m) => m.a === id || m.b === id);
       const w = mine.filter((m) => m.winner === id).length, l = mine.filter((m) => m.loser === id).length;
+      // Games won and lost in those series (score is [winner's, loser's]; an unconfirmed final has none).
+      const sc = mine.filter((m) => m.score && !CONFIRMED_FINAL.includes(m.series_id));
+      const gw = sc.reduce((n, m) => n + m.score[m.winner === id ? 0 : 1], 0), gl = sc.reduce((n, m) => n + m.score[m.winner === id ? 1 : 0], 0);
       const out = outAt.get(id);
       let place = null, size = 1;
       if (id === champ) place = 1;
@@ -635,7 +638,7 @@ export function seasonResults(d, { split = false } = {}) {
       }
       const label = place == null ? "Still in the playoffs" : place === 1 ? "Champions" : place === 2 ? "Runners-up" : size > 1 ? `${ordinal(place)}–${ordinal(place + size - 1)}` : ordinal(place);
       const entry = teams.get(id) ?? { team: id, group: null, playoff: null };
-      entry.playoff = { bracket: name || null, place, size, label, w, l, alive: place == null,
+      entry.playoff = { bracket: name || null, place, size, label, w, l, gw, gl, alive: place == null,
         out: out ? { by: out.winner, label: out.label, score: out.score } : null };
       teams.set(id, entry);
     }
@@ -906,7 +909,7 @@ export function seasonAwards(games, { series = [], teams = [], reads = [], cuts 
     if (top && n(top)) out.push({ key: "playoffMvp", title: "Playoff MVP", player: top.key, p: top.p, value: n(top), games: top.rows.length, wins: wins(top), top: raceOf(race, n) });
   }
   // Champions: each bracket's winner (team awards, first in the review).
-  for (const c of results?.champions ?? []) out.unshift({ key: "champions", title: c.bracket ? `${c.bracket} champions` : "Champions", team: c.team, bracket: c.bracket, final: c.final, group: results.teams.get(c.team)?.group ?? null });
+  for (const c of results?.champions ?? []) out.unshift({ key: "champions", title: c.bracket ? `${c.bracket} champions` : "Champions", team: c.team, bracket: c.bracket, final: c.final, group: results.teams.get(c.team)?.group ?? null, playoff: results.teams.get(c.team)?.playoff ?? null });
 
   // Best support: position 4/5 mains, scored on kill participation, wards placed and killed,
   // stacks and win rate, each as a z-score among the supports.

@@ -312,12 +312,26 @@ const BOARDS = [
 // More podiums (Fav, 2026-11-25: "expand champion awards ... just have more"). They go after the
 // comeback slide so the boards above keep their places. low: fewest first.
 const k1 = (v) => (v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`);
+// Best warder: their average ward_vision (lib/vision.js), over the games that have it.
+export const bestWarder = (r) => { const x = r.filter(({ p }) => p.ward_vision != null); return x.length >= AMIN ? per(x, ({ p }) => p.ward_vision) : null; };
+// Best ward finder: enemy observers they killed / enemy observers placed in their games. Needs
+// WARD_FINDER_MIN enemy observers, so a few lucky games can't top it.
+export const WARD_FINDER_MIN = 30;
+export const wardFinder = (r) => {
+  const x = r.filter(({ p }) => p.obs_killed != null);
+  if (x.length < AMIN) return null;
+  const seen = sum(x, ({ m, p }) => sum((m.players ?? []).filter((q) => q.team !== p.team), (q) => q.obs_placed ?? 0));
+  return seen >= WARD_FINDER_MIN ? sum(x, ({ p }) => p.obs_killed) / seen : null;
+};
 const MORE_BOARDS = [
   { key: "farm", group: "Farm", title: "Gold rush", blurb: "Highest GPM.", tone: 4, f: (r) => per(r, ({ p }) => p.gpm), show: (v) => `${Math.round(v)}` },
   { key: "damage", group: "Damage", title: "Damage dealer", blurb: "Most hero damage a minute.", tone: 1, f: (r) => per(r, ({ m, p }) => (p.hero_damage ?? 0) / (m.duration_sec / 60)), show: (v) => `${Math.round(v)}` },
   { key: "heal", group: "Healing", title: "The medic", blurb: "Most hero healing a game.", tone: 5, f: (r) => per(r, ({ p }) => p.hero_healing), show: k1 },
   { key: "stuns", group: "Control", title: "Lockdown", blurb: "Most stun time a game.", tone: 6, f: (r) => per(r, ({ p }) => p.stuns), show: (v) => `${v.toFixed(1)}s` },
   { key: "wards", group: "Warding", title: "Ward machine", blurb: "Most wards placed a game.", tone: 6, f: (r) => per(r, ({ p }) => (p.obs_placed ?? 0) + (p.sen_placed ?? 0)), show: (v) => v.toFixed(1) },
+  // Ward quality, not count (Fav, 2026-12-05: "best warder and best ward finder").
+  { key: "warder", group: "Best warder", title: "The lighthouse", blurb: "Most of the map their observers lit a game: new ground no tower or teammate's ward already showed.", tone: 6, f: bestWarder, show: (v) => `${v.toFixed(1)}%` },
+  { key: "finder", group: "Best ward finder", title: "Ward hunter", blurb: "Biggest share of the enemy's observers they killed.", tone: 6, f: wardFinder, show: (v) => `${Math.round(v * 100)}%` },
   { key: "lane", group: "Laning", title: "Lane bully", blurb: "Most last hits at 10 minutes.", tone: 2, f: (r) => { const x = r.filter(({ p }) => p.lh10 != null); return x.length >= AMIN ? per(x, ({ p }) => p.lh10) : null; }, show: (v) => v.toFixed(1) },
   { key: "multi", group: "Multi-kills", title: "Multi-kill machine", blurb: "Most multi-kills.", tone: 1, f: (r) => sum(r, ({ p }) => sum(arr(p.multi), (n) => n)), show: (v) => `${v}` },
   { key: "hit", group: "Big hit", title: "Heaviest hitter", blurb: "Biggest single hit of the season.", tone: 3, f: (r) => Math.max(0, ...r.map(({ p }) => +arr(p.max_hit)[0] || 0)), show: (v) => `${Math.round(v)}`,

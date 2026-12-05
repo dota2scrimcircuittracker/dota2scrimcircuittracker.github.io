@@ -1,5 +1,5 @@
 import { esc, fmt, SOURCES, allLoad, pageList, navigate } from '../core.js';
-import { readableName } from '../lib/nicknames.js';
+import { readableName, commonName } from '../lib/nicknames.js';
 import { divisionTiers } from './tiers.js';
 import { steamAccount, steamLoginUrl, listCards } from '../lib/store.js';
 import { repaintDesign } from '../lib/card-repaint.js';
@@ -1208,7 +1208,7 @@ async function drawGallery(body,{viewer,signIn}) {
   const renderer=createPlayerCards(matches,{cards:overrides,teams,tiers:await divisionTiers().catch(()=>new Map())});
   // Players on no roster go by their Steam name (lib/scout.js).
   const strangers=await strangerNames(cards.map(c=>String(c.account)).filter(a=>!roster.has(a))).catch(()=>new Map());if(!body.isConnected)return;
-  const nameOf=c=>readableName(c.nickname)??roster.get(c.account)?.name??strangers.get(String(c.account))??steamName(Number(c.account))??c.design.layout?.name??`Player ${c.account}`;
+  const nameOf=c=>commonName(c.account)??readableName(c.nickname)??roster.get(c.account)?.name??strangers.get(String(c.account))??steamName(Number(c.account))??c.design.layout?.name??`Player ${c.account}`;
   const share=c=>c.total?c.counts[c.pick]/c.total:0;
   // A card changed since this browser last opened the Gallery is new (highlighted), except your own.
   let lastSeen=0;

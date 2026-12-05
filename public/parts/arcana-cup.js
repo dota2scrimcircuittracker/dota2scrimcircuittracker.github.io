@@ -5,7 +5,7 @@
 // final is settled: the bracket's top 3, who become Arcana player cards. Fav sees every entry and
 // can remove one (it counts as a strike against its owner).
 import { esc, SOURCES, allLoad } from '../core.js';
-import { readableName } from '../lib/nicknames.js';
+import { readableName, commonName } from '../lib/nicknames.js';
 import { divisionTiers } from './tiers.js';
 import { listCards } from '../lib/store.js';
 import { collectionState, collectionAction, cupView, myCardVotes, galleryCards } from '../lib/cosmetics.js';
@@ -166,7 +166,7 @@ export async function drawCup(body, { viewer, signIn }) {
   const everyone = [...CATS.flatMap((c) => view.categories[c].entries), ...(mine?.entries ?? []), ...(admin?.entries ?? [])];
   const strangers = await strangerNames([...new Set(everyone.map((e) => String(e.account)))].filter((a) => !roster.has(a))).catch(() => new Map());
   if (!body.isConnected) return;
-  const nameOf = (e) => readableName(nicknames[e.account]) ?? roster.get(String(e.account))?.name ?? strangers.get(String(e.account)) ?? steamName(Number(e.account)) ?? `Player ${e.account}`;
+  const nameOf = (e) => commonName(e.account) ?? readableName(nicknames[e.account]) ?? roster.get(String(e.account))?.name ?? strangers.get(String(e.account)) ?? steamName(Number(e.account)) ?? `Player ${e.account}`;
   const cat = view.categories[tab], byId = new Map(cat.entries.map((e) => [e.id, e]));
   // The card's name, or #1/#2 when a player has two unnamed entries here, so the bracket tells them apart.
   const cardTag = (e) => e.name ? ` · ${esc(e.name)}` : cat.entries.filter((x) => x.account === e.account).length > 1 ? ` · #${esc(e.id.split('-')[1])}` : '';

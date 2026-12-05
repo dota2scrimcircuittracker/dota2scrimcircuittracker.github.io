@@ -1,5 +1,5 @@
-// public/data/winter-mini-signups.json: the Winter Mini's sign-ups, from the Players tab of the
-// admins' info sheet (lib/minis.js NEXT_MINI.info). Runs in sync.yml after the data sync; also by hand:
+// public/data/winter-mini-signups.json: the Winter Mini's sign-ups, from the info sheet
+// (lib/minis.js NEXT_MINI.info): the Captains, Players and Responses tabs. Runs in sync.yml after the data sync; also by hand:
 //   node scripts/sync/mini-signups.js
 // Only what a past auction already showed is kept: name, MMR, the player's own 1-5 rating for each
 // position, whether they'd captain, and their blurb. Never the Discord ID, Steam link or the MMR
@@ -35,10 +35,12 @@ export function parseCsv(s) {
 
 // The sheet's rows as sign-ups, by header name (the form's columns can move). A row without a
 // Dotabuff account id is skipped; a player who signed up twice keeps their latest row.
-export function readSignups(rows) {
+// `named`: rows from the Captains tab (the admins' picked captains), with `budget` from its
+// "Draft $$" column once they fill it in.
+export function readSignups(rows, named = false) {
   const head = rows[0].map((h) => h.trim().toLowerCase());
   const col = (re) => head.findIndex((h) => re.test(h));
-  const at = { time: col(/^timestamp/), dotabuff: col(/dotabuff/), mmr: col(/mmr$/), captain: col(/captain/), blurb: col(/tell us about/),
+  const at = { time: col(/^timestamp/), dotabuff: col(/dotabuff/), mmr: col(/mmr$/), captain: col(/captain/), blurb: col(/tell us about/), budget: col(/^draft \$/),
     pos: [1, 2, 3, 4, 5].map((n) => col(new RegExp(`^pos ${n}$`))) };
   const by = new Map();
   for (const r of rows.slice(1)) {
@@ -49,16 +51,31 @@ export function readSignups(rows) {
       account_id: +id, signed: r[at.time] ?? "", mmr: num(r[at.mmr]),
       pos: at.pos.map((i) => num(r[i])), captain: (r[at.captain] ?? "").trim() || null,
       blurb: (r[at.blurb] ?? "").trim().slice(0, 400),
+      ...(named ? { named: true, budget: num((r[at.budget] ?? "").replace(/[$,]/g, "")) } : {}),
     });
   }
   return [...by.values()];
 }
 
+// Captains first, then the Players tab, then responses nobody copied over: each player once, the
+// first tab they're on wins.
+export function mergeSignups(...tabs) {
+  const seen = new Set(), out = [];
+  for (const p of tabs.flat()) if (!seen.has(p.account_id) && !isRemovedAccount(p.account_id)) { seen.add(p.account_id); out.push(p); }
+  return out;
+}
+
 async function main() {
-  const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=Players`);
-  if (!res.ok) throw new Error(`sheet: HTTP ${res.status}`);
-  const signups = readSignups(parseCsv(await res.text()));
-  if (!signups.length) throw new Error("sheet: no sign-ups read (columns changed?)");
+  // Players tab, then the Captains tab (the admins moved the picked captains there on Dec 4), then
+  // the Responses tab (every form response; the admins haven't copied them all to Players yet).
+  const tab = async (name) => {
+    const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=${name}`);
+    if (!res.ok) throw new Error(`sheet ${name}: HTTP ${res.status}`);
+    return parseCsv(await res.text());
+  };
+  const players = readSignups(await tab("Players")), captains = readSignups(await tab("Captains"), true), responses = readSignups(await tab("Responses"));
+  if (!players.length) throw new Error("sheet: no sign-ups read (columns changed?)");
+  const signups = mergeSignups(captains, players, responses);
 
   const names = new Map();
   for (const { key } of DIVISIONS) {
@@ -80,9 +97,9 @@ async function main() {
     await new Promise((r) => setTimeout(r, 1100)); // OpenDota's free limit: 60 a minute
   }
 
-  const rows = signups.map(({ account_id, name, division, mmr, pos, captain, blurb, signed }) => `    ${JSON.stringify({ account_id, name, division, mmr, pos, captain, blurb, signed })}`);
+  const rows = signups.map(({ account_id, name, division, mmr, pos, captain, blurb, signed, named, budget }) => `    ${JSON.stringify({ account_id, name, division, mmr, pos, captain, blurb, signed, ...(named ? { named, budget } : {}) })}`);
   fs.writeFileSync(out, `{\n  "updated": ${JSON.stringify(new Date().toISOString())},\n  "players": [\n${rows.join(",\n")}\n  ]\n}\n`);
-  console.log(`winter-mini-signups.json: ${signups.length} sign-ups, ${signups.filter((s) => !s.name).length} without a name`);
+  console.log(`winter-mini-signups.json: ${signups.length} sign-ups (${captains.length} named captains, ${signups.length - captains.length - players.filter((p) => !captains.some((c) => c.account_id === p.account_id)).length} from Responses only), ${signups.filter((s) => !s.name).length} without a name`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main().catch((e) => { console.error(e.message); process.exit(1); });

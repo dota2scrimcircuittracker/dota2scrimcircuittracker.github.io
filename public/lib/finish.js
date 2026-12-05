@@ -152,11 +152,13 @@ export function miniResults(d) {
     if (po) {
       const lost = bracket.find((s) => (s.home === r.id && s.away_score > s.home_score) || (s.away === r.id && s.home_score > s.away_score));
       const score = (s) => [Math.max(s.home_score, s.away_score), Math.min(s.home_score, s.away_score)];
-      playoff = { bracket: null, place: f.place, size: f.to - f.place + 1, label: f.champion ? "Champions" : f.label === "2nd" ? "Runners-up" : f.label, w: po.w, l: po.l, alive: false,
+      const mine = bracket.filter((s) => s.home === r.id || s.away === r.id);
+      const gw = mine.reduce((n, s) => n + (s.home === r.id ? s.home_score : s.away_score), 0), gl = mine.reduce((n, s) => n + (s.home === r.id ? s.away_score : s.home_score), 0);
+      playoff = { bracket: null, place: f.place, size: f.to - f.place + 1, label: f.champion ? "Champions" : f.label === "2nd" ? "Runners-up" : f.label, w: po.w, l: po.l, gw, gl, alive: false,
         out: lost ? { by: lost.home === r.id ? lost.away : lost.home, label: lost === last ? "Grand final" : "Playoffs", score: score(lost) } : null };
       if (f.champion) champions.push({ team: r.id, bracket: null, final: { against: last.home === r.id ? last.away : last.home, score: score(last), series: last.id } });
     // Through on two wins, but its playoff game isn't in the data.
-    } else if (r.w >= 2 && final.size) playoff = { bracket: null, place: null, size: 1, label: "Made the playoffs", w: 0, l: 0, alive: false, out: null };
+    } else if (r.w >= 2 && final.size) playoff = { bracket: null, place: null, size: 1, label: "Made the playoffs", w: 0, l: 0, gw: 0, gl: 0, alive: false, out: null };
     teams.set(r.id, { team: r.id, group: { rank: places.get(r.id), of: 4, own: true, division: null, gw: r.gw, gl: r.gl, w: r.w, t: 0, l: r.l }, playoff });
   }
   return { teams, playoffSeries: new Set(bracket.map((s) => s.id)), champions };

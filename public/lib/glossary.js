@@ -26,6 +26,16 @@ function tierBubbles(v, at) {
 export const tierInfo = (id, version) => info(version && version !== LIVE && INFO[`${id}@${version}`] ? `${id}@${version}` : id);
 
 export const INFO = {
+  // The Winter Mini war room (pages/mini.js, lib/mini-draft.js)
+  mr_mmr: "The MMR they put on their sign-up.",
+  mr_form: "MMR added or taken away for how they played in AD2L: 15 MMR per rating point above or below 50 (a tier list's middle), capped at ±600. Short records count for less, last season counts 60%, and past minis add a little.",
+  mr_eff: "Effective MMR: their MMR plus Form. The table ranks by this, and Worth is priced from it.",
+  mr_plays: "The positions they'd play (rated 4 or 5 of 5 on the sign-up). Lit cells are ones they'll play.",
+  mr_price: "What the room will likely pay, from MMR alone: this auction's money shared out by MMR, with mids and offlaners a little dearer. Fitted on 320 past mini sales. Sold players show what they went for.",
+  mr_worth: "What they're worth on the same scale, using Effective MMR. Above Price means their league form beats their MMR.",
+  mr_value: "Worth minus Price. Green is a likely bargain, red is likely to cost more than they're worth.",
+  mr_minis: "Past minis played. C means they've captained one.",
+  mr_budget: "Before the draft: a guess at this captain's money. Lower-MMR captains get more; fitted on 80 past captains. Once the auction is live this shows their real purse.",
   // The next mini's sign-ups (pages/mini.js, lib/minis.js historyValue)
   mini_paid: "What captains paid for them in past minis, against that auction: 50 is a middle price, 90 means they cost more than 90% of the players bought. Captains weren't bought, so they have none.",
   mini_played: "How they played in past minis: their rating in that mini's tier list against its other players, 0-100. Needs 2 games in a mini.",

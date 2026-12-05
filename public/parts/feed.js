@@ -3,7 +3,7 @@
 // newest first, loading more as you scroll. Signed-in players react with emojis and comment on
 // any post. collection.js passes in its swatch drawing and the viewer.
 import { esc, dur, SOURCES, allLoad } from '../core.js';
-import { readableName } from '../lib/nicknames.js';
+import { readableName, commonName } from '../lib/nicknames.js';
 import { divisionTiers } from './tiers.js';
 import { listCards } from '../lib/store.js';
 import { feedPosts, feedMediaUrl, feedCommentMediaUrl, createFeedComment, collectionState, cardRatings, myCardVotes, myPackHistory } from '../lib/cosmetics.js';
@@ -95,9 +95,9 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
   const nicknames = { ...first.nicknames, ...focused?.nicknames };
   // Players on no roster go by their Steam name (lib/scout.js); later pages fall back to it as known.
   const shown = [...(first.posts ?? []), ...(focused?.posts ?? [])].flatMap((p) => [p.account, ...(p.comments ?? []).map((c) => c.account)]);
-  const strangers = await strangerNames([...new Set(shown.map(String))].filter((a) => !roster.has(a) && !readableName(nicknames[a]))).catch(() => new Map());
+  const strangers = await strangerNames([...new Set(shown.map(String))].filter((a) => !roster.has(a) && !commonName(a) && !readableName(nicknames[a]))).catch(() => new Map());
   if (!body.isConnected || body._feedToken !== token) return;
-  const nameOf = (a) => readableName(nicknames[a]) ?? roster.get(String(a))?.name ?? strangers.get(String(a)) ?? steamName(Number(a)) ?? `Player ${a}`;
+  const nameOf = (a) => commonName(a) ?? readableName(nicknames[a]) ?? roster.get(String(a))?.name ?? strangers.get(String(a)) ?? steamName(Number(a)) ?? `Player ${a}`;
   // The Claude account (lib/claude-account.js) is marked as an AI wherever it's named.
   const who = (a) => `<a href="${SOURCES[roster.get(String(a))?.league]?.root ?? '#/all'}/player/${a}">${esc(nameOf(a))}</a>${isClaude(a) ? ' <span class="ai-tag" title="An AI account run by Fav">AI</span>' : ''}`;
   const when = (at) => `<time datetime="${new Date(at).toISOString()}" title="${new Date(at).toLocaleString()}">${ago(at)}</time>`;

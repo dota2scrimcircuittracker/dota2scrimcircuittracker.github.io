@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { withNicknames, setPlayerNickname, loadNicknames, readableName } from '../public/lib/nicknames.js';
+import { withNicknames, setPlayerNickname, loadNicknames, readableName, NICKNAMES, commonName } from '../public/lib/nicknames.js';
 import { buildSearchIndex, searchIndex } from '../public/lib/search.js';
 import { asAd2l, rosterQuestions } from '../public/lib/unticketed.js';
 import { playerKey } from '../public/lib/stats.js';
@@ -57,4 +57,17 @@ test('public names load once, retry failures, and update already loaded data', a
 test('a nickname shows when it has any Latin letter or digit', () => {
   for (const n of ['Bob', 'Zed', 'Fog', 'BOB', '\u00c9\u00d8', '42']) assert.equal(readableName(n), n);
   for (const n of ['\u6c34\u6676', '{=}', '***', '', null]) assert.equal(readableName(n), null);
+});
+
+test('a common name beats the PlayOn name and the site nickname, on smurf games too', () => {
+  NICKNAMES[45678] = 'Common';
+  try {
+    setPlayerNickname(45678, 'Site nickname');
+    const d = withNicknames({ teams: [{ players: [{ account_id: 45678, name: 'PlayOn name' }] }],
+      games: [{ players: [{ account_id: 11111, player_key: '45678', name: 'PlayOn name' }] }] });
+    assert.equal(d.teams[0].players[0].name, 'Common');
+    assert.equal(d.games[0].players[0].name, 'Common');
+    assert.equal(commonName(45678), 'Common');
+    assert.equal(commonName(11111), null);
+  } finally { delete NICKNAMES[45678]; setPlayerNickname(45678, null); }
 });

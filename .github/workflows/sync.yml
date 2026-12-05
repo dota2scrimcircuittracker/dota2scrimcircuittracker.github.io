@@ -68,6 +68,15 @@ jobs:
       # No secrets. Remove this step once the mini's draft is done.
       - name: Winter Mini sign-ups
         run: node scripts/sync/mini-signups.js || echo "::warning::Winter Mini sign-ups not refreshed."
+      # Their league form and past captaining for the draft room (public/data/mini-scout.json).
+      - name: Winter Mini scouting
+        run: node scripts/minis/mini-scout.js || echo "::warning::Winter Mini scouting not refreshed."
+      # Their recent pubs from OpenDota, one call per sign-up (public/data/mini-pubs.json).
+      # Failing keeps the last run's file. Remove with the sign-ups step once the draft is done.
+      - name: Winter Mini pubs
+        env:
+          SYNC_CONTACT: ${{ secrets.SYNC_CONTACT }} # the user-agent's contact address
+        run: node scripts/minis/mini-pubs.js || echo "::warning::Winter Mini pubs not refreshed."
       - uses: actions/cache/save@v4
         if: always()
         with:

@@ -204,7 +204,8 @@ test('pack cards: lock for the mini and freeze once; votes keep counting',async(
   // The public GET: locked, the frozen slots, never raw votes.
   pc=await get(601);
   assert.equal(pc.locked,true);assert.deepEqual(pc.slots,frozen.slots);
-  assert.ok(!pc.text.includes('602')&&!pc.text.includes('603'));assert.ok(!pc.text.includes('"votes"'));
+  // The voters' ids on their own: not digits inside a timestamp or letters of a hex design key.
+  assert.doesNotMatch(pc.text,/(?<![0-9a-z])60[23](?![0-9a-z])/i);assert.ok(!pc.text.includes('"votes"'));
   // A player with nothing nominated gets the default common, and nothing is stored.
   pc=await get(603);
   assert.deepEqual(pc.slots,{common:'default',rare:null,epic:null,legendary:null});

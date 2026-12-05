@@ -256,10 +256,27 @@ league files before its auction, so it's a page of its own: the format, the date
 up. The sync's "Winter Mini sign-ups" step runs `scripts/sync/mini-signups.js`, which reads the Players
 tab of the admins' info sheet (the public gviz CSV, no key) into `public/data/winter-mini-signups.json`.
 It keeps name, MMR, position ratings, captain and blurb only, never the Discord ID, Steam link or MMR
-screenshot. Each sign-up's Historical value (`historyValue` in `minis.js`) comes from
-`public/data/mini-history.json`, built from the past minis' files by `node scripts/minis/mini-history.js`;
-rerun it when a past mini is resynced or added. After the auction: add the mini to `MINIS`, sync it with
-`--mini winter26`, remove `NEXT_MINI`, its route and the sync step. The next season (`NEXT_SEASON` in
+screenshot. The page is the captains' war room (tabs: Scouting, Captains, My plan, War room,
+How it works; `pages/mini.js`, `parts/mini-room.js`, numbers in `lib/mini-draft.js`, tested in
+`test/mini-draft.test.js`). Its data:
+- `public/data/mini-history.json`: each sign-up's past minis, from the past minis' files by
+  `node scripts/minis/mini-history.js`; rerun when a past mini is resynced or added.
+- `public/data/mini-scout.json`: each sign-up's league form (tier list rating per division, this season
+  and last) and past captaining, by `node scripts/minis/mini-scout.js`. The sync's "Winter Mini
+  scouting" step reruns it after the sign-ups.
+- `public/data/mini-captains.json`: past captains' MMR and budget (our auction files don't keep their
+  MMR), for the budget estimates. `node scripts/minis/mini-captains.js` reads the closed auctions once;
+  rerun only when a past mini is added.
+
+The price model and its backtest are described at the top of `lib/mini-draft.js`. The live room reads
+playerbase.fun's auction state every 3 s. Its CORS only lets `localhost:3000` read it from a browser, so
+other pages go through the steam-auth Worker's `GET /auction/<id>` (`workers/steam-auth/src/auction.js`:
+our origins only, numeric ids, 2 s edge cache, nothing stored). Set `NEXT_MINI.auction` to the auction's
+id once the admins make it; until then captains can paste its link in the room. Plans and hand-run rooms
+stay in the visitor's browser (localStorage `winter26-plan`, `winter26-room`).
+
+After the auction: add the mini to `MINIS`, sync it with `--mini winter26`, remove `NEXT_MINI`, its
+route and the two sync steps. The next season (`NEXT_SEASON` in
 `divisions.js`, `#/s49/`) shows last season's format until AD2L posts its divisions.
 
 **Past seasons** (`public/lib/seasons-past.js`: S47's eight divisions, Heroic and Aegis apart) are

@@ -3,7 +3,7 @@
 // cards (and any award you won) can be pinned to your profile; the profile draws it with
 // pinnedCardHtml. The maths is lib/wrapped.js.
 import { app, wrappedSrcData, esc, pageHead, playerLink, teamLink, heroLink, fmt, pct, signedK, setTitle, SOURCES, playerHref, DIVISIONS, floorOf, divLite, setRoutedAt, addressOf } from "../core.js";
-import { loadNicknames, nicknameOf, readableName } from "../lib/nicknames.js";
+import { loadNicknames, nicknameOf, readableName, commonName } from "../lib/nicknames.js";
 import { hasDetails, playerKey, mainAccount } from "../lib/stats.js";
 import { laneCuts, LANE_GROUPS } from "../lib/lanes.js";
 import { seasonGames, seasonAwards, playerWrapped, byPlayer, PLAYER_CARDS, MIN_GAMES, seasonOver, seasonResults, mergeResults, leaguePersonalities, mainTeamOf, rankedRecords, rankedSplit, MIN_RANKED, rampagesOf } from "../lib/wrapped.js";
@@ -686,7 +686,7 @@ function awardCardOf(src, a, teamName) {
       const g = a.group;
       // All divisions: each division's champions, named.
       const dv = src.all && DIVISIONS_LIST.find((x) => x.key === wrappedTeamLeague.get(a.team));
-      return { tone: 4, hero: null, kicker: `${dv ? `${esc(dv.name)} · ` : ""}${esc(a.title)}`, body: `${big(teamLink(src, teamName?.get(a.team) ?? "?", a.team))}${line(`Won the grand final${a.final?.score && !CONFIRMED_FINAL.includes(a.final.series) ? ` <b>${a.final.score[0]}–${a.final.score[1]}</b>` : ""} over ${tn(a.final?.against)}`)}${g ? stats([["Group", `#${g.rank}`], ["Games", `${g.gw}–${g.gl}`]]) : ""}${chips([a.title])}` };
+      return { tone: 4, hero: null, kicker: `${dv ? `${esc(dv.name)} · ` : ""}${esc(a.title)}`, body: `${big(teamLink(src, teamName?.get(a.team) ?? "?", a.team))}${line(`Won the grand final${a.final?.score && !CONFIRMED_FINAL.includes(a.final.series) ? ` <b>${a.final.score[0]}–${a.final.score[1]}</b>` : ""} over ${tn(a.final?.against)}`)}${g ? stats([["Group", `#${g.rank}`], ["Games", `${g.gw + (a.playoff?.gw ?? 0)}–${g.gl + (a.playoff?.gl ?? 0)}`]]) : ""}${chips([a.title])}` };
     }
     case "support": return { tone: 3, hero: a.p.hero, pc, kicker: "Best support", body: `${big(p)}${line(`${pct(a.kp)} kill participation · ${a.wards.toFixed(1)} wards a game · ${a.dewards.toFixed(1)} dewards`)}${line(`${pct(a.winRate)} wins`)}` };
     case "laner": return { tone: 6, hero: a.p.hero, pc, kicker: "Best laner", body: `${big(p)}${line(`${esc(lane(a.group))} · won ${a.won} of ${a.lanes} lanes`)}${a.margin != null ? line(`${signedK(a.margin)} gold + XP at 10 minutes`) : ""}` };
@@ -865,6 +865,10 @@ function favBorderHtml(wall, id) {
   // Not matched yet, and the pick's own isn't a slide border: a plain painted one stands in.
   const own = itemByKey(`border:${e.border}`);
   const eq = id ? { border: id } : own && slideBorderOk(own) ? e : { border: "platinum" };
+  return borderLayerHtml(eq);
+}
+// A border round the whole slide, for equipment eq ({ border, borderSpeed? }).
+function borderLayerHtml(eq) {
   const item = itemByKey(`border:${eq.border}`), calm = BORDER_CALM[eq.border];
   let fx = cosmeticBorder(eq);
   if (calm && fx) fx = fx.replace("data-smoke=", `data-spd="${calm.spd}" data-amt="${calm.amt}" data-smoke=`);
@@ -898,7 +902,7 @@ const shopBorders = () => CATALOG.filter((i) => i.type === "border" && i.a && i.
 const hexRgb = (h) => { const n = parseInt(h.slice(1, 7), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const colorGap = ([r1, g1, b1], [r2, g2, b2]) => { const r = (r1 + r2) / 2; return Math.sqrt((2 + r / 256) * (r1 - r2) ** 2 + 4 * (g1 - g2) ** 2 + (2 + (255 - r) / 256) * (b1 - b2) ** 2); };
 // A picture's mean colour and its accent: the strongest hue band's average, weighted by saturation.
-async function paletteOf(src) {
+export async function paletteOf(src) {
   try {
     const img = new Image(); img.crossOrigin = "anonymous"; img.src = src; await img.decode();
     const cv = document.createElement("canvas"); cv.width = cv.height = 32;
@@ -1028,7 +1032,7 @@ const COUNTED = ".wr-big, .wr-stats dd, .wr-summary dd, .wr-hrec, .wr-hname smal
 const NUMBER = /(?<![\w#.+-])\d[\d,]*(?:\.\d+)?(?!\w)/g;
 const STILL_CARDS = /^(open|end|locked|part\d+)$/;
 const COUNT_MS = 900;
-function countUp(card, root = card) {
+export function countUp(card, root = card) {
   if (!card || !root || calm() || STILL_CARDS.test(card.dataset.card)) return;
   const runs = [], now = performance.now();
   for (const el of root.querySelectorAll(COUNTED)) {
@@ -1248,7 +1252,7 @@ export const recapHref = (src, key) => `${src.root}/wrapped/${encodeURIComponent
 // (lib/feedback.js), loaded on first use. The card's own buttons are left out.
 const SHOT_LIB = "https://cdn.jsdelivr.net/npm/modern-screenshot@4.7.0/dist/index.mjs";
 let shotLib;
-async function slideImage(card) {
+export async function slideImage(card) {
   shotLib ??= import(SHOT_LIB);
   const { domToBlob } = await shotLib;
   return domToBlob(card, { scale: 2, type: "image/png", timeout: 3000, filter: (n) => !(n instanceof Element && n.matches(".wr-pin, .wr-share, .wr-switch, .wr-resume")) });
@@ -1320,12 +1324,12 @@ async function cupCards(src) {
   // already), else the deploy's name list (data/wrapped-reads.json names), else every division's lite
   // copy (npm start has no file). Looked up only when one is needed.
   const podiums = Object.keys(CUP_CATEGORIES).flatMap((cat) => { const c = view.categories?.[cat]; return c?.phase === "done" ? cupPodium(c.order, c.entries) : []; });
-  const needRoster = podiums.some((e) => view.nicknames?.[e.account] == null);
+  const needRoster = podiums.some((e) => commonName(e.account) == null && view.nicknames?.[e.account] == null);
   const listed = needRoster && !src.all ? (await prebuiltFile(src.key))?.names : null;
   const teams = !needRoster || listed ? [] : src.all ? (await wrappedSrcData(SOURCES.all)).teams
     : (await Promise.all(Object.keys(DIVISIONS).filter((k) => SOURCES[k]).map((k) => divLite(k).catch(() => ({ teams: [] }))))).flatMap((d) => d.teams);
   const roster = listed ? new Map(Object.entries(listed)) : new Map(teams.flatMap((t) => t.players.map((q) => [String(q.account_id), q.name])));
-  const nameOf = (e) => readableName(view.nicknames?.[e.account]) ?? roster.get(String(e.account)) ?? `Player ${e.account}`;
+  const nameOf = (e) => commonName(e.account) ?? readableName(view.nicknames?.[e.account]) ?? roster.get(String(e.account)) ?? `Player ${e.account}`;
   const heroName = (id) => HERO_META.find(([n]) => n === id)?.[1] ?? null;
   return Object.entries(CUP_CATEGORIES).map(([cat, info], i) => {
     const c = view.categories?.[cat], top = c?.phase === "done" ? cupPodium(c.order, c.entries) : [];
@@ -2502,4 +2506,37 @@ export async function reviewOpen(src) {
   src = whole(src);
   if (src.all && ALL_HELD) return false;
   return unlocked(src, await src.data(), (s) => s.data()).catch(() => false);
+}
+
+// ---------- The card builder's slide ----------
+// One slide drawn from explicit choices (parts/card-builder.js) instead of Fav's picks: b = { key,
+// kicker, body, tone, hero (the model), wall (an image URL or null), model ("moving", "still",
+// "none"), finish, border, sig (an autograph id), who (the name it signs) }. The same layers as
+// cardHtml: colour, wallpaper, finish, signature, hero model, words, border.
+export function builtCardHtml(b) {
+  addStyles();
+  const still = b.model === "still";
+  const render = b.model !== "none" && b.hero && heroRender(b.hero);
+  const e = { ...DEFAULT_EQUIPMENT, finish: b.finish || "none" };
+  const finish = e.finish !== "none" && itemByKey(`finish:${e.finish}`)
+    ? `<div class="wr-finish" data-finish="${esc(e.finish)}" style="--particle-speed:1;--particle-speed-base:1"><span class="cosmetic-overlay" aria-hidden="true"></span>${finishLayersHtml(e)}</div>` : "";
+  let sig = "";
+  if (b.sig && b.sig !== "none" && b.who && itemByKey(`autograph:${b.sig}`)) {
+    const html = signatureHtml({ ...DEFAULT_EQUIPMENT, autograph: b.sig, namefx: "none", translation: "none", x: 72, y: 15, size: Math.round(DEFAULT_EQUIPMENT.size * 0.6) }, b.who);
+    sig = html ? `<div class="wr-sig" aria-hidden="true">${html}</div>` : "";
+  }
+  const border = b.border && b.border !== "none" && itemByKey(`border:${b.border}`) ? borderLayerHtml({ border: b.border }) : "";
+  return `<article class="wr-card wr-tone-${Number(b.tone) || 5}${render ? " wr-has-art" : ""}${b.wall ? " wr-has-wall" : ""}" data-card="${esc(b.key ?? "built")}">
+    <div class="wr-bg"></div>
+    ${b.wall ? `<div class="wr-wall"><img src="${esc(b.wall)}" alt="" decoding="async"></div>` : ""}
+    ${finish}${sig}
+    ${render ? `<div class="wr-art">${artHtml(render, still)}</div>` : ""}
+    <div class="wr-shade"></div>
+    <div class="wr-inner">
+      <p class="wr-kicker">${b.kicker ?? ""}</p>
+      <div class="wr-body">${b.body ?? ""}</div>
+      <footer class="wr-foot"><span>AD2L ${esc(b.season ?? SEASON.name)} Wrapped</span></footer>
+    </div>
+    ${border}
+  </article>`;
 }
