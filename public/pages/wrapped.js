@@ -158,10 +158,10 @@ export function seasonDone(src, d) {
   return seasonOver(d, { split: !!DIVISIONS[src.key]?.views && !src.view });
 }
 // load: how a division's file is read (Wrapped's copy; the notice reads what the page itself loads).
-// Fav, 2026-12-04: the All AD2L review (#/wrapped/review) stays closed after every final is played
-// and reads "Coming soon" until Fav releases it (set false then). Player, team and division Wrapped
-// open as usual, a player's league-wide ranks included. The preview link and the dev server still open it.
-const ALL_HELD = false; // released by Fav, 2026-12-05
+// ALL_HELD true: the All AD2L review (#/wrapped/review) stays closed after every final is played and
+// reads "Coming soon" until Fav releases it; player, team and division Wrapped open as usual. Held
+// from 2026-12-04, released by Fav on 2026-12-05. The preview link and the dev server open it while held.
+const ALL_HELD = false;
 async function unlocked(src, d, load = wrappedSrcData) {
   if (!src.all) return seasonDone(src, d);
   for (const k of Object.keys(DIVISIONS)) if (!seasonDone(SOURCES[k], await load(SOURCES[k]))) return false;
