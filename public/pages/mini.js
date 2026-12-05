@@ -24,8 +24,7 @@ const PAST = new Map(MINIS.map((m) => [m.key, m]));
 const getJson = async (f) => { const r = await fetch(`data/${f}`, { cache: "no-cache" }); return r.ok ? r.json() : null; };
 const ordinal = (n) => `${n}${[, "st", "nd", "rd"][n % 100 >> 3 ^ 1 && n % 10] || "th"}`;
 const edgeCls = (v) => (v > 3 ? "up" : v < -3 ? "down" : "");
-// Practice: on localhost only until it's been tried.
-const TABS = [["scouting", "Scouting"], ["captains", "Captains"], ["plan", "My plan"], ["room", "War room"], ...(location.hostname === "localhost" ? [["practice", "Practice"]] : []), ["overview", "How it works"]];
+const TABS = [["scouting", "Scouting"], ["captains", "Captains"], ["plan", "My plan"], ["room", "War room"], ["practice", "Practice"], ["overview", "How it works"]];
 const until = (t, now = Date.now()) => {
   const s = Math.max(0, Math.round((t - now) / 1000)), d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60);
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`;
