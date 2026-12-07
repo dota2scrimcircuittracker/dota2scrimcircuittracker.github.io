@@ -33,12 +33,12 @@ test('claiming adds one pack of the reward tier and records the claim', () => {
   assert.equal(next.achievementClaims['legend-15'], 99);
 });
 
-test('claiming is refused when unearned, repeated, unknown or not live yet', () => {
+test('claiming is refused when unearned, repeated or unknown', () => {
   assert.throws(() => claimAchievement({}, 'legend-15', { legendaryVotes: 14 }), /haven't earned/);
   const once = claimAchievement({}, 'post-1', { posts: 1 });
   assert.throws(() => claimAchievement(once, 'post-1', { posts: 9 }), /already claimed/);
   assert.throws(() => claimAchievement({}, 'nope', {}), /Choose/);
-  assert.throws(() => claimAchievement({}, 'fantasy-win', { fantasyWins: 9 }), /isn't available/);
+  assert.throws(() => claimAchievement({}, 'fantasy-win', { fantasyWin: 0 }), /haven't earned/);
 });
 
 test('claimable lists earned, unclaimed, live achievements only', () => {
@@ -197,12 +197,13 @@ test('themed packs can be gifted and are labelled', () => {
   assert.throws(() => giftPacks({ packs: [] }, { kind: 'pack', tier: 'rare:player' }), /Choose a pack type/);
 });
 
-test('signing your profile pays a border pack; best bracket is listed for later', () => {
+test('signing your profile pays a border pack; best bracket and Fantasy champion pay once earned', () => {
   assert.deepEqual(claimAchievement({ packs: [] }, 'signature', { signature: 1 }).packs, ['common:border']);
   assert.throws(() => claimAchievement({}, 'signature', { signature: 0 }), /haven't earned/);
-  const b = ACHIEVEMENTS.find((a) => a.id === 'best-bracket');
-  assert.equal(b.soon, true);
-  assert.throws(() => claimAchievement({}, 'best-bracket', {}), /isn't available/);
+  assert.throws(() => claimAchievement({}, 'best-bracket', {}), /haven't earned/);
+  assert.deepEqual(claimAchievement({ packs: [] }, 'best-bracket', { bestBracket: 1 }).packs, ['epic']);
+  assert.deepEqual(claimAchievement({ packs: [] }, 'fantasy-win', { fantasyWin: 1 }).packs, ['legendary']);
+  assert.ok(ACHIEVEMENTS.every((a) => !a.soon));
 });
 
 test('border and signature packs hold exactly three items; only a border pack can add a legendary background', () => {

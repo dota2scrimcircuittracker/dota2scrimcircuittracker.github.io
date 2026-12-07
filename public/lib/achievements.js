@@ -1,7 +1,7 @@
 // Achievements on a player's profile: each one pays a pack the first time it's claimed.
 // The collection Worker (workers/steam-auth/src/cosmetics.js) counts the facts from what it
 // stores and grants the packs, so the browser claiming one proves nothing. Achievements marked
-// `soon` depend on data the Worker can't read yet: the profile lists them with their reward but they can't be claimed.
+// `soon` (none right now) depend on data the Worker can't read yet: the profile lists them with their reward but they can't be claimed.
 import { TIERS } from './cosmetics-catalog.js';
 import { parsePack, isThemedPack, themedLabel } from './pack-types.js';
 
@@ -49,10 +49,10 @@ export const ACHIEVEMENTS = [
   { id: 'fantasy-lineup', group: 'Predict', title: 'Manager', text: 'Submit a Fantasy lineup.', stat: 'fantasyWeeks', goal: 1, reward: 'common' },
   { id: 'fantasy-streak', group: 'Predict', title: 'Never miss a week', text: 'Submit a Fantasy lineup 5 weeks in a row.', stat: 'fantasyStreak', goal: 5, reward: 'epic' },
   { id: 'bracket', group: 'Predict', title: 'Bracketologist', text: 'Make a playoff bracket.', reward: 'common', stat: 'brackets', goal: 1 },
-  { id: 'best-bracket', group: 'Predict', title: 'Best bracket', text: 'Have the highest-scoring playoff bracket in your league.', reward: 'epic', soon: true },
+  { id: 'best-bracket', group: 'Predict', title: 'Best bracket', text: 'Have the highest-scoring playoff bracket in your league.', reward: 'epic', stat: 'bestBracket', goal: 1 },
   { id: 'hero-grid', group: 'Drafter', title: 'Grid builder', text: 'Save a hero grid.', reward: 'common', stat: 'heroGrids', goal: 1 },
   { id: 'draft', group: 'Drafter', title: 'Drafted', text: 'Complete a draft with the Drafter.', reward: 'rare', stat: 'drafts', goal: 1 },
-  { id: 'fantasy-win', group: 'Predict', title: 'Fantasy champion', text: 'Win a Fantasy league.', reward: 'legendary', soon: true },
+  { id: 'fantasy-win', group: 'Predict', title: 'Fantasy champion', text: 'Win a Fantasy league.', reward: 'legendary', stat: 'fantasyWin', goal: 1 },
 ];
 
 export const achievementById = (id) => ACHIEVEMENTS.find((a) => a.id === id) ?? null;
