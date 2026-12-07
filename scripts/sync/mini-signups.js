@@ -1,5 +1,5 @@
 // public/data/winter-mini-signups.json: the Winter Mini's sign-ups, from the info sheet
-// (lib/minis.js NEXT_MINI.info): the Captains, Players and Responses tabs. Runs in sync.yml after the data sync; also by hand:
+// (lib/minis.js NEXT_MINI.info): the Captains and Players tabs. Runs in sync.yml after the data sync; also by hand:
 //   node scripts/sync/mini-signups.js
 // Only what a past auction already showed is kept: name, MMR, the player's own 1-5 rating for each
 // position, whether they'd captain, and their blurb. Never the Discord ID, Steam link or the MMR
@@ -57,8 +57,7 @@ export function readSignups(rows, named = false) {
   return [...by.values()];
 }
 
-// Captains first, then the Players tab, then responses nobody copied over: each player once, the
-// first tab they're on wins.
+// Captains first, then the Players tab: each player once, the first tab they're on wins.
 export function mergeSignups(...tabs) {
   const seen = new Set(), out = [];
   for (const p of tabs.flat()) if (!seen.has(p.account_id) && !isRemovedAccount(p.account_id)) { seen.add(p.account_id); out.push(p); }
@@ -66,16 +65,17 @@ export function mergeSignups(...tabs) {
 }
 
 async function main() {
-  // Players tab, then the Captains tab (the admins moved the picked captains there on Dec 4), then
-  // the Responses tab (every form response; the admins haven't copied them all to Players yet).
+  // Players tab, then the Captains tab (the admins moved the picked captains there on Dec 4).
+  // Finalized Dec 7: 24 captains with their draft money + 96 players = 120. The Responses tab (every
+  // form response) is no longer read: people not on Players or Captains didn't make the mini.
   const tab = async (name) => {
     const res = await fetch(`https://docs.google.com/spreadsheets/d/${SHEET}/gviz/tq?tqx=out:csv&sheet=${name}`);
     if (!res.ok) throw new Error(`sheet ${name}: HTTP ${res.status}`);
     return parseCsv(await res.text());
   };
-  const players = readSignups(await tab("Players")), captains = readSignups(await tab("Captains"), true), responses = readSignups(await tab("Responses"));
+  const players = readSignups(await tab("Players")), captains = readSignups(await tab("Captains"), true);
   if (!players.length) throw new Error("sheet: no sign-ups read (columns changed?)");
-  const signups = mergeSignups(captains, players, responses);
+  const signups = mergeSignups(captains, players);
 
   const names = new Map();
   for (const { key } of DIVISIONS) {
@@ -99,7 +99,7 @@ async function main() {
 
   const rows = signups.map(({ account_id, name, division, mmr, pos, captain, blurb, signed, named, budget }) => `    ${JSON.stringify({ account_id, name, division, mmr, pos, captain, blurb, signed, ...(named ? { named, budget } : {}) })}`);
   fs.writeFileSync(out, `{\n  "updated": ${JSON.stringify(new Date().toISOString())},\n  "players": [\n${rows.join(",\n")}\n  ]\n}\n`);
-  console.log(`winter-mini-signups.json: ${signups.length} sign-ups (${captains.length} named captains, ${signups.length - captains.length - players.filter((p) => !captains.some((c) => c.account_id === p.account_id)).length} from Responses only), ${signups.filter((s) => !s.name).length} without a name`);
+  console.log(`winter-mini-signups.json: ${signups.length} sign-ups (${captains.length} captains, ${captains.filter((c) => c.budget == null).length} without draft money), ${signups.filter((s) => !s.name).length} without a name`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main().catch((e) => { console.error(e.message); process.exit(1); });

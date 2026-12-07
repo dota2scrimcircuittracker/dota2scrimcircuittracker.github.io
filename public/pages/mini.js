@@ -61,7 +61,7 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
     ...all.filter((p) => !p.willing).sort((a, b) => mix(a.account_id) - mix(b.account_id)),
   ].slice(0, teams);
   const est = estimateBudgets(willing, curve, avgBudget);
-  const guessCaptains = willing.map((p, i) => ({ id: -(i + 1), name: p.name, mmr: p.mmr, purse: p.budgetSet ?? est[i], account_id: String(p.account_id) })); // the sheet's "Draft $$" once set
+  const guessCaptains = willing.map((p, i) => ({ id: -(i + 1), name: p.name, mmr: p.mmr, purse: p.budgetSet ?? est[i], set: p.budgetSet != null, account_id: String(p.account_id) })); // the sheet's "Draft $$" once set
   startRoom({ players, signups: list, guessCaptains, curve, budgetFor: budget });
 
   // ---- header ----
@@ -71,7 +71,7 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
     const tiles = [
       ["Draft", now < draftAt ? `in ${until(draftAt)}` : src === "live" ? "Live" : "Done", at(mini.draft)],
       ["Signed up", String(list.length), shape.groups ? `${shape.teams} teams · ${shape.groups} group${shape.groups > 1 ? "s" : ""}${shape.waiting ? ` · ${shape.waiting} waiting` : ""}` : "not enough for a group yet"],
-      ["Money in the room", money(read.money), src === "guess" ? `about ${money(avgBudget)} a captain (estimate)` : `${read.slots} buys left`],
+      ["Money in the room", money(read.money), src === "guess" ? (guessCaptains.every((c) => c.set) ? `about ${money(read.money / guessCaptains.length)} a captain` : `about ${money(avgBudget)} a captain (estimate)`) : `${read.slots} buys left`],
       ["Players left", String(read.pool.length), `${read.slots} to be bought`],
     ];
     return `<div class="mr-strip">${tiles.map(([k, v, s], i) => `<div class="${i ? "" : "mr-strip-hero"}"><small>${k}</small><b>${v}</b><span>${esc(s)}</span></div>`).join("")}<div class="mr-strip-status">${statusPill()}</div></div>`;
@@ -132,11 +132,12 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
     const card = (t) => {
       const p = players.get(t.account_id);
       return `<article class="mr-capcard"><header><div>${p ? scoutLink(p) : `<b>${esc(t.name)}</b>`}<small>${fmt(t.mmr)} MMR${p?.main?.length ? ` · plays ${p.main.map((r) => `Pos ${r}`).join("/")}` : ""}${p && p.leagues[0] ? ` · ${esc(p.leagues[0].season)} ${esc(p.leagues[0].division)} ${tierTag(p.leagues[0].tier)}` : ""}</small></div>
-        <div class="mr-capmoney"><b>${money(t.purse)}</b><small>${src === "guess" ? `est. budget${info("mr_budget")}` : t.left ? `left · ${t.left} to buy` : "done"}</small></div></header>${src === "guess" ? `<span class="mr-meter budget" title="Budget against the biggest"><i style="width:${((t.purse / Math.max(1, ...read.teams.map((x) => x.purse))) * 100).toFixed(1)}%"></i></span>` : meter(t.purse, (t.buys ?? []).reduce((x, b) => x + (b.price ?? 0), 0))}
+        <div class="mr-capmoney"><b>${money(t.purse)}</b><small>${src === "guess" ? (guessCaptains.find((g) => g.account_id === t.account_id)?.set ? "draft money" : `est. budget${info("mr_budget")}`) : t.left ? `left · ${t.left} to buy` : "done"}</small></div></header>${src === "guess" ? `<span class="mr-meter budget" title="Budget against the biggest"><i style="width:${((t.purse / Math.max(1, ...read.teams.map((x) => x.purse))) * 100).toFixed(1)}%"></i></span>` : meter(t.purse, (t.buys ?? []).reduce((x, b) => x + (b.price ?? 0), 0))}
         ${src !== "guess" ? `<div class="mr-capstate">${t.buys.length ? `<ol>${t.buys.map((b) => `<li>${scoutLink(b)}<span>${money(b.price)}</span></li>`).join("")}</ol>` : ""}${t.left ? `<p class="mr-muted">Can bid up to ${money(t.maxBid)}, ${money(t.safeMax)} keeping enough for the rest · needs ${t.open.map((r) => roleTag(r)).join(" ") || "anyone"}</p>` : ""}</div>` : ""}
         ${capHistory(p)}</article>`;
     };
-    const maybes = src === "guess" ? [...players.values()].filter((p) => p.willing && !willing.includes(p)) : [];
+    // Once every team has a named captain (the sheet's Captains tab), nobody else is in the running.
+    const maybes = src === "guess" && !willing.every((p) => p.willing === 3) ? [...players.values()].filter((p) => p.willing && !willing.includes(p)) : [];
     box.innerHTML = `<div class="mr-capgrid">${[...read.teams].sort((a, b) => b.purse - a.purse).map(card).join("")}</div>
       ${maybes.length ? `<h3>Also willing</h3><div class="mr-capgrid">${maybes.map((p) => card({ name: p.name, mmr: p.mmr, purse: budget(p.mmr), account_id: String(p.account_id), buys: [], left: SLOTS, open: [] })).join("")}</div>` : ""}`;
   };

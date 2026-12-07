@@ -273,7 +273,8 @@ export function statusPill() {
   if (f.status === "connecting") return `<span class="mr-pill"><i></i>Connecting to auction ${f.id}…</span>`;
   if (f.status === "down") return `<span class="mr-pill down"><i></i>Feed down (${esc(f.error)}) · manual mode, retrying</span>`;
   if (src === "manual") return `<span class="mr-pill manual"><i></i>Manual mode</span>`;
-  return `<span class="mr-pill"><i></i>Before the draft · likely captains, estimated budgets</span>`;
+  const final = ctx?.guessCaptains?.length && ctx.guessCaptains.every((c) => c.set);
+  return `<span class="mr-pill"><i></i>Before the draft · ${final ? "captains and draft money from the info sheet" : "likely captains, estimated budgets"}</span>`;
 }
 
 // The bid range as a bar: green up to the steal price, gold to the walk-away, red past it; ticks for
