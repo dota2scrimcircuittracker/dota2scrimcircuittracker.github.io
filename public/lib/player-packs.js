@@ -5,6 +5,8 @@
 // Still to decide before it goes live: which league's pool a pack draws from, whether the
 // community's card ratings (card-ratings.js) should feed rarity, and what pulled cards unlock.
 import { TIERS, PACK_ODDS } from './cosmetics-catalog.js';
+import { statsFor, rollSubs, bonusPct } from './card-bonus.js';
+import { winterOpen } from './winter.js';
 
 export const TIER_RARITY = { S: 'legendary', A: 'epic', B: 'rare', C: 'common', D: 'common' };
 
@@ -50,4 +52,67 @@ export function positionOdds(has, base = PLAYER_PACK_ODDS) {
   }
   for (const p of positions) out[p].common = 100 - Object.entries(out[p]).reduce((s, [r, w]) => s + (r === 'common' ? 0 : w), 0);
   return out;
+}
+
+// ---- Winter player packs, live (Fav, 2026-12-07) ----
+// One player pack every 3 hours, up to 5 waiting. The first visit once Winter packs open starts full.
+export const PLAYER_PACK_INTERVAL_MS = 3 * 60 * 60 * 1000;
+export const PLAYER_PACK_CAP = 5;
+const SLOTS = [1, 2, 3, 4, 5];
+const PACK_RARITIES = ['common', 'rare', 'epic', 'legendary', 'arcana'];
+const pickOne = (list, random) => list[Math.min(list.length - 1, Math.floor(random() * list.length))];
+
+// state's playerPacks / nextPlayerPackAt brought up to `now` (ms). Before Winter packs open (WINTER.opensAt)
+// it's left as it is. Returns the same object when nothing changed.
+export function refillPlayerPacks(state, now) {
+  if (!winterOpen(now)) return state;
+  if (state.playerPacks == null) return { ...state, playerPacks: PLAYER_PACK_CAP, nextPlayerPackAt: null };
+  let n = state.playerPacks, next = state.nextPlayerPackAt ?? null;
+  if (n >= PLAYER_PACK_CAP) next = null;
+  else {
+    next ??= now + PLAYER_PACK_INTERVAL_MS;
+    if (now >= next) {
+      const earned = Math.min(PLAYER_PACK_CAP - n, 1 + Math.floor((now - next) / PLAYER_PACK_INTERVAL_MS));
+      n += earned;
+      next = n >= PLAYER_PACK_CAP ? null : next + earned * PLAYER_PACK_INTERVAL_MS;
+    }
+  }
+  return n === state.playerPacks && next === (state.nextPlayerPackAt ?? null) ? state : { ...state, playerPacks: n, nextPlayerPackAt: next };
+}
+
+// A pulled copy's main stat: the one the card's owner chose; else rolled from the player's 3 best stats at
+// their position (best, best first); else, with no games to go on, any stat on the position's list.
+export function rollMainStat(pos, chosen, best, random = Math.random) {
+  const list = statsFor(pos);
+  if (chosen && list.includes(chosen)) return chosen;
+  const top = (best ?? []).filter((s) => list.includes(s)).slice(0, 3);
+  return pickOne(top.length ? top : list, random);
+}
+
+// One pack: five copies, one per position (pos 1 first). pool: player-pack-pool.json's players
+// [{ account, pos, best, cards: [{ rarity, main, entry? }] }]. Each card rolls its rarity at its position
+// (positionOdds over PLAYER_PACK_ODDS), then a player at that position with a card at that rarity, then
+// the copy's main and two subs (lib/card-bonus.js). -> [{ account, pos, rarity, entry, main: { stat, pct },
+// subs: [{ stat, pct } x2] }]
+export function openPlayerPack(pool, random = Math.random) {
+  const at = Object.fromEntries(SLOTS.map((p) => [p, (pool ?? []).filter((x) => x.pos === p && x.cards?.length)]));
+  if (SLOTS.some((p) => !at[p].length)) throw new Error("Player packs aren't ready yet.");
+  const has = Object.fromEntries(SLOTS.map((p) => [p, PACK_RARITIES.filter((r) => at[p].some((x) => x.cards.some((c) => c.rarity === r)))]));
+  const odds = positionOdds(has);
+  return SLOTS.map((pos) => {
+    let u = random() * 100, rarity = 'common';
+    for (const r of PACK_RARITIES) { u -= odds[pos][r] ?? 0; if (u < 0) { rarity = r; break; } }
+    let players = at[pos].filter((x) => x.cards.some((c) => c.rarity === rarity));
+    if (!players.length) { rarity = 'common'; players = at[pos].filter((x) => x.cards.some((c) => c.rarity === 'common')); }
+    const player = pickOne(players, random), card = pickOne(player.cards.filter((c) => c.rarity === rarity), random);
+    const stat = rollMainStat(pos, card.main, player.best, random);
+    return { account: Number(player.account), pos, rarity, entry: card.entry ?? null, main: { stat, pct: bonusPct(pos, stat, rarity, 'main') }, subs: rollSubs(pos, stat, rarity, random) };
+  });
+}
+
+// Takes one waiting pack. The 3-hour clock starts when the stack drops below the cap.
+export function spendPlayerPack(state, now) {
+  if (!(state.playerPacks > 0)) throw new Error('No player packs left. A new one comes every 3 hours.');
+  const playerPacks = state.playerPacks - 1;
+  return { ...state, playerPacks, nextPlayerPackAt: state.nextPlayerPackAt ?? now + PLAYER_PACK_INTERVAL_MS };
 }

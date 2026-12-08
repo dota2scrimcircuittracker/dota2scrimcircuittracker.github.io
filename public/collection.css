@@ -722,3 +722,99 @@ dialog.pc-dialog{--tc:#eac47e;width:min(760px,94vw)}
 /* Narrow cards (three to a row on a phone): one rating button per row, so no label spills out. */
 .profile-card-designs .card-rating{container-type:inline-size}@container (max-width:150px){.card-rating-votes{grid-template-columns:1fr}}
 .pc-tied{display:inline-block;width:max-content;padding:0 6px;border-radius:999px;border:1px solid #c9a24a;color:#eac47e;font:600 10px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.04em}
+/* The Winter Mini pull pool's cards (lib/mini-cards.js, ?miniCards=1 on loopback). */
+.mc-summary{margin:14px 0 18px;font-size:.95rem}
+.mc-summary .mc-failed{color:#ff6b6b}
+.mc-player{margin:0 0 26px}
+.mc-player h3{margin:0 0 10px;font-size:1.05rem}
+.mc-player h3 small{font-weight:400;color:var(--muted,#9aa3b2);font-size:.8rem}
+.mc-row{display:flex;flex-wrap:wrap;gap:16px}
+.mc-card{margin:0;display:grid;gap:6px;justify-items:center;width:190px}
+.mc-card .ft-card{width:190px}
+.mc-card figcaption{display:grid;gap:2px;text-align:center;font-size:.8rem}
+.mc-card figcaption strong{color:var(--mc-color);font-size:.9rem}
+.mc-card figcaption span{color:var(--muted,#9aa3b2)}
+.mc-card.mc-new figcaption strong::after{content:" new";font-size:.7rem;font-weight:600;color:#ffd75e;text-transform:uppercase;margin-left:4px}
+/* Winter player packs on the Packs tab (parts/player-packs.js). */
+/* Packs tab switch: Packs (cosmetics) / Player packs (parts/player-packs.js). Also the owned list's position filter. */
+.collection-dialog .pack-switch{display:flex;flex-wrap:wrap;justify-content:center;gap:2px;width:max-content;max-width:100%;margin:0 auto 26px;padding:3px;border:1px solid #62533f;border-radius:11px;background:#1d1920}
+.collection-dialog .pack-switch button{display:flex;align-items:center;gap:8px;margin:0;padding:8px 18px;border:0;border-radius:8px;background:transparent;color:#bfb7c4;font-weight:700;letter-spacing:.03em;clip-path:none;box-shadow:none;cursor:pointer;transition:background .15s,color .15s}
+.collection-dialog .pack-switch button:hover{color:#ece7df;background:#ffffff0d}
+.collection-dialog .pack-switch button:is([aria-selected="true"],[aria-pressed="true"]){background:#eac47e;color:#17120a}
+.pack-switch button span{min-width:20px;padding:0 6px;border-radius:20px;background:#ffffff14;font:700 11px/18px var(--mono);text-align:center}
+.pack-switch button:is([aria-selected="true"],[aria-pressed="true"]) span{background:#17120a26}
+/* Winter player packs */
+.wp-status{text-align:center;color:#bfb7c4}
+.wp-results{margin-top:6px}
+.wp-pulls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start;perspective:1400px}
+.wp-pull{display:grid;animation:pack-arrive .5s both;animation-delay:var(--delay)}
+.wp-pull>*{grid-area:1/1;backface-visibility:hidden;transition:transform .75s cubic-bezier(.2,.8,.2,1)}
+.collection-dialog .wp-back{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:300px;margin:0;padding:16px;border:2px solid #eac47e;border-radius:12px;background:radial-gradient(ellipse at top,#eac47e26,transparent 80%),#211a27;box-shadow:0 0 22px #eac47e24;color:#eac47e;clip-path:none;cursor:pointer;transition:transform .75s cubic-bezier(.2,.8,.2,1),translate .2s}
+.wp-back:hover{translate:0 -4px}
+.wp-back svg{width:62px;height:62px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round}
+.wp-back b{font-size:20px;letter-spacing:.2em}
+.wp-back span{font:700 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:#bfb7c4}
+.wp-front{transform:rotateY(180deg);display:grid;gap:8px;align-content:start;padding:10px;border:2px solid var(--rarity);border-radius:12px;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--rarity) 18%,transparent),transparent 70%),#211a27;box-shadow:0 0 26px color-mix(in srgb,var(--rarity) 22%,transparent);text-align:left}
+.wp-pull.revealed .wp-back{transform:rotateY(-180deg);pointer-events:none}
+.wp-pull.revealed .wp-front{transform:rotateY(0)}
+/* The card art inside has its own layers, which ignore backface-visibility: swap faces at the flip's midpoint. */
+.wp-front{visibility:hidden;transition:transform .75s cubic-bezier(.2,.8,.2,1),visibility 0s .2s}
+.wp-pull.revealed .wp-front{visibility:visible}
+.wp-pull.revealed .wp-back{visibility:hidden;transition:transform .75s cubic-bezier(.2,.8,.2,1),visibility 0s .2s}
+.wp-rarity{margin:0;text-align:center;font:800 11px var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--rarity)}
+.wp-card .ft-card{width:100%;margin:0}
+/* The back of an unflipped card is the same gold whatever its rarity: no hint before the flip. */
+.wp-bonus{list-style:none;margin:0;padding:0;display:grid;gap:2px;font-size:11px;line-height:1.25;text-align:left}
+/* On a pulled copy's back the bonuses come first and biggest (sizes are at the card's design scale; it's zoomed down). */
+.wp-back-bonus{display:grid;gap:1px;padding:8px 12px 9px;text-align:left;border:1px solid color-mix(in srgb,var(--wp-main) 55%,transparent);border-radius:8px;background:linear-gradient(135deg,color-mix(in srgb,var(--wp-main) 22%,transparent),#0000 80%)}
+.wp-back-bonus small{font:700 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:#bfb7c4}
+.wp-back-bonus b{font:900 44px/1 var(--display,inherit);color:var(--wp-main)}
+.wp-back-bonus strong{font-size:19px;line-height:1.1;color:#ece7df;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wp-back-subs{display:grid;gap:1px;margin-top:5px;padding-top:5px;border-top:1px solid #ffffff1f}
+.wp-back-subs i{font-style:normal;font-size:14px;font-weight:700;color:#d8cfdb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wp-front .ft-back .ft-heroes,.wp-front .ft-back .ft-label:has(+ .ft-heroes),
+.wp-front .ft-back .ft-posbars,.wp-front .ft-back .ft-label:has(+ .ft-posbars){display:none}
+.wp-hint{margin:0;text-align:center;font-size:11px;color:#8f8796}
+.wp-bonus li{display:flex;gap:6px;align-items:baseline;color:#d8cfdb}
+.wp-bonus li:first-child{color:var(--wp-main,#eac47e);font-weight:700}
+.wp-bonus span{flex:none;min-width:28px;font:700 8px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#8f8796}
+.collection-dialog .wp-reveal-all{margin:16px auto 0}
+.wp-owned{margin:34px auto 0;padding-top:24px;border-top:1px solid #62533f88;text-align:left}
+.wp-owned-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.wp-owned-head h3{margin:0}.wp-owned-head h3 small{margin-left:6px;color:#bfb7c4;font:700 13px var(--mono)}
+.collection-dialog .wp-filter{margin:0}
+.collection-dialog .wp-filter button{padding:6px 11px;font-size:13px}
+.wc-help{margin:-4px 0 14px;font-size:13px}
+.wc-grid{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.collection-dialog .wc-tile{display:grid;gap:6px;width:100%;height:100%;padding:10px 12px;text-align:left;border:1px solid color-mix(in srgb,var(--rarity) 45%,transparent);border-left:3px solid var(--rarity);border-radius:10px;background:linear-gradient(120deg,color-mix(in srgb,var(--rarity) 13%,transparent),transparent 70%),#1d1920;transition:translate .15s,border-color .15s}
+.collection-dialog .wc-tile:hover{translate:0 -2px;border-color:var(--rarity)}
+.collection-dialog .wc-tile.none{opacity:.5;border-style:dashed;border-left-style:solid}
+.wc-top{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0}
+.wc-top strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.wc-top .wp-tag{white-space:nowrap}
+.wc-bar{display:block;height:4px;border-radius:2px;background:#ffffff14;overflow:hidden}.wc-bar i{display:block;height:100%;background:var(--rarity)}
+.wc-meta{font-size:12px;color:#a59dab}.wc-meta b{color:var(--rarity)}
+.collection-dialog .wc-back{padding:6px 12px;font-size:13px}
+.wc-player .wp-owned-head{justify-content:flex-start}
+.wc-body{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:18px;align-items:start}
+.wc-preview{position:sticky;top:96px;display:grid;gap:8px;padding:10px;border:2px solid var(--rarity);border-radius:12px;background:radial-gradient(ellipse at top,color-mix(in srgb,var(--rarity) 18%,transparent),transparent 70%),#211a27}
+.wc-preview.empty{border:1px dashed #62533f;background:none;text-align:center}
+.wc-preview .ft-back .ft-heroes,.wc-preview .ft-back .ft-label:has(+ .ft-heroes),.wc-preview .ft-back .ft-posbars,.wc-preview .ft-back .ft-label:has(+ .ft-posbars){display:none}
+.wc-rows{display:grid;gap:10px}
+.wc-row{padding:10px 12px;border:1px solid #36313b;border-left:3px solid var(--rarity);border-radius:10px;background:#1d1920}
+.wc-row.current{border-color:color-mix(in srgb,var(--rarity) 60%,transparent);background:linear-gradient(120deg,color-mix(in srgb,var(--rarity) 12%,transparent),transparent 70%),#1d1920}
+.wc-row h4{margin:0 0 4px;color:var(--rarity);font:800 12px var(--mono);letter-spacing:.12em;text-transform:uppercase}
+.collection-dialog .wc-label{margin:6px 0 4px;font:700 10px var(--mono);letter-spacing:.1em;text-transform:uppercase;color:#8f8796;line-height:1.2}.wc-label small{margin-left:4px;color:#bfb7c4}
+.wc-chips{display:flex;flex-wrap:wrap;gap:5px}
+.collection-dialog .wc-chip{display:inline-flex;align-items:baseline;gap:5px;padding:4px 8px;font-size:12px;border:1px dashed #4a4150;background:transparent;color:#7d7484}
+.wc-chip i{font-style:normal;font-weight:800}.wc-chip b{font:700 11px var(--mono)}
+.collection-dialog .wc-chip.found{border:1px solid color-mix(in srgb,var(--rarity) 55%,transparent);background:color-mix(in srgb,var(--rarity) 10%,#1d1920);color:#ece7df}
+.collection-dialog .wc-chip.found b{color:var(--rarity)}
+.collection-dialog .wc-chip.found:disabled{opacity:.7}
+.collection-dialog .wc-chip.on{background:var(--rarity);border-color:var(--rarity);color:#140f16}.collection-dialog .wc-chip.on b{color:#140f16}
+.wc-save{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #62533f;border-radius:10px;font-size:13px;color:#bfb7c4}
+.wc-save b{color:#eac47e}
+.collection-dialog .wc-save button:not(:disabled){background:#54402a;border-color:#c3995f;color:#ffe2a9}
+@media(max-width:760px){.wc-body{grid-template-columns:1fr}.wc-preview{position:static;max-width:280px;margin:0 auto}}
+.wp-empty{margin:0;padding:22px;text-align:center;color:#bfb7c4;border:1px dashed #62533f;border-radius:10px}
+@media(max-width:760px){.wp-pulls{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
+@media(prefers-reduced-motion:reduce){.wp-pull{animation:none}.wp-pull>*,.collection-dialog .wp-back{transition:none}}

@@ -115,15 +115,16 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
   const face = (p, slot, { own = false, pickButtons = !own, ov = cards.get(p.account), tier = null, nameHtml = null, equipmentOverride = null } = {}) => {
     const equipment=equipmentOverride??playerEquipment(p.account,ov?.cosmetics);
     if(equipment?.baseCard)ov={...ov,...equipment.baseCard};
-    const st = stats.get(p.account), t = tier ?? tierOf(p.account), top = st?.top ?? [], g = st?.games ?? 0;
+    // p.stats: stats of the caller's own in cardStats' shape, e.g. from pubs (lib/pub-card-stats.js) for a player with no league games.
+    const st = p.stats ?? stats.get(p.account), t = tier ?? tierOf(p.account), top = st?.top ?? [], g = st?.games ?? 0, pubs = st?.source === "pubs";
     const face = heroById(ov?.hero)?.name ?? top[0]?.hero, faceRec = face && st?.heroes.get(face);
     const ha = face && cardArtwork(face, ov), art = ha?.src ?? (face && heroVert(face)), wide = face && heroImg(face);
     const cropStyle = ha?.crop ? `--art-x:${ha.crop.x}%;--art-y:${ha.crop.y}%;--art-xf:${ha.crop.x / 100};--art-yf:${ha.crop.y / 100};--art-zoom:${ha.crop.zoom};--art-rot:${ha.crop.rot ?? 0}deg;--art-flip:${ha.crop.flip ? -1 : 1};` : "";
     const appearance=cosmeticAttributes(equipment).replace('style="',`style="${cropStyle}${equipment?.layout?.nameSize && equipment.layout.nameSize !== 100 ? `--name-size:${equipment.layout.nameSize / 100};` : ""}`);
-    const avg = (v) => (g ? v / g : 0), one = (v) => (g ? avg(v).toFixed(1) : "—");
-    const role = roleOf(p.account, ov), set = ov?.pos != null;
+    const avg = (v) => (g ? v / g : 0), one = (v) => (g && v != null ? avg(v).toFixed(1) : "—"), has = (v) => g && v != null;
+    const role = roleOf(p.account, ov) ?? st?.role ?? undefined, set = ov?.pos != null;
     const record = p.record ?? st;
-    const recordHtml = record?.games ? `${record.wins}–${record.games - record.wins} <small>W–L</small>` : "No games yet";
+    const recordHtml = record?.games ? `${record.wins}–${record.games - record.wins} <small>W–L${pubs ? " pubs" : ""}</small>` : "No games yet";
     const kda = g ? `${one(st.k)}/${one(st.d)}/${one(st.a)}` : "—";
     const posMax = Math.max(1, ...(st?.pos ?? [0]));
     const teamMark = teamLogoHtml({ id: teamIdOf.get(p.account), name: p.team }, "ft-team-logo");
@@ -142,9 +143,9 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
     // By default farm and damage for cores, vision, stacks and healing for supports.
     const statValue = {
       games: g, win: g ? Math.round((100 * st.wins) / g) + "%" : "—", kda,
-      gpm: g ? Math.round(avg(st.gpm)) : "—", xpm: g ? Math.round(avg(st.xpm)) : "—", dmg: g ? kShort(avg(st.dmg)) : "—",
-      lh: g ? Math.round(avg(st.lh)) : "—", wards: g ? `${one(st.obs)}/${one(st.sen)}` : "—", dewards: one(st?.dew),
-      stacks: one(st?.stack), heal: g ? kShort(avg(st.heal)) : "—",
+      gpm: has(st?.gpm) ? Math.round(avg(st.gpm)) : "—", xpm: has(st?.xpm) ? Math.round(avg(st.xpm)) : "—", dmg: has(st?.dmg) ? kShort(avg(st.dmg)) : "—",
+      lh: has(st?.lh) ? Math.round(avg(st.lh)) : "—", wards: has(st?.obs) ? `${one(st.obs)}/${one(st.sen)}` : "—", dewards: one(st?.dew),
+      stacks: one(st?.stack), heal: has(st?.heal) ? kShort(avg(st.heal)) : "—",
     };
     const shown = backStats(layout, role);
     const statsHtml = BACK_STATS.map(([key, label, wide]) => {
@@ -187,7 +188,7 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
           <span class="ft-stats">${statsHtml}</span>
           <span class="ft-label">Positions played</span>
           <span class="ft-posbars">${[1, 2, 3, 4, 5].map((n) => { const c = st?.pos[n - 1] ?? 0; return `<span class="${n === slot ? "here" : ""}" title="Pos ${n}: ${c} game${c === 1 ? "" : "s"}"><i style="height:${Math.round((100 * c) / posMax)}%"></i><b>${n}</b></span>`; }).join("")}</span>
-          <span class="ft-label">Top heroes</span>
+          <span class="ft-label">Top ${pubs ? "pub " : ""}heroes</span>
           <span class="ft-heroes">${top.length ? top.map(hero).join("") : `<span class="ft-note">No league games yet</span>`}</span>
           ${pickButtons ? pickBtn("ft-bpick", true) : ""}
         </div>

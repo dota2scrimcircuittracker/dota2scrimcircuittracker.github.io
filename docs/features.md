@@ -1062,3 +1062,25 @@ What is live before then (`parts/pack-cards.js`, on your own profile beside each
   writes into the freeze and works the slots out again). Untied cards can't be re-rated.
 - A one-time notice (`lib/winter-notice.js`) points people to their profile, from Nov 14 until
   cards lock.
+- **Opening player packs** (live Dec 7, top of the Packs tab, `parts/player-packs.js`). One pack every
+  3 hours, up to 5 waiting; the first visit after packs open starts with 5 (`lib/player-packs.js`
+  `refillPlayerPacks`). A pack deals 5 cards, one per position, at `PLAYER_PACK_ODDS` (Worker action
+  `open-player`). The pool is `public/data/player-pack-pool.json` (`scripts/gen/gen-pack-pool.js`,
+  `lib/pack-pool.js`): every confirmed mini player with a full set, common to legendary. The cards
+  they made slide to the rarest slots; generated cards fill the rest, each on its own picture with a
+  border, finish and signature of its rarity. Each copy rolls its own **main** (the owner's chosen
+  stat, else one of the player's 3 best stats at their position, else any stat on the position's
+  list when they have no league games) and **two subs** (random, never the main). Copies are stored
+  per pack (`pcards:<account>:…`) and listed at `GET /cosmetics/player-inventory/<account>`.
+  `?testShop=1` on loopback opens packs from the real pool into a local test account.
+- **Player collection** (the mini's Fantasy tab `#/winter26/fantasy`, not the Packs tab, which links to it;
+  `parts/player-packs.js` `mountPlayerCollection`, `lib/player-collection.js`). Sign-in needed. One tile
+  per pool player: rarest main found, stats found out of all, and the card you built. Copies fold into a
+  per-player pool, so duplicates don't matter. A player's page lists every rarity (rarest first) with its
+  **main stats** (the 3 packs roll for them) and **sub stats** (every stat on the position), found or not.
+  Rarity is tied to the main: a legendary GPM main doesn't unlock GPM at arcana. A sub unlocks for that
+  player at the rarity it rolled at. **Build**: one card per player, a found main plus two different subs
+  found at the same rarity (Worker action `build-player`, stored at `pbuilds:<account>` and returned as
+  `builds` on `player-inventory`). **Closed for now** (`lib/player-collection.js` `PLAYER_BUILDS_OPEN`
+  false): the Worker refuses `build-player`, the page hides the build controls; pulls are still saved.
+  Fantasy doesn't read builds yet.

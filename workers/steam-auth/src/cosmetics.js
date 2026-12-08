@@ -10,6 +10,8 @@ import { claimAchievement, fantasyFacts } from '../../../public/lib/achievements
 import { checkImages } from './image-check.js';
 import { CLAUDE_ACCOUNT, CLAUDE_ACTIONS } from '../../../public/lib/claude-account.js';
 import { isRemovedAccount } from '../../../public/lib/removed-accounts.js';
+import { refillPlayerPacks, spendPlayerPack, openPlayerPack } from '../../../public/lib/player-packs.js';
+import { makeBuild, PLAYER_BUILDS_OPEN } from '../../../public/lib/player-collection.js';
 import { isPostId, postOwner, toggleReaction, reactionTally, addComment, deleteComment, dropCommenter, reactToComment, pushNotice, markNoticesSeen, cardPostId, FEED_PAGE, COMMENT_GAP, POST_GAP, MAX_IMAGES, MAX_IMAGE_BYTES, userPostId, buildUserPost, canRemovePost, feedAutoOf, setFeedAuto, pullPost, dedupePulls, mergePull, mergePulls, PULL_MERGE_MS, packHistory, setFollow, setBlock, setBan, isBanned, feedTypesOf, feedExcludesOf, feedShows, feedSortOf, feedRangeOf, FEED_RANGES, FEED_TYPES, postScore, sortFeed, castPollVote, pollTally } from '../../../public/lib/feed.js';
 import { pingTargets, plainMentions } from '../../../public/lib/mentions.js';
 import { CUP, PRIZES, CATEGORIES, MAX_STRIKES, categoryOf, entryId, seedBracket, buildBracket, dueMatches, forfeits, isVotable, decideMatch, placings, podium, arcanaCards, phaseAt, threadAccess, lateSeats, lateOpen, roundLength } from '../../../public/lib/arcana-cup.js';
@@ -29,6 +31,8 @@ export const madeCount=async(collectionId,account,fetcher=fetch)=>(await firesto
 // A player's League achievements (public/lib/league-achievements.js), from the file the site's
 // deploy writes. Missing or unreachable: none, so they stay unearned rather than failing the count.
 const LEAGUE_FILE='https://dota2scrimcircuittracker.github.io/data/league-achievements.json';
+// What Winter player packs draw from (scripts/gen/gen-pack-pool.js, lib/pack-pool.js), as the site serves it.
+const PACK_POOL_FILE='https://dota2scrimcircuittracker.github.io/data/player-pack-pool.json';
 export async function leagueFacts(account,fetcher=fetch) {
   const r=await fetcher(LEAGUE_FILE,{cf:{cacheTtl:300}});
   if(!r.ok)return {};
@@ -143,8 +147,8 @@ export function forgetPlayer(state,a) {
 export async function purgeAccount(txn,a,now=Date.now(),skip=null) {
   a=String(a);
   const removed={rows:0,...await purgeFeed(txn,a),ratingsGiven:0,cupVotes:0,cupComments:0,cupEntries:0,players:0,paymentsKept:0};
-  for(const k of [`user:${a}`,`appearance:${a}`,`packslots:${a}`])if(await txn.get(k)!==undefined){await txn.delete(k);removed.rows++;}
-  for(const p of [`receipt:${a}:`,`votes:${a}:`,`selfrating:${a}:`])for(const k of [...(await txn.list({prefix:p,limit:20000})).keys()]){await txn.delete(k);removed.rows++;}
+  for(const k of [`user:${a}`,`appearance:${a}`,`packslots:${a}`,`pbuilds:${a}`])if(await txn.get(k)!==undefined){await txn.delete(k);removed.rows++;}
+  for(const p of [`receipt:${a}:`,`votes:${a}:`,`selfrating:${a}:`,`pcards:${a}:`])for(const k of [...(await txn.list({prefix:p,limit:20000})).keys()]){await txn.delete(k);removed.rows++;}
   for(const [k,v] of await txn.list({prefix:'votes:',limit:20000}))if(v&&a in v){const {[a]:_,...rest}=v;await txn.put(k,rest);removed.ratingsGiven++;}
   for(const [k,v] of await txn.list({prefix:'cup:',limit:20000})) {
     const parts=k.split(':');
@@ -285,7 +289,22 @@ export class CosmeticsVault {
   }
   // The Arcana Cup (lib/arcana-cup.js). Tests swap the cup's times and the clock.
   get cup() {return this.cupConfig??CUP;}
+  // buildsOpen: tests open card building (lib/player-collection.js PLAYER_BUILDS_OPEN) before it's live.
   now() {return this.clock?.()??Date.now();}
+  // The player pack pool from the live site, kept 5 minutes. Read before a transaction, never inside one.
+  // Tests set packPoolSource (() => Response).
+  async packPool() {
+    if(this.poolCache&&this.poolCache.at>Date.now()-300000)return this.poolCache.players;
+    let players=null;
+    try {const r=await (this.packPoolSource??(()=>fetch(PACK_POOL_FILE,{cf:{cacheTtl:300}})))();if(r.ok)players=(await r.json())?.players;} catch {}
+    if(!Array.isArray(players)||!players.length)throw new Error("Player packs aren't ready yet.");
+    this.poolCache={at:Date.now(),players};
+    return players;
+  }
+  // Every player card copy this player pulled, oldest first: one stored row per pack (pcards:<account>:<at>:<request>).
+  async playerCardsOwned(storage,account) {
+    return [...(await storage.list({prefix:`pcards:${account}:`,limit:20000})).values()].flat();
+  }
   async cupEntries(txn) {return [...(await txn.list({prefix:`cup:${this.cup.id}:entry:`})).values()];}
   // The Arcana Cup runs one double-elimination bracket per category (lib/arcana-cup.js CATEGORIES).
   // Each is seeded the first time anyone looks after entries close, settles every match that has
@@ -549,6 +568,10 @@ export class CosmeticsVault {
       }));
       return json({cards});
     }
+    // The player card copies someone pulled from player packs (lib/player-packs.js openPlayerPack), oldest
+    // first: [{ id, account, pos, rarity, entry, main: { stat, pct }, subs, at }]. Public, like a collection.
+    // builds: { player account: the card they built for that player (lib/player-collection.js makeBuild) }.
+    if(req.method==='GET' && url.pathname==='/player-inventory')return json({cards:await this.playerCardsOwned(this.ctx.storage,account),builds:await this.ctx.storage.get(`pbuilds:${account}`)??{}});
     // One player's pack cards, stored or derived: vote counts only, never who voted what (like
     // /ratings). designs: the four voted ones in order. arcana: their Arcana Cup podium cards (always
     // read from the Cup, never frozen per player), each { entry, key, design, main, category, place }; the
@@ -638,6 +661,8 @@ export class CosmeticsVault {
       return json({bans,nicknames});
     }
     try {
+      // A player pack draws from the pool file, fetched before the transaction.
+      const pool=['open-player','build-player'].includes(body.action)?await this.packPool():null;
       const result=await this.ctx.storage.transaction(async txn=>{
         // Settle the Cup before reading the caller's row, so a prize it sends them is in `saved`.
         if(CUP_SETTLING.has(body.action))await this.cupSettle(txn);
@@ -646,7 +671,7 @@ export class CosmeticsVault {
         if(body.action==='session') {
           let state=grantLogin(saved);
           if(state.screenPackRecovery!=='images-v1')state=restoreScreenPacks(state,await txn.list({prefix:`receipt:${account}:`}));
-          state=applyPackGrants(state,Date.now(),account);await txn.put(key,state);return {state};
+          state=refillPlayerPacks(applyPackGrants(state,Date.now(),account),this.now());await txn.put(key,state);return {state};
         }
         if(!saved) throw new Error('Load your collection first.');
         if(!/^[\w-]{16,80}$/.test(body.requestId??'')) throw new Error('Invalid request ID.');
@@ -664,6 +689,24 @@ export class CosmeticsVault {
         }
         let result;
         if(body.action==='open') result=rollPack(saved,body.packIndex,secureRandom);
+        // A Winter player pack: five copies, one per position, each with its main and two subs. Copies are
+        // stored apart from the user row (pcards:), one row per pack, so the row never outgrows storage.
+        else if(body.action==='open-player') {
+          const at=this.now(),state=spendPlayerPack(refillPlayerPacks(saved,at),at);
+          const pulls=openPlayerPack(pool,secureRandom).map((c,i)=>({id:`${body.requestId}:${i}`,...c,at}));
+          await txn.put(`pcards:${account}:${String(at).padStart(15,'0')}:${body.requestId}`,pulls);
+          result={state,pulls};
+        }
+        // Your card for one player: a main you pulled and two subs you rolled for them at that rarity.
+        else if(body.action==='build-player') {
+          if(!(this.buildsOpen??PLAYER_BUILDS_OPEN)) throw new Error('Building cards opens with Winter Fantasy. Your pulls are saved.');
+          const player=pool.find(p=>Number(p.account)===Number(body.player));
+          if(!player) throw new Error('That player has no cards.');
+          const build={...makeBuild(player,await this.playerCardsOwned(txn,account),{key:String(body.key??''),main:String(body.main??''),subs:Array.isArray(body.subs)?body.subs.map(String):[]}),at:this.now()};
+          const builds={...(await txn.get(`pbuilds:${account}`)??{}),[build.account]:build};
+          await txn.put(`pbuilds:${account}`,builds);
+          result={state:saved,build,builds};
+        }
         else if(body.action==='claim-bonus') {
           if(!['feedback','tour','discord'].includes(body.source)) throw new Error('Choose a valid pack offer.');
           const claims={...(saved.bonusPackClaims??{})};
@@ -1263,7 +1306,7 @@ export async function cosmeticsRequest(req,env,allowedOrigins) {
     return new Response(r.body,{status:r.status,headers:{'Content-Type':r.headers.get('content-type'),'Access-Control-Allow-Origin':'*','Cache-Control':r.ok?'public, max-age=31536000, immutable':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"default-src 'none'; sandbox"}});
   }
   // A removed player (lib/removed-accounts.js) has no public collection, achievements, ratings or cards.
-  const namedAccount=/^\/cosmetics\/(?:collection|achievements|ratings|player-cards)\/(\d{1,10})$/.exec(url.pathname)?.[1];
+  const namedAccount=/^\/cosmetics\/(?:collection|achievements|ratings|player-cards|player-inventory)\/(\d{1,10})$/.exec(url.pathname)?.[1];
   if(req.method==='GET' && isRemovedAccount(namedAccount)) return respond(json({error:'Not found.'},404));
   const publicAccount=/^\/cosmetics\/collection\/(\d{1,10})$/.exec(url.pathname)?.[1];
   if(req.method==='GET' && publicAccount) return respond(await vault.fetch(`https://vault/collection?account=${publicAccount}`));
@@ -1273,6 +1316,8 @@ export async function cosmeticsRequest(req,env,allowedOrigins) {
   if(req.method==='GET' && ratedAccount) return respond(await vault.fetch(`https://vault/ratings?account=${ratedAccount}`));
   const pcAccount=/^\/cosmetics\/player-cards\/(\d{1,10})$/.exec(url.pathname)?.[1];
   if(req.method==='GET' && pcAccount) return respond(await vault.fetch(`https://vault/player-cards?account=${pcAccount}`));
+  const invAccount=/^\/cosmetics\/player-inventory\/(\d{1,10})$/.exec(url.pathname)?.[1];
+  if(req.method==='GET' && invAccount) return respond(await vault.fetch(`https://vault/player-inventory?account=${invAccount}`));
   // Feed posts carry images, so they go to their own path with a larger size limit.
   const limit=url.pathname==='/cosmetics/post'?Math.ceil(MAX_IMAGES*MAX_IMAGE_BYTES*4/3)+16000:12000;
   if(req.method!=='POST' || !['/cosmetics','/cosmetics/post'].includes(url.pathname)) return respond(json({error:'Not found.'},404));

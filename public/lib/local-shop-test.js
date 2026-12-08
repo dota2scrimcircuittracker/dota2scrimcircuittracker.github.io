@@ -17,6 +17,8 @@ import {ALL_SCREENS} from './legendary-screens.js';
 import {PACK_KIND_TYPES} from './pack-types.js';
 import {publicCollection} from './cosmetics.js';
 import {createPlayerCards,PAINT_FILTER} from '../parts/player-card.js';
+import {refillPlayerPacks,spendPlayerPack,openPlayerPack} from './player-packs.js';
+import {makeBuild} from './player-collection.js';
 const key='ad2l-local-shop-test-v1', ordersKey='ad2l-local-shop-test-orders-v1', START=30, ACCOUNT=1;
 export function localShopAdapter(){
  const flag=new URLSearchParams(location.search).get('testShop');
@@ -42,8 +44,27 @@ export function localShopAdapter(){
  const fav=(what)=>{if(!isAdmin(me))throw Error(`Only Fav can ${what}.`);};
  if(flag==='reset'){const u=new URL(location.href);u.searchParams.set('testShop','1');history.replaceState(history.state,'',u);}
  localShopName=real?'Fav':'Shop Tester';
- return {account:me,get state(){return state;},action:async(action,details={})=>{
+ // Winter player packs (parts/player-packs.js): drawn from the real pool file, copies kept here.
+ const cardsKey=`${stateKey}-player-cards`;
+ state=refillPlayerPacks(state,Date.now());save();
+ let playerCards;try{playerCards=flag.endsWith('reset')?[]:JSON.parse(localStorage.getItem(cardsKey))??[];}catch{playerCards=[];}
+ let playerBuilds;try{playerBuilds=flag.endsWith('reset')?{}:JSON.parse(localStorage.getItem(`${cardsKey}-builds`))??{};}catch{playerBuilds={};}
+ return {account:me,get state(){return state;},playerInventory:async()=>playerCards,playerBuilds:async()=>playerBuilds,action:async(action,details={})=>{
   let result;
+  if(action==='open-player'){
+   const pool=(await fetch('data/player-pack-pool.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null))?.players;
+   const at=Date.now(),next=spendPlayerPack(refillPlayerPacks(state,at),at),id=`local-${at}`;
+   const pulls=openPlayerPack(pool,Math.random).map((c,i)=>({id:`${id}:${i}`,...c,at}));
+   playerCards=[...playerCards,...pulls];try{localStorage.setItem(cardsKey,JSON.stringify(playerCards));}catch{}
+   state=next;save();return {state,pulls};
+  }
+  if(action==='build-player'){
+   const pool=(await fetch('data/player-pack-pool.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null))?.players??[];
+   const player=pool.find(p=>Number(p.account)===Number(details.player));if(!player)throw Error('That player has no cards.');
+   const build={...makeBuild(player,playerCards,{key:String(details.key??''),main:String(details.main??''),subs:(details.subs??[]).map(String)}),at:Date.now()};
+   playerBuilds={...playerBuilds,[build.account]:build};try{localStorage.setItem(`${cardsKey}-builds`,JSON.stringify(playerBuilds));}catch{}
+   return {state,build,builds:playerBuilds};
+  }
   if(action==='buy')result=buyItem(state,String(details.item??''));
   else if(action==='buy-slot')result=buySlot(state);
   else if(action==='stripe-checkout'){const b=bundleFor(details.dollars);if(!b)throw Error('Choose a bundle.');const id=`cs_local_${Date.now()}`;shop.payments[id]={at:Date.now(),amount:b.dollars.toFixed(2),currency:'USD',tokens:b.tokens,account:String(me),status:'credited'};saveShop();result={state:creditTokens(state,b.tokens,`stripe:${id}`)};}
@@ -80,7 +101,7 @@ export function localShopAdapter(){
   else if(action==='open')result=rollPack(state,details.packIndex);
   else if(action==='recycle')result=recycleCards(state,details.selections);
   else if(action==='open-arcana')result=openArcanaUpgrade(state);
-  else if(action==='session')result={state:grantLogin(state)};
+  else if(action==='session')result={state:refillPlayerPacks(grantLogin(state),Date.now())};
   else throw Error('Not available in the local shop test.');
   state=result.state;save();return result;
  }};

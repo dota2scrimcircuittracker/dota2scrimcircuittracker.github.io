@@ -59,3 +59,8 @@ Completed feedback tickets: ID · date · what was done. Names stay out (this re
 - FB-V9SNSM · 2026-11-12 · Saved for later: docs/ideas/2026-11-12-tier-scoring-feedback.md
 - FB-KUTCAP · 2026-12-02 · Handled in a DM
 - FB-H8R6SW · 2026-12-02 · Handled in a DM
+- FB-F7UPNE · 2026-12-07 · Wish noted: more packs
+- FB-SDNTES · 2026-12-07 · Thanks noted, no action needed
+- FB-NKKCPR · 2026-12-07 · Closed by Fav
+- FB-HDICVV · 2026-12-07 · Fixed in c5f6ba7: Arcana cards keep their own picture when the collection reloads
+- FB-Q7UOKL · 2026-12-07 · Fixed Nov 23-25: Bo3 grand finals now crown their champion; Grand finalist and League champion show on the profile

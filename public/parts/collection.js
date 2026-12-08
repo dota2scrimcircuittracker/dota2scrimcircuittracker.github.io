@@ -35,6 +35,8 @@ import {expansionBorderSwatchHtml,expansionFinishSwatchHtml,expansionFinishHtml,
 import {createEditorDrafts,positionAtPointer} from '../lib/card-editor-workspace.js';
 import {mountCardEditorUI} from './card-editor-ui.js';
 import {mountPackCards} from './pack-cards.js';
+import {mountPlayerPacks} from './player-packs.js';
+import {NEXT_MINI} from '../lib/minis.js';
 import {arcanaPlaceText} from '../lib/pack-card-view.js';
 import {cupRewardHtml} from '../lib/cup-rewards.js';
 
@@ -49,6 +51,7 @@ const dragFrame=face=>{
   return {left:rect.left+face.clientLeft*sx,top:rect.top+face.clientTop*sy,width:face.clientWidth*sx,height:face.clientHeight*sy};
 };
 
+let packView=(()=>{try{return localStorage.getItem('ad2l-pack-view');}catch{return null;}})()==='player'?'player':'normal';
 const gift=`<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 13h24v6H4zm2 6h20v11H6zm10-6v17M16 13C4 13 5 2 11 4c4 1 5 9 5 9zm0 0c12 0 11-11 5-9-4 1-5 9-5 9z"/></svg>`;
 const colors={common:'#abb3be',rare:'#80c4ff',epic:'#d7a3ff',legendary:'#ffd879',arcana:'#ff5ab4'};
 const COLLECTION_TOTAL=CATALOG.length+SCREEN_COUNT;
@@ -210,12 +213,23 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
   }
   function drawPacks() {
     const packs=state?.packs??[],normal=packs.filter(p=>p==='common').length;
+    // Winter player packs (parts/player-packs.js) sit behind a switch at the top: Packs (cosmetics) or Player packs.
+    const playerPacksOn=editable&&(!adapter||adapter.playerInventory);
+    const packSwitch=()=>`<div class="pack-switch" role="tablist" aria-label="Pack type">${[['normal','Packs',packs.length+(state?.arcanaSealed?1:0)],['player','Player packs',state?.playerPacks??0]].map(([k,l,n])=>`<button type="button" role="tab" data-pack-view="${k}" aria-selected="${packView===k}">${l}<span data-pack-count="${k}">${n}</span></button>`).join('')}</div>`;
+    const wirePackSwitch=()=>body.querySelectorAll('[data-pack-view]').forEach(b=>b.onclick=()=>{if(packView===b.dataset.packView)return;packView=b.dataset.packView;try{localStorage.setItem('ad2l-pack-view',packView);}catch{}drawPacks();});
+    if(playerPacksOn&&packView==='player'){
+      body.innerHTML=packSwitch()+'<section class="wp-section"></section>';wirePackSwitch();
+      mountPlayerPacks(body.querySelector('.wp-section'),{getState:()=>state,run,account:own,offset:()=>clockOffset,inventory:adapter?.playerInventory,builds:adapter?.playerBuilds,fantasyHref:`#/${NEXT_MINI.key}/fantasy`,
+        onCount:n=>{const c=body.querySelector('[data-pack-count="player"]');if(c)c.textContent=n;}});
+      return;
+    }
     const offers=editable?availablePackOffers(state):[];
     const done=completedPackOffers(state),steps=[['feedback','Send Feedback','Use the Feedback button in the top bar.'],['tour','Take the New here? tour','Finish the basic site tour.'],['discord','Join the Discord','Use the Discord link in the footer.']].filter(([s])=>!done.has(s));
     const offerGuide=steps.length?`<aside class="pack-offer-guide"><strong>Earn ${steps.length===1?'1 more bonus pack':`up to ${steps.length} bonus packs`}</strong><span>Complete each action once. Every one gives you an extra pack.</span><div class="pack-offer-steps" style="--steps:${steps.length}">${steps.map(([,t,d],i)=>`<div><b>${i+1}</b><strong>${t}</strong><small>${d}</small></div>`).join('')}</div></aside>`:'';
     const offerLabel=offers.map(s=>s==='feedback'?'feedback':s==='tour'?'the basic site tour':'joining Discord').join(' · ');
     body.innerHTML=`<div class="pack-intro"><div class="gift-hero">${gift}</div><h3>${editable?`${packs.length} packs ready`:'Collect your first cards'}</h3><p>Three cards in every pack. Any mix of borders, finishes, signature styles and legendary name rendering. Plus two loading screens you don't have yet, to use as card art.</p><p class="pack-odds">69% Common · 17% Rare · 10% Epic · 4% Legendary · <b style="color:${ARCANA_COLOR}">0.25% Arcana</b> <small>Odds per card in a normal pack. Any card in any pack can be arcana, up to 7.5% in a legendary pack.</small></p><details class="pack-odds-all"><summary>Odds for every pack</summary><table><thead><tr><th>Pack</th><th>Each item is</th></tr></thead><tbody>${ODDS_ROWS.map(([p,n,what])=>`<tr><td>${n}<small>${what}</small></td><td>${oddsText(p)}</td></tr>`).join('')}</tbody></table><small>A pack's rarity is its minimum. Where a kind has no items at a rarity, those rolls move up to the next one it has.</small></details><p>Three welcome packs when you first connect Steam. Earn one normal pack every eight hours, stored up to three. Upgrade packs are stored separately.</p>${offerLabel?`<aside class="pack-offer" role="status"><strong>Bonus pack unlocked</strong><span>You completed ${offerLabel}. Claim your one-time extra pack.</span><button type="button" data-claim-bonus>Claim bonus pack</button></aside>`:''}</div>${editable?`<div class="pack-list">${state?.arcanaSealed?`<button type="button" data-open-arcana class="pack-box available arcana-sealed" style="--rarity:${ARCANA_COLOR}"><span class="arcana-seal" aria-hidden="true"><i></i></span><strong>Arcana upgrade</strong><small>Sealed · open to unlock double finishes</small></button>`:''}${packs.map((min,i)=>`<button type="button" data-open="${i}" class="pack-box available" style="--rarity:${min==='screens'?SCREEN_PACK_COLOR:colors[parsePack(min).tier??min]}">${gift}<strong>${min==='screens'?'Loading screen pack':isThemedPack(min)?themedLabel(min):min==='common'?'Normal / welcome pack':`${min} upgrade pack`}</strong><small>${min==='screens'?'5 new loading screens':isThemedPack(min)?'3 '+parsePack(min).kind+' items':'3 cards + 2 screens'}</small>${min==='screens'?'':`<small class="pack-box-odds">${oddsText(min)}</small>`}</button>`).join('')}${normal<3?`<div class="pack-box charging" style="--rarity:${colors.common}">${gift}<strong>Next pack</strong><b data-pack-timer>--:--:--</b><small>${normal} / 3 normal packs stored</small></div>`:''}</div>`:'<button type="button" data-signin>Connect Steam</button>'}${editable?'<p class="pack-countdown" data-pack-countdown></p>':''}<div class="pack-results" aria-live="polite"></div>`;
     body.querySelector('.pack-intro')?.insertAdjacentHTML('beforeend',offerGuide);
+    if(playerPacksOn){body.insertAdjacentHTML('afterbegin',packSwitch());wirePackSwitch();}
     body.querySelector('[data-signin]')?.addEventListener('click',signIn);
     body.querySelector('[data-claim-bonus]')?.addEventListener('click',async()=>{const source=offers[0],data=await run('claim-bonus',{source});if(data){try{localStorage.removeItem(`ad2l-pack-offer:${source}`);}catch{}markPackOfferClaimed(source);drawPacks();say(data.alreadyClaimed?'This bonus was already claimed. Your collection is up to date.':'Bonus pack added to your collection.');}});
     body.querySelector('[data-open-arcana]')?.addEventListener('click',async()=>{

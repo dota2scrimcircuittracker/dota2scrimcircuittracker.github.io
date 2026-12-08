@@ -8,6 +8,7 @@ import {localCosmeticsReview} from '../lib/local-cosmetics-review.js';
 import {localShopTest} from '../lib/local-shop-test.js';
 import {localClaudeCards} from '../lib/claude-cards.js';
 import {localArcanaIdeas} from '../lib/arcana-ideas.js';
+import {localMiniCards} from '../lib/mini-cards.js';
 import {localWave3Review} from '../lib/wave3-review.js';
 import {applyEquipment} from '../lib/cosmetics.js';
 import { GALLERY_TABS as TABS } from "../lib/pagetabs.js";
@@ -36,6 +37,12 @@ export function renderGallery(src, segment, bare = false) {
     app.innerHTML=`${pageHead(src.kicker,"Claude's cards","Ten cards designed with every cosmetic unlocked, all signed Claude. Local preview only: nothing is saved to an account.")}${claude.html}`;
     app.querySelectorAll('[data-claude-card]').forEach(f=>applyEquipment(f.querySelector('.ft-card'),claude.cards[f.dataset.claudeCard].equipment,'Claude'));
     return;
+  }
+  // ?miniCards=1 on loopback: every card in the Winter Mini pull pool (lib/mini-cards.js), in place of the Gallery.
+  const miniCards=localMiniCards();
+  if(miniCards){
+    app.innerHTML=`${pageHead(src.kicker,"Winter Mini player cards","Every confirmed mini player (captains and players) and their cards. Every card Winter player packs can deal. The cards players made move up to the rarest slots; generated cards fill the rest, so each player has a common, rare, epic and legendary. Local review only.")}<div class="mc-host"></div>`;
+    return miniCards.mount(app.querySelector('.mc-host'));
   }
   const open = (TABS.find(([, , s]) => s === (segment ?? "")) ?? TABS[0])[0];
   const bar = `<div class="pp-tabs" role="tablist" aria-label="Gallery sections">${TABS.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === open}" tabindex="${id === open ? 0 : -1}">${label}</button>`).join("")}</div>`;

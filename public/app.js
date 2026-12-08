@@ -819,9 +819,63 @@ function plainPage(league, name) {
   document.getElementById("div-switch").hidden = true;
   timeBar(null, false);
 }
+// The next mini's tabs: the same as a past mini's (core.js, Draft after Teams) plus Fantasy where AD2L
+// divisions have it. Draft is the mini's page (pages/mini.js) and keeps the mini's own address, so old
+// links still land on it; the rest stay empty until the mini has league files and Winter Fantasy is built.
+const NEXT_MINI_TABS = [
+  ["teams", "standings", "Teams", "Teams show here once the draft is done."],
+  ["", "auction", "Draft"],
+  ["content", "week", "Content", "Game recaps and highlights show here once games are played."],
+  ["players", "meta", "Meta", "Players, heroes and tiers show here once games are played."],
+  ["fantasy", "predict", "Fantasy", "Winter Fantasy: your lineup from the player cards you've collected. Coming soon."],
+  ["tools", "tools", "Tools", "The mini's tools show here once games are played."],
+];
 function routeNextMini() {
   plainPage(NEXT_MINI.key, NEXT_MINI.name);
+  const root = `#/${NEXT_MINI.key}`;
+  const sub = /^#\/[^/]+\/?([^/?]*)/.exec(location.hash)?.[1] ?? "";
+  // #/winter26/gallery[/<sub-tab>]: the Gallery inside the mini, so its tabs and the packs button stay here.
+  const gallery = sub === "gallery" || sub === "cards";
+  const tab = gallery ? ["gallery", "gallery", "Gallery"] : NEXT_MINI_TABS.find(([k]) => k === (sub === "draft" ? "" : sub)) ?? NEXT_MINI_TABS[1];
+  // Drawn like a league's tabs (route above): past the first four they fold under More on phones.
+  const nav = [...NEXT_MINI_TABS.map(([k, key, label]) => [`${root}/${k}`, key, label]), [`${root}/gallery`, "gallery", "Gallery", "nav-cta"]];
+  document.getElementById("nav").innerHTML = nav.map(([href, key, label, cls], i) => {
+    const on = key === tab[1];
+    return `<a href="${href}" data-nav="${key}" class="${cls ?? ""}${on ? " active" : ""}${i >= NAV_SHOWN ? " nav-extra" : ""}"${on ? ' aria-current="page"' : ""}>${label}</a>`;
+  }).join("") + `<div class="nav-item nav-more" data-menu="more"><button type="button" class="${nav.slice(NAV_SHOWN).some(([, key]) => key === tab[1]) ? "active" : ""}" aria-haspopup="true" aria-expanded="false">More<span class="caret" aria-hidden="true"></span></button><div class="nav-drop more-drop" hidden></div></div>`;
+  navSrc = { root: navSrc?.root ?? SOURCES.all.root, nav }; // search has no mini page: it stays in the last league
+  fitNav();
+  if (gallery) {
+    setTitle(`Gallery · ${NEXT_MINI.name}`);
+    const segment = /^#\/[^/]+\/[^/]+\/([^/?]*)/.exec(location.hash)?.[1];
+    return galleryPage().then((m) => m.renderGallery({ kicker: esc(NEXT_MINI.name), root }, segment));
+  }
+  if (tab[0] === "fantasy") return miniFantasy();
+  if (tab[0]) {
+    setTitle(`${tab[2]} · ${NEXT_MINI.name}`);
+    app.innerHTML = pageHead(esc(NEXT_MINI.name), esc(tab[2]), esc(tab[3]));
+    return;
+  }
   return import("./pages/mini.js").then((m) => m.renderMini());
+}
+// The mini's Fantasy tab: your Winter player card collection (parts/player-packs.js). Packs open on the Gallery's Packs tab.
+async function miniFantasy() {
+  setTitle(`Fantasy · ${NEXT_MINI.name}`);
+  app.innerHTML = pageHead(esc(NEXT_MINI.name), "Fantasy", `Winter Fantasy: your lineup from the player cards you've collected. Open player packs on the <a href="#/${NEXT_MINI.key}/gallery/packs">Packs tab</a>.`) + `<section class="collection-dialog collection-page"><div class="wp-section"></div></section>`; // collection.css scopes the tiles to .collection-dialog
+  const host = app.querySelector(".wp-section");
+  const [{ steamAccount }, { collectionAction }, { startSteamSignIn }, { localShopTest }, { mountPlayerCollection }] = await Promise.all([
+    import("./lib/store.js"), import("./lib/cosmetics.js"), import("./parts/me.js"), import("./lib/local-shop-test.js"), import("./parts/player-packs.js")]);
+  const adapter = localShopTest()?.adapter ?? null;
+  const account = adapter?.account ?? await steamAccount().catch(() => null);
+  if (!host.isConnected) return;
+  if (account == null) {
+    host.innerHTML = `<p class="wp-status">Sign in with Steam to see your player cards. <button type="button" class="wc-back" data-signin>Sign in</button></p>`;
+    host.querySelector("[data-signin]").onclick = startSteamSignIn;
+    return;
+  }
+  const action = adapter?.action ?? collectionAction;
+  const run = async (name, details) => { try { return await action(name, details); } catch (e) { host.insertAdjacentHTML("afterbegin", `<p class="wp-status">${esc(e.message)}</p>`); return null; } };
+  return mountPlayerCollection(host, { run, account, inventory: adapter?.playerInventory, builds: adapter?.playerBuilds });
 }
 function routeNextSeason() {
   const s = NEXT_SEASON, after = s.after === NEXT_MINI.key ? NEXT_MINI : null;

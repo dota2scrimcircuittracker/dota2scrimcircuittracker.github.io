@@ -58,9 +58,6 @@ jobs:
         env:
           STRATZ_API_KEY: ${{ secrets.STRATZ_API_KEY }}
         run: node scripts/stratz/hero-levels.js || echo "::warning::Hero levels not refreshed (STRATZ)."
-      # Rostered Winter players + main positions for player packs (public/data/player-pool.json).
-      - name: Player pool
-        run: node scripts/gen/gen-player-pool.js || echo "::warning::Player pool not refreshed."
       # The names past minis' players go by now (public/data/player-names.json).
       - name: Player names
         run: node scripts/gen/gen-player-names.js || echo "::warning::Player names not refreshed."
@@ -68,6 +65,11 @@ jobs:
       # No secrets. Remove this step once the mini's draft is done.
       - name: Winter Mini sign-ups
         run: node scripts/sync/mini-signups.js || echo "::warning::Winter Mini sign-ups not refreshed."
+      # The Winter Mini's confirmed players + main positions for player packs (public/data/player-pool.json),
+      # and their games from every league file for their cards (public/data/player-pool-games.json).
+      # After the sign-ups, which it reads.
+      - name: Player pool
+        run: node scripts/gen/gen-player-pool.js || echo "::warning::Player pool not refreshed."
       # Their league form and past captaining for the draft room (public/data/mini-scout.json).
       - name: Winter Mini scouting
         run: node scripts/minis/mini-scout.js || echo "::warning::Winter Mini scouting not refreshed."
@@ -77,6 +79,11 @@ jobs:
         env:
           SYNC_CONTACT: ${{ secrets.SYNC_CONTACT }} # the user-agent's contact address
         run: node scripts/minis/mini-pubs.js || echo "::warning::Winter Mini pubs not refreshed."
+      # What Winter player packs deal (public/data/player-pack-pool.json): every pool player's full card set and
+      # 3 best stats. After the pool and pubs, which it reads. Reads each player's cards from the collection
+      # Worker; if any can't be read the last file stays. The Worker reads this file for every pack opened.
+      - name: Player pack pool
+        run: node scripts/gen/gen-pack-pool.js || echo "::warning::Player pack pool not refreshed."
       - uses: actions/cache/save@v4
         if: always()
         with:

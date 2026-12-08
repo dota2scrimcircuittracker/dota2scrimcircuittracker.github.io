@@ -10,7 +10,7 @@ export const isClaude = (account) => String(account ?? '') === CLAUDE_ACCOUNT;
 // gifts, sending packs, Cup entries or votes, rating cards, following, blocking, or anything only
 // Fav can do. feed-purge clears what it posted, commented and reacted before that.
 export const CLAUDE_ACTIONS = new Set([
-  'session', 'open', 'recycle', 'open-arcana', 'claim-achievement', 'record-event',
+  'session', 'open', 'open-player', 'recycle', 'open-arcana', 'claim-achievement', 'record-event',
   'equip', 'card-settings', 'card-name', 'card-order', 'nickname', 'profile-background',
   'feed-purge',
   'gifts-seen', 'notices-seen', 'pack-history', 'achievements',
