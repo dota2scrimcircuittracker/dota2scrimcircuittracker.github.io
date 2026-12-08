@@ -5,7 +5,7 @@ import { MINIS } from "../public/lib/minis.js";
 import { fitLine } from "../public/lib/auction.js";
 import {
   mainRoles, playsRoles, refusesRoles, formBonus, scout, market, budgetCurve, estimateBudgets, seat, openRoles,
-  fromFeed, manualRoom, manualStep, readRoom, rivals, bidRange, recommend, splitBudget, FORM, budgetScale, advise,
+  fromFeed, manualRoom, manualStep, readRoom, rivals, bidRange, recommend, splitBudget, FORM, budgetScale, advise, pickAuction,
 } from "../public/lib/mini-draft.js";
 
 const json = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), "utf8"));
@@ -192,4 +192,31 @@ test("Worker /auction/<id>: our pages only, numeric ids only, passes the auction
   assert.equal(calls.length, 1);
   const down = await auctionRequest(new Request("https://w.dev/auction/1", { headers: { origin: ok[0] } }), ok, async () => new Response("", { status: 404 }));
   assert.equal(down.status, 404);
+});
+
+test("pickAuction: the newest auction after the past minis' ones", () => {
+  const past = Math.max(...MINIS.map((m) => m.auction));
+  const list = [{ id: 26, auction_state: "NOT_READY" }, { id: 63, auction_state: "CLOSED" }, { id: 42 }];
+  assert.equal(pickAuction(list, past), null);
+  assert.equal(pickAuction([...list, { id: 64, state: "NOT_READY" }], past), 64);
+  assert.equal(pickAuction([...list, { id: 64 }, { id: 65 }], past), 65);
+  assert.equal(pickAuction({ results: [{ id: 70 }] }, past), 70);
+  assert.equal(pickAuction(null, past), null);
+  assert.equal(pickAuction([{ id: "x" }, { id: 66.5 }], past), null);
+});
+
+test("Worker /auctions: our pages only, the list trimmed to id, name, state, updated", async () => {
+  const { auctionRequest } = await import("../workers/steam-auth/src/auction.js");
+  const ok = ["https://dota2scrimcircuittracker.github.io"];
+  const calls = [];
+  const fake = async (u) => { calls.push(u); return new Response(JSON.stringify([{ id: 64, name: "AD2L Winter Mini 2026", auction_state: "NOT_READY", updated: "2026-12-08T20:00:00Z", secret: 1 }, { name: "no id" }]), { status: 200 }); };
+  const r = await auctionRequest(new Request("https://w.dev/auctions", { headers: { origin: ok[0] } }), ok, fake);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get("access-control-allow-origin"), ok[0]);
+  assert.deepEqual(await r.json(), [{ id: 64, name: "AD2L Winter Mini 2026", state: "NOT_READY", updated: "2026-12-08T20:00:00Z" }]);
+  assert.match(calls[0], /\/api\/auctions\/\?format=json$/);
+  assert.equal((await auctionRequest(new Request("https://w.dev/auctions", { headers: { origin: "https://evil.example" } }), ok, fake)).status, 403);
+  assert.equal((await auctionRequest(new Request("https://w.dev/auctions/x", { headers: { origin: ok[0] } }), ok, fake)).status, 404);
+  const down = await auctionRequest(new Request("https://w.dev/auctions", { headers: { origin: ok[0] } }), ok, async () => new Response("", { status: 500 }));
+  assert.equal(down.status, 502);
 });

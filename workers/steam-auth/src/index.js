@@ -83,7 +83,7 @@ export default {
     if(url.pathname.startsWith('/cosmetics')) return cosmeticsRequest(req,env,ALLOWED_ORIGINS);
     if(url.pathname === '/scout' || url.pathname.startsWith('/scout/')) return scoutRequest(req,env,ALLOWED_ORIGINS);
     if (url.pathname === '/stats') return statsRequest(req, env, ALLOWED_ORIGINS);
-    if (url.pathname.startsWith('/auction/')) return auctionRequest(req, ALLOWED_ORIGINS);
+    if (url.pathname.startsWith('/auction/') || url.pathname === '/auctions') return auctionRequest(req, ALLOWED_ORIGINS);
     if (url.pathname === "/login") {
       const ret = url.searchParams.get("return");
       if (!allowedReturn(ret)) return text("Unknown return page.");

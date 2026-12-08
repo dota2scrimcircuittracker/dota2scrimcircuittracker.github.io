@@ -85,7 +85,7 @@ and change it: [maintaining.md](maintaining.md).
   - **My plan**: pick yourself, rate each role (Spend big / Normal / Cheap / Have it), and the budget
     splits itself (editable). Each role shows who its money buys. Targets with max bids, avoids, notes,
     save and load as a file. Stays in the browser.
-  - **War room**: follows the auction on playerbase.fun live (paste its link), or runs by hand
+  - **War room**: follows the auction on playerbase.fun live (finds it by itself once the admins make it, or paste its link), or runs by hand
     (tick captains, enter each sale). The player on the block gets a verdict ("Bid up to $X", "Only
     a bargain", "Pass"), a bid range bar (steal / fair / worth / walk away, with the current bid), the
     reasons, and who can outbid you. Then recommendations for each role you still need (filled roles

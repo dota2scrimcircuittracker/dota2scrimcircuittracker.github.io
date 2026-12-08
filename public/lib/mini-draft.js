@@ -187,6 +187,14 @@ export const openRoles = (players) => { const s = seat(players.slice(0, 5)); ret
 
 // ---------- the room ----------
 
+// The mini's auction in playerbase.fun's auction list (/api/auctions/, or the Worker's /auctions): the
+// newest one made after the past minis' auctions (`after`: the highest past auction id). Ids only go up,
+// so a test auction the admins make before the real one gives way to the real one. null: none yet.
+export function pickAuction(list, after = 0) {
+  const ids = (Array.isArray(list) ? list : list?.results ?? []).map((a) => Number(a?.id)).filter((id) => Number.isInteger(id) && id > after);
+  return ids.length ? Math.max(...ids) : null;
+}
+
 // The room's state from playerbase.fun's auction state (/api/auctions/<id>/state/). `signups`:
 // the sign-up list, to tie captains (named, with no account in the feed) to their account.
 export function fromFeed(api, signups = []) {

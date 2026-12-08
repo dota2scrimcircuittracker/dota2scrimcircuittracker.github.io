@@ -10,12 +10,16 @@ import { esc, fmt } from "../core.js";
 import { NEXT_MINI, MINIS, miniShort } from "../lib/minis.js";
 import { heroImg } from "../lib/hero-meta.js";
 import {
-  ROLES, ROLE_NAMES, SLOTS, fromFeed, manualRoom, manualStep, readRoom, bidRange, rivals, recommend, splitBudget, mainRoles,
+  ROLES, ROLE_NAMES, SLOTS, fromFeed, pickAuction, manualRoom, manualStep, readRoom, bidRange, rivals, recommend, splitBudget, mainRoles,
 } from "../lib/mini-draft.js";
 
 const PLAN_KEY = `${NEXT_MINI.key}-plan`, ROOM_KEY = `${NEXT_MINI.key}-room`;
 const WORKER = "https://steam-auth.ad2lstats.workers.dev";
-const POLL = 3000, RETRY = 15000, FAILS = 3;
+// Every 1.5 s while the page is open and in view; the Worker caches 1 s, so a move on playerbase shows
+// here within ~2.5 s. FIND: how often to look for the mini's auction in playerbase's list (none yet /
+// one found: a newer one replaces a test auction).
+const POLL = 1500, RETRY = 5000, FAILS = 3, TIMEOUT = 8000, FIND = 10000, REFIND = 30000;
+const PAST = Math.max(0, ...MINIS.map((m) => m.auction ?? 0));
 
 // ---------- small renderers, shared with pages/mini.js ----------
 
@@ -166,9 +170,18 @@ export function setMaxBid(id, v) {
 
 let ctx = null; // set by startRoom: { players, signups, guessCaptains, curve }
 let saved = (() => { try { return JSON.parse(localStorage.getItem(ROOM_KEY) ?? "{}"); } catch { return {}; } })();
-const feed = { id: saved.auction ?? NEXT_MINI.auction ?? null, room: null, status: "off", at: 0, fails: 0, timer: null, error: "" };
+// Which auction to follow: one the visitor pasted (pinned) wins; else NEXT_MINI.auction; else the newest
+// auction on playerbase made after the past minis' (found by itself, see find()). A pasted past auction
+// (≤ PAST, e.g. one opened to practise on) isn't kept from one visit to the next. Disconnect turns it off.
+const fresh = (id) => (Number(id) > PAST ? Number(id) : null);
+const pinned0 = saved.pinned ? fresh(saved.auction) : null;
+const feed = {
+  id: pinned0 ?? NEXT_MINI.auction ?? fresh(saved.auction), pinned: !!pinned0, off: !!saved.off,
+  room: null, status: "off", at: 0, fails: 0, timer: null, finder: null, run: 0, busy: false, finding: false, error: "",
+};
+if (feed.off) feed.id = null;
 let manual = saved.manual ?? null;
-const saveRoom = () => { try { localStorage.setItem(ROOM_KEY, JSON.stringify({ auction: feed.id, manual })); } catch {} };
+const saveRoom = () => { try { localStorage.setItem(ROOM_KEY, JSON.stringify({ auction: feed.id, pinned: feed.pinned, off: feed.off, manual })); } catch {} };
 
 // The room in use: live, else manual, else the guess.
 export function currentRoom() {
@@ -191,18 +204,47 @@ export function myRole() {
 export const roomSource = () => (feed.room && feed.status !== "down" ? "live" : manual ? "manual" : "guess");
 export const feedStatus = () => ({ ...feed });
 
-const feedUrl = (id) => (location.hostname === "localhost" && location.port === "3000"
-  ? `https://ad2l.api.playerbase.fun/api/auctions/${id}/state/?format=json`
-  : `${WORKER}/auction/${id}`);
+const direct = () => location.hostname === "localhost" && location.port === "3000";
+const feedUrl = (id) => (direct() ? `https://ad2l.api.playerbase.fun/api/auctions/${id}/state/?format=json` : `${WORKER}/auction/${id}`);
+const listUrl = () => (direct() ? "https://ad2l.api.playerbase.fun/api/auctions/?format=json" : `${WORKER}/auctions`);
+const onPage = () => new RegExp(`^#/${NEXT_MINI.key}(/|$)`).test(location.hash);
+const getJson = async (url) => {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), TIMEOUT);
+  try {
+    const res = await fetch(url, { cache: "no-store", signal: ac.signal });
+    if (!res.ok) throw new Error(res.status === 404 ? "No auction with that number." : `The auction site answered ${res.status}.`);
+    return await res.json();
+  } catch (e) { throw e.name === "AbortError" ? new Error("The auction site is slow to answer.") : e; } finally { clearTimeout(t); }
+};
+
+// Look for the mini's auction in playerbase's list, then keep an eye out for a newer one.
+async function find() {
+  clearTimeout(feed.finder); feed.finder = null;
+  if (feed.off || feed.pinned || NEXT_MINI.auction || !onPage()) return;
+  if (feed.finding) return;
+  if (!document.hidden) {
+    feed.finding = true;
+    try {
+      const id = pickAuction(await getJson(listUrl()), PAST);
+      if (id && id > (feed.id ?? 0) && !feed.off && !feed.pinned) follow(id);
+    } catch {} finally { feed.finding = false; }
+  }
+  feed.finder = setTimeout(find, feed.id ? REFIND : FIND);
+}
 
 async function poll() {
-  clearTimeout(feed.timer);
-  if (!feed.id || !new RegExp(`^#/${NEXT_MINI.key}(/|$)`).test(location.hash)) { feed.status = feed.id ? feed.status : "off"; return; }
+  clearTimeout(feed.timer); feed.timer = null;
+  if (!feed.id || !onPage()) { feed.status = feed.id ? feed.status : "off"; return; }
   if (document.hidden) { feed.timer = setTimeout(poll, POLL); return; }
+  if (feed.busy) return; // a read is under way; it schedules the next
+  const run = feed.run, id = feed.id;
+  feed.busy = true;
+  let api;
+  try { api = await getJson(feedUrl(id)); } catch (e) { api = e; } finally { feed.busy = false; }
+  if (run !== feed.run) { if (feed.id && !feed.timer) poll(); return; } // switched auctions meanwhile
   try {
-    const res = await fetch(feedUrl(feed.id), { cache: "no-store" });
-    if (!res.ok) throw new Error(res.status === 404 ? "No auction with that number." : `The auction site answered ${res.status}.`);
-    feed.room = fromFeed(await res.json(), ctx?.signups ?? []);
+    if (api instanceof Error) throw api;
+    feed.room = fromFeed(api, ctx?.signups ?? []);
     feed.fails = 0; feed.at = Date.now(); feed.error = "";
     feed.status = /CLOSED|FINISHED|DONE|COMPLETE/i.test(feed.room.state ?? "") ? "closed" : "live";
   } catch (e) {
@@ -218,15 +260,34 @@ async function poll() {
 }
 // The auction's number from a playerbase.fun link or a bare number.
 export const auctionId = (s) => { const m = String(s ?? "").match(/(?:auctions?\/)?(\d{1,7})\/?(?:[?#].*)?$/); return m ? Number(m[1]) : null; };
-export function connect(id) {
-  feed.id = id; feed.room = null; feed.fails = 0; feed.error = ""; feed.status = id ? "connecting" : "off";
+function follow(id) {
+  feed.run++; feed.id = id; feed.room = null; feed.fails = 0; feed.error = ""; feed.status = id ? "connecting" : "off";
   saveRoom(); changed();
-  if (id) poll(); else clearTimeout(feed.timer);
+  if (id) poll(); else { clearTimeout(feed.timer); feed.timer = null; }
 }
+// A pasted link or number (pinned: no switching by itself), or null to stop following anything.
+export function connect(id) {
+  feed.pinned = !!id; feed.off = !id;
+  if (!id) { clearTimeout(feed.finder); feed.finder = null; }
+  follow(id);
+}
+// Back to finding the mini's auction by itself.
+export function autoFollow() {
+  feed.pinned = false; feed.off = false;
+  follow(NEXT_MINI.auction ?? null);
+  find();
+}
+// (Re)starts the feed whenever the page draws: coming back to the page or the tab picks up at once.
 export function startRoom(c) {
   ctx = c;
-  if (feed.id && feed.status === "off") { feed.status = "connecting"; poll(); }
+  if (feed.id && !feed.timer && feed.status !== "closed") { if (feed.status === "off") feed.status = "connecting"; poll(); }
+  if (!feed.finder) find();
 }
+if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
+  if (document.hidden || !ctx || !onPage()) return;
+  if (feed.id && feed.status !== "closed") poll();
+  if (!feed.off && !feed.pinned) find();
+});
 function stepManual(step) {
   manual = manualStep(manual, step);
   saveRoom(); changed();
@@ -388,12 +449,13 @@ export function wirePlan(root, rerender) {
 const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)} min ago`; };
 export function statusPill() {
   const src = roomSource(), f = feed;
-  if (src === "live") return `<span class="mr-pill live"><i></i>Live · auction ${f.id} · ${f.status === "closed" ? "closed" : `updated ${ago(f.at)}`}</span>`;
+  if (src === "live") return `<span class="mr-pill live"><i></i>Live · auction ${f.id} · ${f.status === "closed" ? "closed" : /NOT_READY|PENDING|WAITING/i.test(f.room?.state ?? "") ? "waiting for the admins to start it" : `updated ${ago(f.at)}`}</span>`;
   if (f.status === "connecting") return `<span class="mr-pill"><i></i>Connecting to auction ${f.id}…</span>`;
   if (f.status === "down") return `<span class="mr-pill down"><i></i>Feed down (${esc(f.error)}) · manual mode, retrying</span>`;
   if (src === "manual") return `<span class="mr-pill manual"><i></i>Manual mode</span>`;
   const final = ctx?.guessCaptains?.length && ctx.guessCaptains.every((c) => c.set);
-  return `<span class="mr-pill"><i></i>Before the draft · ${final ? "captains and draft money from the info sheet" : "likely captains, estimated budgets"}</span>`;
+  const look = !f.off && !f.pinned && !f.id ? " · watching playerbase for the auction" : "";
+  return `<span class="mr-pill"><i></i>Before the draft${look} · ${final ? "captains and draft money from the info sheet" : "likely captains, estimated budgets"}</span>`;
 }
 
 // The bid range as a bar: green up to the steal price, gold to the walk-away, red past it; ticks for
@@ -510,7 +572,7 @@ export function roomHtml(read) {
   const src = roomSource(), f = feed;
   const me = myTeam(read);
   const bar = `<div class="mr-connect">${statusPill()}
-    <form id="mr-connect" class="mr-row"><input name="auction" placeholder="Auction link or number" value="${f.id ?? ""}" autocomplete="off"><button type="submit">${f.id ? "Reconnect" : "Go live"}</button>${f.id ? `<button type="button" id="mr-disconnect">Disconnect</button>` : ""}</form>
+    <form id="mr-connect" class="mr-row"><input name="auction" placeholder="Auction link or number" value="${f.id ?? ""}" autocomplete="off"><button type="submit">${f.id ? "Reconnect" : "Go live"}</button>${f.id ? `<button type="button" id="mr-disconnect">Disconnect</button>` : ""}${f.off || f.pinned ? `<button type="button" id="mr-auto" title="Follow the mini's auction on playerbase.fun by itself">Follow automatically</button>` : ""}</form>
     ${src === "live" ? "" : manual ? `<button type="button" class="danger" id="mr-reset">Reset hand-run room</button>` : `<button type="button" id="mr-setup-open">Run by hand</button>`}</div>`;
   if (settingUp) return `${bar}${setupHtml()}`;
   return `${bar}
@@ -559,6 +621,7 @@ export function wireRoom(root, rerender) {
     if (b.dataset.hide) { const r = +b.dataset.hide, h = getPlan().hide; setPlan({ hide: h.includes(r) ? h.filter((x) => x !== r) : [...h, r] }); }
     if (b.id === "mr-undo") stepManual({ type: "undo" });
     if (b.id === "mr-disconnect") connect(null);
+    if (b.id === "mr-auto") autoFollow();
     if (b.id === "mr-setup-open") { settingUp = true; rerender(); }
     if (b.id === "mr-cancel-setup") { settingUp = false; rerender(); }
     if (b.id === "mr-reset" && confirm("Clear the hand-run room: its captains and every sale entered?")) { manual = null; saveRoom(); changed(); }
