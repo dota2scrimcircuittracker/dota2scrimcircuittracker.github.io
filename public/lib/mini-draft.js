@@ -306,8 +306,17 @@ function bestRole(read, p, open) {
   return roles.sort((a, b) => fitFor(p, b) - fitFor(p, a) || (read.scarcity[b - 1]?.tight ?? 0) - (read.scarcity[a - 1]?.tight ?? 0))[0] ?? null;
 }
 const priceOf = (read, p) => read.prices.get(String(p.account_id)) ?? { price: 0, worth: 0 };
-// A player's worth to a team needing `role`, in dollars.
-export const valueTo = (read, p, role) => Math.round(priceOf(read, p).worth * (role ? fitFor(p, role) : 0.6));
+// How much a dollar means to `me`: their money per open slot against the room's. Rich per slot, a
+// player is worth more to them; tight, less. Only half of worth moves with it (BUDGET_PULL), so a
+// player's form still counts the same for everyone. 1 with no team or an empty room.
+export const BUDGET_PULL = 0.5;
+export function budgetScale(read, me) {
+  if (!me?.left || !read.slots || !read.money) return 1;
+  const ratio = clamp((me.purse / me.left) / (read.money / read.slots), 0.5, 2);
+  return 1 + BUDGET_PULL * (ratio - 1);
+}
+// A player's worth to a team needing `role`, in dollars. `me`: scale it to that team's budget.
+export const valueTo = (read, p, role, me = null) => Math.round(priceOf(read, p).worth * (role ? fitFor(p, role) : 0.6) * budgetScale(read, me));
 
 // The best deal left for `role` other than `p`: { p, price, value, surplus } or null.
 export function nextBest(read, p, role, me, plan = {}) {
@@ -318,20 +327,23 @@ export function nextBest(read, p, role, me, plan = {}) {
     if (id === skip || avoid.has(id) || !x.plays.includes(role)) continue;
     const { price } = priceOf(read, x);
     if (me && price > me.safeMax) continue;
-    const value = valueTo(read, x, role), surplus = value - price;
+    const value = valueTo(read, x, role, me), surplus = value - price;
     if (!best || surplus > best.surplus) best = { p: x, price, value, surplus };
   }
   return best;
 }
 
 // The advice for `me` (a team from readRoom, or null to just watch) on player `p`. `plan`: the
-// captain's plan ({ maxBid: { id: $ }, roleBudget: { role: $ }, targets: [id], avoid: [id] }).
+// captain's plan ({ maxBid: { id: $ }, roleBudget: { role: $ }, targets: [id], avoid: [id],
+// targetRoles: { id: [roles] }: the roles a target is wanted for; the advice prices them at the best
+// of those still open, else as usual).
 // { call: "bid" | "cheap" | "pass", max, fair, worth (to me), steal, role, fit, alt, reasons }.
 // verdict / walkAway / why repeat call / max / reasons for older callers.
 export function advise(read, p, me, plan = {}) {
   const id = String(p.account_id), m = priceOf(read, p);
-  const role = me ? bestRole(read, p, me.open) : (p.main[0] ?? null);
-  const fair = m.price, worth = me ? valueTo(read, p, role) : m.worth;
+  const want = (plan.targetRoles?.[id] ?? []).map(Number).filter((r) => me?.open.includes(r)).sort((a, b) => fitFor(p, b) - fitFor(p, a));
+  const role = me ? (want[0] ?? bestRole(read, p, me.open)) : (p.main[0] ?? null);
+  const fair = m.price, worth = me ? valueTo(read, p, role, me) : m.worth, scale = budgetScale(read, me);
   const target = (plan.targets ?? []).map(String).includes(id), avoid = (plan.avoid ?? []).map(String).includes(id);
   const own = plan.maxBid?.[id], planned = role != null ? plan.roleBudget?.[role] : null;
   const sc = role ? read.scarcity[role - 1] : null, tight = sc?.tight ?? 0;
@@ -347,7 +359,7 @@ export function advise(read, p, me, plan = {}) {
 
   // 1. Worth to me.
   reasons.push(me
-    ? `Worth ${usd(worth)} to you at Pos ${role}${fitFor(p, role) < 1 ? ` (rates it ${p.pos[role - 1]}/5)` : ""}. Should sell for about ${usd(fair)}.`
+    ? `Worth ${usd(worth)} to you at Pos ${role}${fitFor(p, role) < 1 ? ` (rates it ${p.pos[role - 1]}/5)` : ""}${Math.abs(scale - 1) >= 0.05 ? `, ${scale > 1 ? "up" : "down"} ${Math.round(Math.abs(scale - 1) * 100)}% for your ${usd(me.purse / me.left)} a slot (room: ${usd(read.money / read.slots)})` : ""}. Should sell for about ${usd(fair)}.`
     : `Should sell for about ${usd(fair)}; worth ${usd(worth)} on form.`);
   if (!me) return done(worth >= fair ? "bid" : "cheap", Math.max(fair, worth));
 
@@ -399,7 +411,7 @@ export function recommend(read, me, plan = {}, { per = 5, hide = [] } = {}) {
   const avoid = new Set((plan.avoid ?? []).map(String)), targets = new Set((plan.targets ?? []).map(String));
   return me.open.filter((r) => !hide.includes(r)).map((role) => {
     const list = read.pool.filter((p) => p.plays.includes(role) && !avoid.has(String(p.account_id))).map((p) => {
-      const m = priceOf(read, p), worth = valueTo(read, p, role);
+      const m = priceOf(read, p), worth = valueTo(read, p, role, me);
       return { p, price: m.price, worth, edge: worth - m.price, target: targets.has(String(p.account_id)), fits: m.price <= me.safeMax };
     }).filter((x) => x.fits)
       .sort((a, b) => b.target - a.target || b.edge - a.edge || b.p.eff - a.p.eff);

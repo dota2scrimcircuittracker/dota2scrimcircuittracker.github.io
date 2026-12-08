@@ -4,7 +4,7 @@
 import { esc, fmt, sortableTable } from "../core.js";
 import { advise, nominations, positionPool, inPositionPool, MMR_BANDS } from "../lib/mini-draft.js";
 import { createSim, advance, nominate, nominator, bid, finishLot, skipToMe, results, read, PERSONAS, CLOCK } from "../lib/mini-sim.js";
-import { money, signed, posCells, roleTag, scoutLink, scoutCard, getPlan, meter } from "./mini-room.js";
+import { money, signed, posCells, roleTag, scoutLink, scoutCard, getPlan, meter, isTarget, isAvoid, planMark, targetBadge, planPanel, onChange, withMySeat } from "./mini-room.js";
 
 const SPEEDS = [[1, "Normal"], [2, "Fast"], [4, "Blitz"]];
 const plain = (n) => String(n ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
@@ -13,13 +13,14 @@ let sim = null, loop = null, last = 0, speed = 1, paused = false, query = "", au
 let setup = { me: null, budget: null, seed: "", style: "mix" };
 // The position pool: count by main role or any role they play, by effective or listed MMR, and the
 // cell picked to filter Players left ({ pos, band }, either null).
-let pp = { by: "main", mmr: "eff", pos: null, band: null };
+let pp = { by: "main", mmr: "mmr", pos: null, band: null };
 let poolKey = "", poolSort = { key: "max", dir: "desc" }, poolFits = false;
 
 const myTeam = (r) => r.teams.find((t) => t.id === sim.me);
 const lotPlayer = (r) => (sim.lot ? ctx.players.get(sim.lot.account_id) ?? r.pool.find((p) => String(p.account_id) === sim.lot.account_id) : null);
 const capName = (r, id) => esc(r.teams.find((t) => t.id === id)?.name ?? "?");
-const plan = () => { const p = getPlan(); return { targets: p.targets, avoid: p.avoid, maxBid: p.maxBid }; };
+const plan = () => { const p = getPlan(); return { targets: p.targets, avoid: p.avoid, targetRoles: p.targetRoles, maxBid: p.maxBid }; };
+const planKey = () => { const p = getPlan(); return `${p.targets.join(",")}/${p.avoid.join(",")}/${JSON.stringify(p.maxBid)}/${JSON.stringify(p.targetRoles)}`; };
 const step = (bid) => (bid < 50 ? 1 : bid < 200 ? 5 : 10);
 
 // ---------- setup ----------
@@ -58,6 +59,7 @@ function start() {
   const seed = Number(setup.seed) || Math.floor(Math.random() * 1e6);
   const personas = setup.style === "mix" ? {} : Object.fromEntries(caps.map((c) => [c.id, setup.style]));
   sim = createSim({ captains: caps, me: me.id, players: ctx.players, seed, personas });
+  if (String(getPlan().me?.account_id) === String(me.account_id)) sim.room = withMySeat(sim.room); // seat me at the role set on My plan
   sim.plan = plan();
   auto = null; query = ""; paused = false; key = "";
   last = performance.now();
@@ -85,10 +87,11 @@ function frame() {
 function draw(force = false) {
   if (!root) return;
   if (!sim) { root.innerHTML = setupHtml(); return; }
-  const k = `${sim.done}|${sim.log.length}|${sim.lot?.account_id}|${sim.lot?.bids.length}|${auto}|${paused}|${speed}`;
+  const k = `${sim.done}|${sim.log.length}|${sim.lot?.account_id}|${sim.lot?.bids.length}|${auto}|${paused}|${speed}|${planKey()}`; // the plan: a target or avoid set mid-draft shows (and counts) at once
   const clock = root.querySelector("#pr-clock i");
   if (clock && sim.lot) clock.style.width = `${Math.max(0, Math.min(100, ((sim.lot.endsAt - sim.now) / CLOCK.open) * 100)).toFixed(1)}%`;
   if (!force && k === key) return;
+  if (k.split("|").pop() !== key.split("|").pop()) { sim.plan = { ...sim.plan, ...plan() }; if (sim.lot) { const r = read(sim), me = myTeam(r), p = r.pool.find((x) => String(x.account_id) === sim.lot.account_id); if (me.left && p) sim.lot.advice = advise(r, p, me, sim.plan); } }
   const lotChanged = key.split("|").slice(0, 3).join("|") !== k.split("|").slice(0, 3).join("|");
   key = k;
   if (sim.done) { clearInterval(loop); root.innerHTML = resultsHtml(); return; }
@@ -116,7 +119,7 @@ function drawPool(r, force) {
   const box = root.querySelector("#pr-pool");
   if (!box) return;
   const me = myTeam(r), myTurn = !sim.lot && nominator(sim, r) === sim.me;
-  const k = [r.pool.length, sim.lot?.account_id ?? "", me.open.join(""), me.purse, poolFits, myTurn, pp.by, pp.mmr, pp.pos, pp.band].join("|");
+  const k = [r.pool.length, sim.lot?.account_id ?? "", me.open.join(""), me.purse, poolFits, myTurn, pp.by, pp.mmr, pp.pos, pp.band, planKey()].join("|");
   if (!force && k === poolKey && box.firstChild) return;
   poolKey = k;
   set("#pr-pp-chip", pp.pos != null || pp.band != null ? `<button type="button" class="pp-chip" data-pp="clear" title="Show everyone">${ppLabel()} (${pp.by === "main" ? "main role" : "plays"}, ${pp.mmr === "eff" ? "eff. MMR" : "MMR"}) ✕</button>` : "");
@@ -128,8 +131,8 @@ function drawPool(r, force) {
   });
   sortableTable(box, [
     ["name", "Player", (v, x) => `${scoutLink(x)}${x.onBlock ? ` <span class="mr-sold pr-onblock">on the block</span>` : ""}`, "l"],
-    ["mmr", "MMR", fmt],
-    ["eff", "Eff. MMR", (v) => `<b>${fmt(v)}</b>`, "", "gold"],
+    ["mmr", "MMR", (v) => `<b>${fmt(v)}</b>`, "", "gold"],
+    ["eff", "Eff. MMR", fmt],
     ["role", "Plays", (v, x) => posCells(x), "l"],
     ["tierN", "League", (v, x) => (x.leagues?.[0] ? `<span class="rc-tier t-${x.tier ?? ""}">${x.tier ?? "–"}</span> <small class="mr-muted">${esc(x.leagues[0].season)} ${esc(x.leagues[0].division)}</small>` : "—"), "l"],
     ["pubN", "Pubs", (v, x) => (v ? `${v} · ${Math.round(x.pubWin * 100)}%${x.pubPos ? ` · Pos ${x.pubPos}` : ""}` : "—")],
@@ -138,7 +141,7 @@ function drawPool(r, force) {
     ["edge", "Value", (v) => (v == null ? "—" : `<span class="mr-edge ${v > 3 ? "up" : v < -3 ? "down" : ""}">${signed(v, "$")}</span>`)],
     // On my turn to put someone up, any player here can go up (at the opening bid in "Or anyone").
     ...(myTurn ? [["put", "", (v, x) => `<button type="button" class="primary pr-put" data-pick="${esc(x.account_id)}" title="Put ${esc(x.name ?? "them")} up (your opening bid is the amount in Or anyone, $1 if blank)">Put up</button>`]] : []),
-  ], rows, poolSort.key, { toolbar: true, dir: poolSort.dir, nullsLast: true, onSort: (key, dir) => (poolSort = { key, dir }), rowClass: (x) => (x.onBlock ? "pr-row-block" : "") });
+  ], rows, poolSort.key, { toolbar: true, dir: poolSort.dir, nullsLast: true, onSort: (key, dir) => (poolSort = { key, dir }), rowClass: (x) => [x.onBlock ? "pr-row-block" : "", { target: "mr-row-target", avoid: "mr-row-avoid" }[planMark(x.account_id)] ?? ""].join(" ").trim() });
 }
 // Unchanged regions are left alone, so a click never lands on a button that was just replaced.
 const set = (sel, html) => { const el = root.querySelector(sel); if (el && el._html !== html) { el.innerHTML = html; el._html = html; } };
@@ -169,12 +172,13 @@ function blockHtml(r) {
     if (nominator(sim, r) !== sim.me) return `<section class="mr-box mr-block empty"><h3>On the block</h3><p class="mr-big">Next player coming up…</p></section>`;
     return `<section class="mr-box mr-block pr-nom"><h3>Your turn: put a player up</h3>
       <p class="mr-muted">Putting someone up is your opening bid. The advisor's picks (or anyone from Players left below):</p>
-      <ol class="pr-noms">${noms(r, me).map((n) => `<li><div>${scoutLink(n.p)} <span class="mr-muted">${fmt(n.p.mmr)} · ${n.p.plays.map((q) => `Pos ${q}`).join("/")}</span><p class="mr-muted">${n.kind === "drain" ? "To make them spend. " : ""}${esc(n.why)}</p></div><button type="button" class="primary" data-nom="${esc(n.p.account_id)}:${n.open}">Put up at ${money(n.open)}</button></li>`).join("") || `<li class="mr-muted">No suggestion: pick anyone below.</li>`}</ol></section>`;
+      <ol class="pr-noms">${noms(r, me).map((n) => `<li class="${planMark(n.p.account_id)}"><div>${scoutLink(n.p)} <span class="mr-muted">${fmt(n.p.mmr)} · ${n.p.plays.map((q) => `Pos ${q}`).join("/")}</span><p class="mr-muted">${n.kind === "drain" ? "To make them spend. " : ""}${esc(n.why)}</p></div><button type="button" class="primary" data-nom="${esc(n.p.account_id)}:${n.open}">Put up at ${money(n.open)}</button></li>`).join("") || `<li class="mr-muted">No suggestion: pick anyone below.</li>`}</ol></section>`;
   }
   const lot = sim.lot, a = lot.advice ?? advise(r, p, me, sim.plan), lead = lot.leader === sim.me;
   const over = !lead && lot.bid >= a.max && a.call !== "pass";
   const call = a.call === "pass" ? "Pass" : a.call === "cheap" ? `Only a bargain: up to <b>${money(a.max)}</b>` : `Bid up to <b>${money(a.max)}</b>`;
-  return `<section class="mr-box mr-block live">
+  return `<section class="mr-box mr-block live${isTarget(p.account_id) ? " mr-tgt" : isAvoid(p.account_id) ? " mr-avd" : ""}">
+    ${targetBadge(p.account_id)}
     <div class="mr-block-head"><div><small>On the block</small><h3>${scoutLink(p)}</h3>
       <p class="mr-muted">${fmt(p.mmr)} MMR${p.bonus ? ` · plays like ${fmt(p.eff)} (${signed(p.bonus)} league form)` : ""} · ${posCells(p)}</p></div>
 </div>
@@ -226,6 +230,7 @@ function sideHtml(r) {
   return `<section class="mr-box mr-me pr-me"><div class="pr-me-head"><h3>${esc(me.name)}</h3><div class="pr-me-need"><small>Need</small>${me.open.map((q) => roleTag(q)).join("") || `<span class="mr-muted">${me.left ? "any" : "nothing"}</span>`}</div></div>${meter(me.purse, spent)}
       <ol class="mr-roster" title="${esc(help)}">${me.roster.map((p, i) => `<li>${i ? "<span></span>" : `<span class="mr-cap">C</span>`}${p.name ? scoutLink(p) : "—"}${seatBtns(me, p)}<span>${i ? money(p.price) : ""}</span></li>`).join("")}</ol>
       ${me.left ? `<p class="mr-muted pr-me-open">${me.left} open slot${me.left === 1 ? "" : "s"} · ${money(me.purse)} to spend</p>` : ""}</section>
+    ${planPanel(r, me, sim.lot?.account_id, { attr: "pick", ok: !sim.lot && nominator(sim, r) === sim.me && me.left > 0, why: "Not your turn to put someone up" })}
     ${capsHtml(r)}`;
 }
 
@@ -239,7 +244,7 @@ function positionPoolHtml(r, me) {
   const tight = (x) => (x.perTeam == null ? "" : x.perTeam < 1.5 ? "bad" : x.perTeam < 2.5 ? "warn" : "ok");
   return `<section class="mr-box pp-box"><h3>Position pool</h3>
     <div class="mr-row pp-opts"><span class="mr-segs">${seg("by", "main", "Main role", "Each player counts at the positions they rate highest")}${seg("by", "plays", "Any they play", "Each player counts at every position they rate 4 or 5")}</span>
-      <span class="mr-segs">${seg("mmr", "eff", "Eff. MMR", "MMR plus league form")}${seg("mmr", "mmr", "MMR", "MMR as signed up")}</span></div>
+      <span class="mr-segs">${seg("mmr", "mmr", "MMR", "MMR as signed up")}${seg("mmr", "eff", "Eff. MMR", "MMR plus league form")}</span></div>
     <table class="pp-table" title="Click a number to list just those players in Players left"><thead><tr><th></th>${MMR_BANDS.map(([, l], i) => `<th><button type="button" class="pp-head ${pick(null, i) ? "on" : ""}" data-pp=":${i}">${l}</button></th>`).join("")}<th title="Players left who count here, and their share of the pool">Left</th><th title="Teams still to fill this position, and players left for each">Need</th></tr></thead>
     <tbody>${rows.map((x) => `<tr class="${me.open.includes(x.pos) ? "mine" : ""}"><th><button type="button" class="pp-head ${pick(x.pos, null) ? "on" : ""}" data-pp="${x.pos}:" title="${me.open.includes(x.pos) ? "You still need this. " : ""}Best left: ${esc(x.top?.name ?? "nobody")}${x.top ? ` (${fmt(x.top[pp.mmr])})` : ""}">${roleTag(x.pos)}</button></th>${MMR_BANDS.map((_, i) => cell(x, i)).join("")}
       <td class="pp-left"><b>${x.n}</b> <small>${Math.round(x.pct * 100)}%</small><i style="width:${Math.round(x.pct * 100)}%"></i></td>
@@ -291,6 +296,7 @@ function resultsHtml() {
 export function mountPractice(el, c, isShown) {
   root = el; ctx = c; shown = isShown ?? shown;
   draw(true);
+  onChange(() => { if (sim) draw(); }); // a target or avoid set mid-draft, even while paused
   el.addEventListener("change", (e) => {
     const t = e.target;
     if (t.id === "pr-me") { setup.me = t.value; setup.budget = null; draw(true); }

@@ -94,6 +94,15 @@ export function miniShape(signups, batch = 20) {
   return { accepted: groups * batch, waiting: signups - groups * batch, teams: groups * 4, groups, playoffTeams: groups * 2 };
 }
 
+// The confirmed players: sign-ups in whole batches. The latest sign-ups past the last full batch wait
+// (never a named captain). Fav, 2026-12-05: 102 signed, the last 2 dropped for an even 100.
+// `players`: the sign-ups (removed accounts already left out). -> { list, late: Set(account_id), shape }
+export function confirmedSignups(players, batch = 20) {
+  const shape = miniShape(players.length, batch);
+  const late = new Set(shape.groups ? players.filter((p) => !p.named).sort((a, b) => (Date.parse(b.signed) || 0) - (Date.parse(a.signed) || 0)).slice(0, shape.waiting).map((p) => p.account_id) : []);
+  return { list: players.filter((p) => !late.has(p.account_id)), late, shape };
+}
+
 // Where `x` sits among `xs` (which includes it): the share of the others below it, ties
 // counting half, 0-100. Null for no value or fewer than 2 values.
 export function percentile(x, xs) {

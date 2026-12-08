@@ -5,7 +5,7 @@ import { MINIS } from "../public/lib/minis.js";
 import { fitLine } from "../public/lib/auction.js";
 import {
   mainRoles, playsRoles, refusesRoles, formBonus, scout, market, budgetCurve, estimateBudgets, seat, openRoles,
-  fromFeed, manualRoom, manualStep, readRoom, rivals, bidRange, recommend, splitBudget, FORM,
+  fromFeed, manualRoom, manualStep, readRoom, rivals, bidRange, recommend, splitBudget, FORM, budgetScale, advise,
 } from "../public/lib/mini-draft.js";
 
 const json = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), "utf8"));
@@ -128,6 +128,22 @@ test("manualStep: sales come off the purse, a player sells once, undo puts it ba
   r = manualStep(r, { type: "undo" });
   assert.equal(r.captains[0].purse, 600);
   assert.equal(r.sales.length, 0);
+});
+
+test("worth to you follows your money per slot, but form still counts", () => {
+  const r = readRoom(manualRoom(caps, 2), players);
+  const p = players.get("b");
+  const avg = r.money / r.slots;
+  const team = (perSlot) => ({ ...r.teams[0], purse: perSlot * 2, left: 2 });
+  assert.equal(budgetScale(r, null), 1);
+  assert.equal(budgetScale(r, team(avg * 2)), 1.5);
+  assert.equal(budgetScale(r, team(avg / 2)), 0.75);
+  assert.equal(budgetScale(r, team(avg * 10)), 1.5); // capped
+  const rich = advise(r, p, team(avg * 2)), poor = advise(r, p, team(avg / 2)), even = advise(r, p, team(avg));
+  assert.ok(rich.worth > even.worth && even.worth > poor.worth);
+  assert.ok(poor.worth >= even.worth * 0.74); // half the worth stays put
+  assert.match(rich.reasons[0], /up 50% for your/);
+  assert.doesNotMatch(even.reasons[0], /for your/);
 });
 
 test("readRoom, bidRange, rivals, recommend: a captain's view mid-draft", () => {

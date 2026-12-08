@@ -76,6 +76,10 @@ test("advisor: the most to pay is worth minus the next best deal, capped by safe
   assert.match(a.reasons[0], /^Worth \$\d+ to you at Pos \d/);
   assert.equal(advise(r, p, me, { maxBid: { [p.account_id]: 12 } }).max, 12);
   assert.equal(advise(r, p, me, { avoid: [p.account_id] }).call, "pass");
+  // A target wanted for a role: priced at that role while it's open, else as usual.
+  const other = me.open.find((q) => q !== a.role);
+  assert.equal(advise(r, p, me, { targets: [p.account_id], targetRoles: { [p.account_id]: [other] } }).role, other);
+  assert.equal(advise(r, p, me, { targets: [p.account_id], targetRoles: { [p.account_id]: [9] } }).role, a.role);
   const buys = bestBuys(r, me);
   assert.ok(buys.every((x, i) => !i || buys[i - 1].surplus >= x.surplus));
   assert.ok(nominations(r, me).length <= 3);

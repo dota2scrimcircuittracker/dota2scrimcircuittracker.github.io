@@ -64,7 +64,7 @@ const spentOf = (t) => (t.buys ?? []).reduce((x, b) => x + (b.price ?? 0), 0);
 
 // ---------- the plan (localStorage) ----------
 
-const blankPlan = () => ({ me: null, budget: null, priority: {}, roleBudget: {}, targets: [], avoid: [], maxBid: {}, hide: [], notes: "" });
+const blankPlan = () => ({ me: null, myRole: null, budget: null, priority: {}, roleBudget: {}, targets: [], avoid: [], targetRoles: {}, maxBid: {}, hide: [], notes: "" });
 let plan = (() => { try { return { ...blankPlan(), ...JSON.parse(localStorage.getItem(PLAN_KEY) ?? "{}") }; } catch { return blankPlan(); } })();
 const listeners = new Set();
 export const onChange = (f) => (listeners.add(f), () => listeners.delete(f));
@@ -80,7 +80,81 @@ export function toggleList(list, id) {
   id = String(id);
   const other = list === "targets" ? "avoid" : "targets";
   const on = plan[list].includes(id);
-  setPlan({ [list]: on ? plan[list].filter((x) => x !== id) : [...plan[list], id], [other]: plan[other].filter((x) => x !== id) });
+  const targetRoles = { ...plan.targetRoles };
+  if (list === "targets" ? on : true) delete targetRoles[id]; // off Targets: the roles go with them
+  setPlan({ [list]: on ? plan[list].filter((x) => x !== id) : [...plan[list], id], [other]: plan[other].filter((x) => x !== id), targetRoles });
+}
+// The roles a target is wanted for: toggle one. None picked: the advisor chooses as usual.
+export function toggleTargetRole(id, r) {
+  id = String(id);
+  const now = plan.targetRoles[id] ?? [], next = now.includes(r) ? now.filter((x) => x !== r) : [...now, r].sort();
+  const targetRoles = { ...plan.targetRoles };
+  if (next.length) targetRoles[id] = next; else delete targetRoles[id];
+  setPlan({ targetRoles });
+}
+const wantedFor = (id) => plan.targetRoles[String(id)] ?? [];
+// Pos 1-5 toggles for a target's roles; the ones they play are bright, the rest faded.
+const roleToggles = (p) => `<span class="mr-troles" title="Which roles you want them for">${ROLES.map((r) => `<button type="button" class="mr-role r${r} ${wantedFor(p.account_id).includes(r) ? "on" : ""} ${p.plays.includes(r) ? "" : "off"}" data-trole="${esc(String(p.account_id))}:${r}" title="Pos ${r}${p.plays.includes(r) ? "" : " (not one they play)"}">${r}</button>`).join("")}</span>`;
+// A player on My plan's Targets: the War room and Practice mark them loudly wherever they come up.
+export const isTarget = (id) => plan.targets.includes(String(id));
+export const isAvoid = (id) => plan.avoid.includes(String(id));
+// "target" / "avoid" / "": a row class for the player's list.
+export const planMark = (id) => (isTarget(id) ? "target" : isAvoid(id) ? "avoid" : "");
+// Target and Avoid toggles for one player: one list at a time, so a click swaps them over. Any
+// [data-tgl] button anywhere on the page works (one listener below).
+export const listBtns = (id) => {
+  const t = isTarget(id), a = isAvoid(id), k = esc(String(id));
+  return `<span class="mr-tgl"><button type="button" class="${t ? "on-tgt" : ""}" data-tgl="targets:${k}" title="${t ? "Remove from Targets" : "Add to Targets"}">${t ? "★" : "☆"} Target</button>${t ? "" : `<button type="button" class="${a ? "on-avd" : ""}" data-tgl="avoid:${k}" title="${a ? "Remove from Avoid" : "Add to Avoid"}">✕ Avoid</button>`}</span>`;
+};
+if (typeof document !== "undefined") document.addEventListener("click", (e) => {
+  const r = e.target.closest?.("[data-trole]");
+  if (r) { const [id, role] = r.dataset.trole.split(":"); toggleTargetRole(id, +role); return; }
+  const b = e.target.closest?.("[data-tgl]");
+  if (!b) return;
+  const [kind, id] = b.dataset.tgl.split(":");
+  toggleList(kind, id);
+});
+// The banner over a player on the block: target or avoid, with the swap buttons either way.
+export const targetBadge = (id) => {
+  const t = isTarget(id), a = isAvoid(id), max = plan.maxBid[String(id)];
+  return `<div class="mr-tgt-row">${t ? `<span class="mr-tgt-badge">★ Your target${wantedFor(id).length ? ` · for Pos ${wantedFor(id).join("/")}` : ""}${max != null ? ` · your max ${money(max)}` : ""}</span>` : a ? `<span class="mr-avd-badge">✕ On your avoid list</span>` : ""}${listBtns(id)}</div>`;
+};
+
+// My plan, compact, beside Practice and the War room: what each open role has, the targets (still
+// there, on the block, or who got them for what), the avoids, the notes. `team`: my team in that room
+// (null if I'm not in it); `lot`: account id on the block. `put`: { attr, ok, why } to put a target up
+// from here (attr: the room's own put-up button attribute, ok: whether it's my turn), null where I can't.
+export function planPanel(read, team, lot, put = null) {
+  const purse = team ? team.purse : myBudget(read).purse, roles = team ? team.open : myBudget(read).roles;
+  const split = roleBudgets(purse, roles);
+  const status = (id) => {
+    const s = read.sold.get(id);
+    if (String(lot ?? "") === id) return `<span class="mr-pl-st block">on the block</span>`;
+    if (s) { const by = read.teams.find((t) => t.id === s.captain); const mine = team && by?.id === team.id; return `<span class="mr-pl-st ${mine ? "mine" : "gone"}">${mine ? "yours" : esc(by?.name ?? "sold")} · ${money(s.price)}</span>`; }
+    const m = read.prices.get(id);
+    return `<span class="mr-pl-st">${m ? `~${money(m.price)}` : ""}${plan.maxBid[id] != null ? ` · max ${money(plan.maxBid[id])}` : ""}</span>`;
+  };
+  const row = (id) => {
+    const p = ctx.players.get(id) ?? read.pool.find((x) => String(x.account_id) === id);
+    if (!p) return "";
+    const s = read.sold.get(id);
+    const onBlock = String(lot ?? "") === id;
+    // A target: put them up (when it's my turn) instead of the Avoid toggle; an avoid keeps both toggles.
+    const btns = isTarget(id)
+      ? `<span class="mr-tgl"><button type="button" class="on-tgt" data-tgl="targets:${esc(id)}" title="Remove from Targets">★ Target</button>${put && !s && !onBlock ? `<button type="button" class="mr-put" data-${put.attr}="${esc(id)}" ${put.ok ? "" : `disabled title="${esc(put.why ?? "")}"`}>Put up</button>` : ""}</span>`
+      : listBtns(id);
+    const roles = isTarget(id) && wantedFor(id).length ? `${fmt(p.mmr)} · for ${wantedFor(id).map((r) => roleTag(r)).join("")}` : `${fmt(p.mmr)} · ${p.plays.join("/")}`;
+    return `<li class="${s ? "gone" : onBlock ? "block" : ""}">${scoutLink(p)}<small class="mr-muted">${roles}</small>${status(id)}${btns}</li>`;
+  };
+  const left = (ids) => ids.filter((id) => !read.sold.has(id)).length;
+  const pri = { high: "big", low: "cheap", skip: "have it" };
+  return `<section class="mr-box mr-planbox"><h3>My plan</h3>
+    ${roles.length && purse ? `<div class="mr-pl-roles">${roles.map((r) => `<span>${roleTag(r)}<b>${money(split[r] ?? 0)}</b>${pri[plan.priority[r]] ? `<small>${pri[plan.priority[r]]}</small>` : ""}</span>`).join("")}</div>` : ""}
+    <h4>Targets <small>${left(plan.targets)} of ${plan.targets.length} left</small></h4>
+    <ul class="mr-pl-list">${plan.targets.map(row).join("") || `<li class="mr-muted">None. Star players on My plan or from their profile.</li>`}</ul>
+    ${plan.avoid.length ? `<h4>Avoid <small>${plan.avoid.length}</small></h4><ul class="mr-pl-list avoid">${plan.avoid.map(row).join("")}</ul>` : ""}
+    ${plan.notes.trim() ? `<h4>Notes</h4><p class="mr-pl-notes">${esc(plan.notes)}</p>` : ""}
+  </section>`;
 }
 export function setMaxBid(id, v) {
   const maxBid = { ...plan.maxBid };
@@ -98,9 +172,21 @@ const saveRoom = () => { try { localStorage.setItem(ROOM_KEY, JSON.stringify({ a
 
 // The room in use: live, else manual, else the guess.
 export function currentRoom() {
-  if (feed.room && feed.status !== "down") return feed.room;
-  if (manual) return manual;
-  return ctx ? manualRoom(ctx.guessCaptains, SLOTS) : null;
+  if (feed.room && feed.status !== "down") return withMySeat(feed.room);
+  if (manual) return withMySeat(manual);
+  return ctx ? withMySeat(manualRoom(ctx.guessCaptains, SLOTS)) : null;
+}
+// The role I set on My plan seats me there, unless the room already seats me by hand. A copy: the
+// room itself is left alone.
+export function withMySeat(room) {
+  const id = plan.me?.account_id ? String(plan.me.account_id) : null;
+  if (!room || !id || !plan.myRole || room.seats?.[id]) return room;
+  return { ...room, seats: { ...(room.seats ?? {}), [id]: plan.myRole } };
+}
+// The role I play: the one set on My plan, else my main role.
+export function myRole() {
+  if (!plan.me) return null;
+  return plan.myRole ?? ctx.players.get(String(plan.me.account_id))?.main?.[0] ?? null;
 }
 export const roomSource = () => (feed.room && feed.status !== "down" ? "live" : manual ? "manual" : "guess");
 export const feedStatus = () => ({ ...feed });
@@ -157,7 +243,8 @@ export function myBudget(read) {
   if (me) return { purse: me.purse, roles: me.open, me };
   const self = plan.me ? ctx.players.get(String(plan.me.account_id)) : null;
   const purse = plan.budget ?? (self ? ctx.budgetFor(self.mmr) : null);
-  return { purse, roles: ROLES.filter((r) => !(self?.main ?? []).slice(0, 1).includes(r)), me: null };
+  const mine = plan.myRole ?? self?.main?.[0];
+  return { purse, roles: ROLES.filter((r) => r !== mine), me: null };
 }
 // Me as the room sees me: my team once I'm in it, else a stand-in with my purse and roles. With the
 // plan the room should use (role budgets filled in from the split). Null when just watching.
@@ -212,12 +299,13 @@ export function planHtml(read) {
     const gone = read.sold.get(id);
     return `<li class="${gone ? "gone" : ""}">${scoutLink(p)}<span class="mr-muted">${fmt(p.mmr)} · ${p.plays.map((r) => `Pos ${r}`).join("/")}</span>
       <span class="mr-muted">${gone ? `sold ${money(gone.price)}` : `~${money(m.price)}`}</span>
-      ${kind === "targets" ? `<label class="mr-money sm"><span>max $</span><input type="number" min="0" step="1" inputmode="numeric" data-max="${esc(id)}" value="${plan.maxBid[id] ?? ""}" placeholder="—"></label>` : ""}
+      ${kind === "targets" ? `${roleToggles(p)}<label class="mr-money sm"><span>max $</span><input type="number" min="0" step="1" inputmode="numeric" data-max="${esc(id)}" value="${plan.maxBid[id] ?? ""}" placeholder="—"></label>` : `<button type="button" class="link-btn" data-tgl="targets:${esc(id)}" title="Move to Targets">→ Target</button>`}
       <button type="button" class="link-btn" data-unlist="${kind}:${esc(id)}" aria-label="Remove">✕</button></li>`;
   };
   return `<div class="mr-plan">
     <section class="mr-box"><h3>Who are you?</h3>
       <div class="mr-row">${meSel}
+        ${plan.me ? `<div class="mr-segs mr-myrole" role="group" aria-label="Your role">${ROLES.map((r) => `<button type="button" class="mr-seg ${myRole() === r ? "on" : ""}" data-myrole="${r}" title="${ROLE_NAMES[r - 1]}">Pos ${r}</button>`).join("")}</div>` : ""}
         <label class="mr-money"><span>Budget $</span><input type="number" id="mr-budget" min="0" step="1" inputmode="numeric" value="${purse ?? ""}" ${me ? "disabled title=\"From the auction\"" : ""}></label></div>
       <p class="mr-muted">${me ? `In the room: ${money(me.purse)} left, ${me.left} buy${me.left === 1 ? "" : "s"} to make.` : plan.me ? (plan.budget != null ? "Your own budget figure." : "Budget estimated from your MMR until the auction shows the real one.") : ""}</p>
     </section>
@@ -226,12 +314,29 @@ export function planHtml(read) {
       <div class="mr-plan-roles">${roleRows}</div>
     </section>
     <section class="mr-box"><h3>Targets <small>${plan.targets.length}</small></h3>
+            ${planSearch(read, "targets")}
             <ul class="mr-list">${plan.targets.map((id) => listRow(id, "targets")).join("") || `<li class="mr-muted">None yet.</li>`}</ul></section>
     <section class="mr-box"><h3>Avoid <small>${plan.avoid.length}</small></h3>
+            ${planSearch(read, "avoid")}
             <ul class="mr-list">${plan.avoid.map((id) => listRow(id, "avoid")).join("") || `<li class="mr-muted">None.</li>`}</ul></section>
     <section class="mr-box mr-wide"><h3>Notes</h3><textarea id="mr-notes" rows="4" placeholder="Anything to remember on the night">${esc(plan.notes)}</textarea>
       <div class="mr-row"><button type="button" id="mr-export">Save plan to a file</button><label class="mr-file"><input type="file" id="mr-import" accept="application/json"> Load a plan</label><button type="button" class="danger" id="mr-clear">Clear plan</button></div></section>
   </div>`;
+}
+
+// My plan's searches, one over Targets and one over Avoid: players still to be bought (never a captain
+// or yourself), each with that list's button. One list at a time, so adding someone moves them over.
+const planQuery = { targets: "", avoid: "" };
+const planSearch = (read, kind) => `<div class="mr-picker"><input type="search" id="mr-plan-find-${kind}" data-plan-find="${kind}" placeholder="Find a player to ${kind === "targets" ? "target" : "avoid"}" autocomplete="off" value="${esc(planQuery[kind])}"><div id="mr-plan-find-${kind}-list" class="mr-find-list mr-plan-find">${planFind(read, kind)}</div></div>`;
+function planFind(read, kind) {
+  if (!planQuery[kind].trim()) return "";
+  const q = plain(planQuery[kind]), self = String(plan.me?.account_id ?? ""), other = kind === "targets" ? "avoid" : "targets";
+  return read.pool.filter((p) => plain(p.name).includes(q) && String(p.account_id) !== self).slice(0, 8).map((p) => {
+    const id = String(p.account_id), on = plan[kind].includes(id), there = plan[other].includes(id);
+    const label = kind === "targets" ? (on ? "★ Target" : "☆ Target") : on ? "✕ Avoiding" : "✕ Avoid";
+    return `<div class="mr-plan-hit${on ? ` ${kind === "targets" ? "target" : "avoid"}` : ""}"><span>${scoutLink(p)} <small>${fmt(p.mmr)} · ${p.plays.map((r) => `Pos ${r}`).join("/")}${there ? ` · on ${other === "targets" ? "Targets" : "Avoid"}` : ""}</small></span>
+      <button type="button" class="${on ? (kind === "targets" ? "primary" : "danger") : ""}" data-plan-list="${kind}:${esc(id)}">${label}</button></div>`;
+  }).join("") || `<p class="mr-muted">Nobody left by that name.</p>`;
 }
 
 export function wirePlan(root, rerender) {
@@ -240,12 +345,19 @@ export function wirePlan(root, rerender) {
     if (t.id === "mr-me") {
       const v = t.value, self = v.startsWith("name:") ? null : ctx.players.get(v);
       const cap = currentRoom()?.captains.find((c) => (c.account_id ?? `name:${c.name}`) === v);
-      setPlan({ me: v ? { account_id: self ? String(self.account_id) : cap?.account_id ?? null, name: self?.name ?? cap?.name ?? v.slice(5) } : null, budget: null, roleBudget: {} });
+      setPlan({ me: v ? { account_id: self ? String(self.account_id) : cap?.account_id ?? null, name: self?.name ?? cap?.name ?? v.slice(5) } : null, myRole: null, budget: null, roleBudget: {} });
     }
     if (t.id === "mr-budget") setPlan({ budget: t.value === "" ? null : Math.max(0, Math.round(+t.value)), roleBudget: {} });
     if (t.dataset.roleBudget) { const r = +t.dataset.roleBudget; const rb = { ...plan.roleBudget }; if (t.value === "") delete rb[r]; else rb[r] = Math.max(0, Math.round(+t.value)); setPlan({ roleBudget: rb }); }
     if (t.dataset.max) setMaxBid(t.dataset.max, t.value);
     if (t.id === "mr-import" && t.files?.[0]) t.files[0].text().then((s) => { try { const p = JSON.parse(s); setPlan({ ...blankPlan(), ...p }); } catch { alert("That file isn't a saved plan."); } });
+  });
+  root.addEventListener("input", (e) => {
+    const kind = e.target.dataset.planFind;
+    if (!kind) return;
+    planQuery[kind] = e.target.value;
+    const box = root.querySelector(`#mr-plan-find-${kind}-list`);
+    if (box) box.innerHTML = planFind(readRoom(currentRoom(), ctx.players), kind);
   });
   root.addEventListener("input", (e) => { if (e.target.id === "mr-notes") { plan.notes = e.target.value; try { localStorage.setItem(PLAN_KEY, JSON.stringify(plan)); } catch {} } });
   root.addEventListener("click", (e) => {
@@ -254,6 +366,13 @@ export function wirePlan(root, rerender) {
     if (b.dataset.pri) { const [r, k] = b.dataset.pri.split(":"); const rb = { ...plan.roleBudget }; delete rb[r]; setPlan({ priority: { ...plan.priority, [r]: k }, roleBudget: rb }); }
     if (b.dataset.roleAuto) { const rb = { ...plan.roleBudget }; delete rb[b.dataset.roleAuto]; setPlan({ roleBudget: rb }); }
     if (b.dataset.unlist) { const [kind, id] = b.dataset.unlist.split(":"); toggleList(kind, id); }
+    if (b.dataset.planList) {
+      const [kind, id] = b.dataset.planList.split(":");
+      toggleList(kind, id);
+      const box = root.querySelector(`#mr-plan-find-${kind}`); // the plan redraws: keep typing where you were
+      if (box) { box.focus(); box.setSelectionRange(box.value.length, box.value.length); }
+    }
+    if (b.dataset.myrole) setPlan({ myRole: +b.dataset.myrole, roleBudget: {} });
     if (b.id === "mr-export") {
       const url = URL.createObjectURL(new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" }));
       Object.assign(document.createElement("a"), { href: url, download: `${NEXT_MINI.key}-draft-plan.json` }).click();
@@ -307,7 +426,8 @@ function blockHtml(read, me) {
   const over = open.bid != null && b.verdict !== "pass" && open.bid > b.walkAway;
   const sale = src !== "live" ? `<form class="mr-sale" id="mr-sale"><b>Sold to</b><select name="captain" required><option value="">Captain…</option>${read.teams.filter((t) => t.left).map((t) => `<option value="${t.id}">${esc(t.name)} · ${money(t.purse)}</option>`).join("")}</select>
       <label class="mr-money"><span>$</span><input name="price" type="number" min="0" step="1" inputmode="numeric" required></label><button type="submit" class="primary">Sold</button></form>` : "";
-  return `<section class="mr-block mr-box ${src === "live" ? "live" : ""}">
+  return `<section class="mr-block mr-box ${src === "live" ? "live" : ""}${isTarget(p.account_id) ? " mr-tgt" : isAvoid(p.account_id) ? " mr-avd" : ""}">
+    ${targetBadge(p.account_id)}
     <div class="mr-block-head"><div><small>On the block</small><h3>${scoutLink(p)}</h3>
       <p class="mr-muted">${fmt(p.mmr)} MMR${p.bonus ? ` · plays like ${fmt(p.eff)} (${signed(p.bonus)} league form)` : ""} · ${posCells(p)}</p></div>
       ${open.bid != null ? `<div class="mr-bid"><small>Top bid${open.all_in ? " · all in" : ""}</small><b>${money(open.bid)}</b><span>${leader ? esc(leader.name) : ""}${mine ? " (you)" : ""}</span></div>` : ""}</div>
@@ -325,7 +445,7 @@ let blockQuery = "";
 function findList(read) {
   if (!blockQuery.trim()) return "";
   const q = plain(blockQuery);
-  return read.pool.filter((p) => plain(p.name).includes(q)).slice(0, 8).map((p) => `<button type="button" data-put="${esc(p.account_id)}">${esc(p.name)} <small>${fmt(p.mmr)} · ${p.plays.map((r) => `Pos ${r}`).join("/")}</small></button>`).join("") || `<p class="mr-muted">Nobody left by that name.</p>`;
+  return read.pool.filter((p) => plain(p.name).includes(q)).slice(0, 8).map((p) => `<button type="button" data-put="${esc(p.account_id)}" class="${planMark(p.account_id)}">${isTarget(p.account_id) ? "★ " : isAvoid(p.account_id) ? "✕ " : ""}${esc(p.name)} <small>${fmt(p.mmr)} · ${p.plays.map((r) => `Pos ${r}`).join("/")}</small></button>`).join("") || `<p class="mr-muted">Nobody left by that name.</p>`;
 }
 
 function teamHtml(read, me) {
@@ -396,7 +516,7 @@ export function roomHtml(read) {
   return `${bar}
     <div class="mr-room">
       <div class="mr-room-main">${blockHtml(read, me)}${recsHtml(read, me)}</div>
-      <div class="mr-room-side">${teamHtml(read, me)}</div>
+      <div class="mr-room-side">${teamHtml(read, me)}${plan.me || plan.targets.length || plan.avoid.length ? planPanel(read, me, currentRoom()?.open?.account_id, src === "live" ? null : { attr: "put", ok: !currentRoom()?.open, why: "Someone's on the block" }) : ""}</div>
     </div>
     ${poolHtml(read)}
     ${boardHtml(read, me)}`;

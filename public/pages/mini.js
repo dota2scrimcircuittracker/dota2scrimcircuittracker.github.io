@@ -8,7 +8,7 @@
 // mini-scout.js), past captains' budgets data/mini-captains.json. Numbers: lib/mini-draft.js.
 // After the draft the mini joins MINIS and gets league pages like the past ones; this page then goes.
 import { app, esc, fmt, setTitle, sortableTable, SOURCES, playerTabs, wirePlayerTabs } from "../core.js";
-import { MINIS, NEXT_MINI, miniShort, miniShape } from "../lib/minis.js";
+import { MINIS, NEXT_MINI, miniShort, confirmedSignups } from "../lib/minis.js";
 import { isRemovedAccount } from "../lib/removed-accounts.js";
 import { info } from "../lib/glossary.js";
 import { scout, budgetCurve, budgetFor, estimateBudgets, readRoom, ROLES, ROLE_NAMES, SLOTS, FORM } from "../lib/mini-draft.js";
@@ -21,6 +21,16 @@ import { mountPractice } from "../parts/mini-practice.js";
 // An Eastern date-time from lib/minis.js, in the visitor's own time zone.
 const at = (iso) => new Date(iso).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" });
 const PAST = new Map(MINIS.map((m) => [m.key, m]));
+
+// Where a sale ranked in its mini, e.g. "12th priciest of 80". price_pct is a mid-rank percentile over
+// that mini's sold players (players minus captains), so the rank is rebuilt from it.
+let HIST_MINIS = new Map();
+function priceRank(e) {
+  const m = HIST_MINIS.get(e.mini);
+  if (e.price_pct == null || !m) return "";
+  const n = m.players - m.teams, rank = n - Math.round((e.price_pct * (n - 1)) / 100);
+  return ` <small class="mr-muted">${ordinal(rank)} priciest of ${n}</small>`;
+}
 const getJson = async (f) => { const r = await fetch(`data/${f}`, { cache: "no-cache" }); return r.ok ? r.json() : null; };
 const ordinal = (n) => `${n}${[, "st", "nd", "rd"][n % 100 >> 3 ^ 1 && n % 10] || "th"}`;
 const edgeCls = (v) => (v > 3 ? "up" : v < -3 ? "down" : "");
@@ -32,16 +42,13 @@ const until = (t, now = Date.now()) => {
 
 export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
   setTitle(mini.name);
-  const [signups, history, scoutData, past, pubData] = await Promise.all(["winter-mini-signups.json", "mini-history.json", "mini-scout.json", "mini-captains.json", "mini-pubs.json"].map(getJson));
+  const [signups, history, scoutData, past, pubData] = await Promise.all(["winter-mini-signups.json", "mini-history.json", "mini-scout.json", "mini-captains.json", "mini-pubs.json"].map(getJson)); HIST_MINIS = new Map((history?.minis ?? []).map((m) => [m.key, m]));
   if (!new RegExp(`^#/(${mini.key}|winter-mini)(/|$)`).test(location.hash)) return; // moved on while loading
 
   // ---- everyone, scouted ----
   const everyone = (signups?.players ?? []).filter((p) => !isRemovedAccount(p.account_id)); // the sync skips them too; this covers an older file
-  // Players come in whole batches of 20: the latest sign-ups past the last full batch wait, so they're left out of the
-  // draft (never a named captain). Fav, 2026-12-05: 102 signed, the last 2 dropped for an even 100.
-  const shape = miniShape(everyone.length, mini.batch);
-  const late = new Set(shape.groups ? everyone.filter((p) => !p.named).sort((a, b) => (Date.parse(b.signed) || 0) - (Date.parse(a.signed) || 0)).slice(0, shape.waiting).map((p) => p.account_id) : []);
-  const list = everyone.filter((p) => !late.has(p.account_id));
+  // Players come in whole batches of 20: the latest sign-ups past the last full batch wait (lib/minis.js confirmedSignups).
+  const { list, shape } = confirmedSignups(everyone, mini.batch);
   const players = new Map(list.map((p) => {
     const id = String(p.account_id), hist = history?.players?.[id] ?? [], sc = scoutData?.players?.[id] ?? { leagues: [], captained: [] };
     const s = scout({ ...p, account_id: id, name: p.name ?? `Player ${id}` }, sc.leagues, hist);
@@ -109,15 +116,15 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
     });
     sortableTable(box, [
       ["name", "Player", (v, r) => `<span class="mr-prow"><span class="mr-cell-name">${r.star === 2 ? `<i class="mr-star" title="Target">★</i>` : r.star === 0 ? `<i class="mr-x" title="Avoid">✕</i>` : ""}${scoutLink(r)}${r.isCap ? ` <span class="mr-cap" title="Captain">C</span>` : ""}${r.sold ? ` <span class="mr-sold">sold</span>` : ""}</span><span class="mr-lg">${r.lg ? `${tierTag(r.lg.tier)}<span>${esc(r.lg.season)} ${esc(r.lg.division)}${r.lg.games ? ` · ${r.lg.wins}–${r.lg.games - r.lg.wins}` : ""}</span>` : "No league games"}</span></span>`, "l"],
-      ["mmr", "MMR", fmt, "", null, "mr_mmr"],
+      ["mmr", "MMR", (v) => `<b>${fmt(v)}</b>`, "", "gold", "mr_mmr"],
       ["bonus", "Form", (v, r) => (r.formWeight ? `<span class="${edgeCls(v)}">${signed(v)}</span>` : `<span class="mr-muted">—</span>`), "", null, "mr_form"],
-      ["eff", "Eff. MMR", (v) => `<b>${fmt(v)}</b>`, "", "gold", "mr_eff"],
+      ["eff", "Eff. MMR", fmt, "", null, "mr_eff"],
       ["role", "Plays", (v, r) => posCells(r), "l", null, "mr_plays"],
       ["price", "Price", (v, r) => (v == null ? "—" : `${r.sold ? "" : "~"}${money(v)}`), "", null, "mr_price"],
       ["worth", "Worth", (v) => (v == null ? "—" : money(v)), "", null, "mr_worth"],
       ["edge", "Value", (v) => (v == null ? "—" : `<span class="mr-edge ${edgeCls(v)}">${signed(v, "$")}</span>`), "", null, "mr_value"],
       ["minis", "Minis", (v, r) => (v ? `${v}${r.hist.some((e) => e.captain) ? " · C" : ""}` : "—"), "", null, "mr_minis"],
-    ], rows, "eff", { toolbar: true, nullsLast: true, rowClass: (r) => (r.sold ? "mr-row-sold" : "") });
+    ], rows, "mmr", { toolbar: true, nullsLast: true, rowClass: (r) => [r.sold ? "mr-row-sold" : "", r.star === 2 ? "mr-row-target" : r.star === 0 ? "mr-row-avoid" : ""].join(" ").trim() });
   };
 
   // ---- Captains ----
@@ -196,7 +203,7 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
     const read = readRoom(currentRoom(), players), m = read.prices.get(id), sold = read.sold.get(id), plan = getPlan();
     const page = (key) => (SOURCES[key] ? `${SOURCES[key].root}/player/${encodeURIComponent(id)}` : null);
     const leagueRows = p.leagues.map((l) => `<tr><td class="l">${page(l.key) ? `<a href="${page(l.key)}">${esc(l.season)} ${esc(l.division)}</a>` : `${esc(l.season)} ${esc(l.division)}`}</td><td>${tierTag(l.tier) || "—"}</td><td>${l.rating ?? "—"}</td><td>${l.wins}–${l.games - l.wins}</td><td>${l.pos ? `Pos ${l.pos}` : "—"}</td><td class="l mr-muted">${l.heroes.map(([h, n]) => `${esc(h)} ${n}`).join(", ")}</td></tr>`).join("");
-    const miniRows = p.hist.map((e) => { const mm = PAST.get(e.mini); return `<tr><td class="l">${page(e.mini) ? `<a href="${page(e.mini)}">${esc(mm ? miniShort(mm) : e.mini)}</a>` : esc(e.mini)}</td><td>${e.captain ? "Captain" : `${money(e.price)}${e.price_pct != null ? ` <small class="mr-muted">dearer than ${e.price_pct}%</small>` : ""}`}</td><td>${tierTag(e.tier) || "—"}</td><td>${e.games ? `${e.wins}–${e.games - e.wins}` : "—"}</td><td>${e.finish ? `${ordinal(e.finish)}` : "—"}</td></tr>`; }).join("");
+    const miniRows = p.hist.map((e) => { const mm = PAST.get(e.mini); return `<tr><td class="l">${page(e.mini) ? `<a href="${page(e.mini)}">${esc(mm ? miniShort(mm) : e.mini)}</a>` : esc(e.mini)}</td><td>${e.captain ? "Captain" : `${money(e.price)}${priceRank(e)}`}</td><td>${tierTag(e.tier) || "—"}</td><td>${e.games ? `${e.wins}–${e.games - e.wins}` : "—"}</td><td>${e.finish ? `${ordinal(e.finish)}` : "—"}</td></tr>`; }).join("");
     const tgt = plan.targets.includes(id), avd = plan.avoid.includes(id);
     return `<header class="mr-dlg-head"><div><small>${p.willing === 3 ? "Captain · " : p.willing === 2 ? "Wants to captain · " : p.willing === 1 ? "Might captain · " : ""}${p.leagues[0] ? `${esc(p.leagues[0].season)} ${esc(p.leagues[0].division)}` : "No league games"}</small><h3>${esc(p.name)}</h3></div><button type="button" class="mr-dlg-x" data-close aria-label="Close">✕</button></header>
       <div class="mr-dlg-stats">
