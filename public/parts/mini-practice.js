@@ -159,7 +159,7 @@ function headHtml(r) {
   const me = myTeam(r), total = sim.log.length + r.pool.length, who = nominator(sim, r);
   return `<div class="pr-head-info"><div><small>Practice · seed ${sim.seed}</small><b>Sale ${sim.log.length + 1} of ~${Math.min(total, r.teams.length * sim.room.slots)}</b>
     <span class="mr-muted">${sim.lot ? `${capName(r, sim.lot.by)} put them up` : who === sim.me ? "Your turn to put someone up" : `${capName(r, who)} is choosing…`}</span></div>
-    <div class="pr-me-money"><div><small>Your money</small><b>${money(me.purse)}</b></div><div><small>Safe to bid</small><b>${money(me.safeMax)}</b></div><div><small>Buys left</small><b>${me.left}</b></div></div></div>`;
+    <div class="pr-me-money"><div><small>Your money</small><b>${money(me.purse)}</b></div><div><small>Buys left</small><b>${me.left}</b></div></div></div>`;
 }
 const toolsHtml = () => `<span class="mr-segs">${SPEEDS.map(([s, l]) => `<button type="button" class="mr-seg ${speed === s ? "on" : ""}" data-speed="${s}">${l}</button>`).join("")}</span>
       <button type="button" data-act="pause">${paused ? "Resume" : "Pause"}</button>

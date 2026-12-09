@@ -605,7 +605,7 @@ function teamHtml(read, me) {
     return `<button type="button" class="mr-role-btn ${open ? (hid ? "hid" : "open") : "filled"}" ${open ? `data-hide="${r}" aria-pressed="${!hid}"` : "disabled"} title="${open ? (hid ? "Hidden: click to show" : "Open: click to hide") : "Filled"}">Pos ${r}</button>`;
   }).join("");
   return `<section class="mr-box mr-me"><h3>${me ? esc(me.name) : esc(getPlan().me.name)}</h3>
-    <div class="mr-me-money"><div><small>Left</small><b>${money(purse)}</b></div>${me ? `<div><small>Safe to bid</small><b>${money(me.safeMax)}</b></div><div><small>Buys left</small><b>${me.left}</b></div>` : ""}</div>${me ? meter(me.purse, spentOf(me)) : ""}
+    <div class="mr-me-money"><div><small>Left</small><b>${money(purse)}</b></div>${me ? `<div><small>Buys left</small><b>${me.left}</b></div>` : ""}</div>${me ? meter(me.purse, spentOf(me)) : ""}
     ${me ? `<ol class="mr-roster">${me.roster.map((p, i) => `<li>${i ? "" : `<span class="mr-cap">C</span>`}${p.name ? scoutLink(p) : "—"}<span class="mr-muted">${p.plays?.map((r) => `Pos ${r}`).join("/") ?? ""}</span><span>${i ? money(p.price) : ""}</span></li>`).join("")}</ol>` : ""}
     <div class="mr-role-btns"><small>Roles to fill</small>${roleBtns}</div>
   </section>`;
