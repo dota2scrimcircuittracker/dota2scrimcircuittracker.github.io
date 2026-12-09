@@ -824,21 +824,18 @@ function plainPage(league, name) {
 // The mini's Fantasy tab: your Winter player card collection (parts/player-packs.js). Packs open on the Gallery's Packs tab.
 async function miniFantasy() {
   setTitle(`Fantasy · ${NEXT_MINI.name}`);
-  app.innerHTML = pageHead(esc(NEXT_MINI.name), "Fantasy", `Winter Fantasy: your lineup from the player cards you've collected. Open player packs on the <a href="#/${NEXT_MINI.key}/gallery/packs">Packs tab</a>.`) + `<section class="collection-dialog collection-page"><div class="wp-section"></div></section>`; // collection.css scopes the tiles to .collection-dialog
+  app.innerHTML = pageHead(esc(NEXT_MINI.name), "Fantasy", `Winter Fantasy: one lineup each mini night, from the player cards you own. Every player you pull plays with a default card until you build your own. Open player packs on the <a href="#/${NEXT_MINI.key}/gallery/packs">Packs tab</a>.`) + `<section class="collection-dialog collection-page mf-page"><div class="wp-section"></div></section>`; // collection.css scopes the tiles to .collection-dialog
   const host = app.querySelector(".wp-section");
-  const [{ steamAccount }, { collectionAction }, { startSteamSignIn }, { localShopTest }, { mountPlayerCollection }] = await Promise.all([
-    import("./lib/store.js"), import("./lib/cosmetics.js"), import("./parts/me.js"), import("./lib/local-shop-test.js"), import("./parts/player-packs.js")]);
-  const adapter = localShopTest()?.adapter ?? null;
+  const [{ steamAccount }, { collectionAction }, { startSteamSignIn }, { localShopTest }, { mountMiniFantasy }] = await Promise.all([
+    import("./lib/store.js"), import("./lib/cosmetics.js"), import("./parts/me.js"), import("./lib/local-shop-test.js"), import("./parts/mini-fantasy.js")]);
+  // On loopback there's no Steam sign-in: the page is Fav's, from Fav's real cards, kept in this browser
+  // (lib/local-shop-test.js ?testShop=me). Another ?testShop= flag picks a different test account.
+  const test = localShopTest("me"), adapter = test?.adapter ?? null;
   const account = adapter?.account ?? await steamAccount().catch(() => null);
   if (!host.isConnected) return;
-  if (account == null) {
-    host.innerHTML = `<p class="wp-status">Sign in with Steam to see your player cards. <button type="button" class="wc-back" data-signin>Sign in</button></p>`;
-    host.querySelector("[data-signin]").onclick = startSteamSignIn;
-    return;
-  }
   const action = adapter?.action ?? collectionAction;
-  const run = async (name, details) => { try { return await action(name, details); } catch (e) { host.insertAdjacentHTML("afterbegin", `<p class="wp-status">${esc(e.message)}</p>`); return null; } };
-  return mountPlayerCollection(host, { run, account, inventory: adapter?.playerInventory, builds: adapter?.playerBuilds });
+  const run = async (name, details) => { try { return await action(name, details); } catch (e) { host.querySelector(".wp-error")?.remove(); host.insertAdjacentHTML("afterbegin", `<p class="wp-status wp-error">${esc(e.message)}</p>`); return null; } };
+  return mountMiniFantasy(host, { account, run, signIn: startSteamSignIn, inventory: adapter?.playerInventory, builds: adapter?.playerBuilds, localName: adapter ? (test.name ?? "Shop Tester") : null });
 }
 function routeNextSeason() {
   const s = NEXT_SEASON, after = s.after === NEXT_MINI.key ? NEXT_MINI : null;

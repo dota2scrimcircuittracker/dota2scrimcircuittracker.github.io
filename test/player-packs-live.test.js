@@ -161,8 +161,9 @@ test('Worker: an account purge removes the player card copies', async () => {
   assert.deepEqual([...w.rows.keys()].filter((k) => k.startsWith('pcards:55:')), []);
 });
 
-test('Worker: build-player is closed until Winter Fantasy, and the pull stays saved', async () => {
+test('Worker: with building switched off, build-player refuses and the pull stays saved', async () => {
   const w = vaultWith(pool);
+  w.vault.buildsOpen = false;
   await w.request('76', { action: 'session' });
   const { pulls } = await w.request('76', { action: 'open-player', requestId: rid(1) });
   const c = pulls[0];

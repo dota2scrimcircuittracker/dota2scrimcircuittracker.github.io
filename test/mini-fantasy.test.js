@@ -1,0 +1,136 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { miniNights, openNight, checkLineup, MINI_SLOTS } from "../public/lib/mini-fantasy.js";
+import { scoreMiniEntry, miniBoard, nightGames } from "../public/lib/mini-fantasy-score.js";
+import { pickPoints } from "../public/lib/fantasy.js";
+import { statsFor } from "../public/lib/card-bonus.js";
+import { CosmeticsVault } from "../workers/steam-auth/src/cosmetics.js";
+
+const nights = miniNights({ nights: ["2026-12-10", "2026-12-17"] });
+const [n1, n2] = nights;
+
+test("mini nights: 9 PM US Eastern start, picks lock an hour later", () => {
+  assert.equal(new Date(n1.start).toISOString(), "2026-12-11T02:00:00.000Z");
+  assert.equal(new Date(n1.lock).toISOString(), "2026-12-11T03:00:00.000Z");
+  assert.equal(openNight(nights, n1.lock - 1), n1);
+  assert.equal(openNight(nights, n1.lock), n2, "locked at the minute, the next night opens");
+  assert.equal(openNight(nights, n2.lock), null);
+});
+
+const card = (account, stat = "gpm", pct = 10) => ({ account, pos: 1, rarity: "epic", entry: null, main: { stat, pct }, subs: [{ stat: "kills", pct: 5 }, { stat: "xpm", pct: 5 }] });
+const builds = Object.fromEntries([11, 12, 13, 14, 15, 16].map((a) => [a, card(a)]));
+const want = { night: n1.key, picks: [11, 12, 13, 14, 15], captain: 13 };
+
+test("checkLineup: five built players, a captain, before the lock; the cards' bonuses are copied in", () => {
+  const l = checkLineup(builds, want, nights, n1.lock - 1);
+  assert.equal(l.night, n1.key);
+  assert.equal(l.captain, 13);
+  assert.deepEqual(l.picks.map((p) => p.account), [11, 12, 13, 14, 15]);
+  assert.deepEqual(l.picks[0].main, builds[11].main);
+  assert.throws(() => checkLineup(builds, want, nights, n1.lock), /locked/);
+  assert.throws(() => checkLineup(builds, { ...want, night: "2026-12-11" }, nights, 0), /mini night/);
+  assert.throws(() => checkLineup(builds, { ...want, picks: [11, 12, 13, 14] }, nights, 0), /every position/);
+  assert.throws(() => checkLineup(builds, { ...want, picks: [11, 11, 13, 14, 15] }, nights, 0), /different/);
+  assert.throws(() => checkLineup(builds, { ...want, picks: [11, 12, 13, 14, 99] }, nights, 0), /Pull a card/);
+  assert.throws(() => checkLineup(builds, { ...want, captain: 16 }, nights, 0), /captain/);
+});
+
+// A past mini's games stand in for a night.
+const w25 = JSON.parse(fs.readFileSync(new URL("../public/data/winter25.json", import.meta.url)));
+const matches = w25.games;
+const first = [...matches].sort((a, b) => a.start_time - b.start_time)[0];
+const night = { key: "x", n: 1, start: first.start_time * 1000, lock: first.start_time * 1000 + 3600e3, end: first.start_time * 1000 + 12 * 3600e3 };
+const players = first.players.slice(0, 5).map((p) => Number(p.account_id));
+
+test("scoring: base like league Fantasy, plus the card's bonus on counted games; captain doubles base only", () => {
+  const games = nightGames(matches, night);
+  assert.ok(games.length >= 1);
+  const plain = { picks: players.map((a) => card(a, "gpm", 0)).map((c) => ({ ...c, subs: c.subs.map((s) => ({ ...s, pct: 0 })) })), captain: players[0] };
+  const boosted = { picks: players.map((a) => card(a, "gpm", 50)), captain: players[0] };
+  const p = scoreMiniEntry(plain, night, matches), b = scoreMiniEntry(boosted, night, matches);
+  for (const [i, pick] of p.picks.entries()) {
+    assert.equal(pick.bonus, 0);
+    assert.equal(pick.base, pickPoints(players[i], MINI_SLOTS[i], games, matches).points);
+    assert.equal(pick.points, Math.round(pick.base * (i === 0 ? 2 : 1) * 10) / 10);
+  }
+  assert.ok(b.picks.some((x) => x.bonus > 0), "a GPM bonus adds points");
+  const cap = b.picks[0];
+  assert.equal(cap.captain, true);
+  assert.equal(cap.points, Math.round((cap.base * 2 + cap.bonus) * 10) / 10, "the bonus isn't doubled");
+  assert.ok(b.picks.every((x) => x.games.every((g) => g.counted || g.bonus === 0)), "dropped games get no bonus");
+});
+
+test("scoring: a bonus stat the slot's position doesn't score adds nothing", () => {
+  const offStat = statsFor(5).find((s) => !statsFor(1).includes(s));
+  assert.ok(offStat, "some support stat isn't on the carry list");
+  const e = { picks: players.map((a) => ({ ...card(a, offStat, 80), subs: [] })), captain: players[1] };
+  assert.equal(scoreMiniEntry(e, night, matches).picks[0].bonus, 0);
+});
+
+test("miniBoard: only locked nights count, best first", () => {
+  const entries = [
+    { account: 1, night: "x", nickname: "A", picks: players.map((a) => card(a, "gpm", 0)), captain: players[0] },
+    { account: 2, night: "x", nickname: "B", picks: players.map((a) => card(a, "gpm", 50)), captain: players[0] },
+  ];
+  assert.deepEqual(miniBoard(entries, [night], matches, night.lock - 1), []);
+  const board = miniBoard(entries, [night], matches, night.lock);
+  assert.deepEqual(board.map((r) => r.name), ["B", "A"]);
+  assert.equal(board[0].nights.length, 1);
+});
+
+// ---- the Worker ----
+const memory = () => {
+  const rows = new Map(), storage = { get: async (k) => structuredClone(rows.get(k)), put: async (k, v) => rows.set(k, structuredClone(v)), delete: async (k) => rows.delete(k),
+    list: async ({ prefix = "" } = {}) => new Map([...rows].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, v]) => [k, structuredClone(v)])) };
+  storage.transaction = (fn) => fn(storage);
+  return { rows, storage };
+};
+const rid = (n) => `mini-lineup-request-${String(n).padStart(4, "0")}`;
+
+test("Worker: mini-lineup saves built cards, refuses after the lock, and hides picks until then", async () => {
+  const m = memory(), vault = new CosmeticsVault({ storage: m.storage });
+  let now = n1.lock - 60e3;
+  vault.clock = () => now;
+  vault.miniNights = nights;
+  vault.buildsOpen = true;
+  const request = async (account, body) => (await vault.fetch(new Request(`https://vault/action?account=${account}`, { method: "POST", body: JSON.stringify(body) }))).json();
+  const list = async () => (await vault.fetch(new Request("https://vault/mini-fantasy"))).json();
+  await request("50", { action: "session" });
+  assert.match((await request("50", { action: "mini-lineup", requestId: rid(1), ...want })).error, /Pull a card/);
+  m.rows.set("pbuilds:50", builds);
+  const r = await request("50", { action: "mini-lineup", requestId: rid(2), ...want });
+  assert.equal(r.error, undefined);
+  assert.equal(r.entry.captain, 13);
+  assert.deepEqual(m.rows.get(`mfl:${n1.key}:50`).picks[2].main, builds[13].main);
+  // Before the lock: who entered, not what they picked. Your own read shows them.
+  const before = await list();
+  assert.equal(before.entries.length, 1);
+  assert.equal(before.entries[0].picks, undefined);
+  assert.equal((await request("50", { action: "mini-mine" })).entries[0].picks.length, 5);
+  now = n1.lock;
+  assert.match((await request("50", { action: "mini-lineup", requestId: rid(3), ...want, captain: 11 })).error, /locked/);
+  const after = await list();
+  assert.equal(after.entries[0].picks.length, 5);
+  assert.equal(after.entries[0].captain, 13, "the refused change didn't land");
+  vault.buildsOpen = false;
+  assert.match((await request("50", { action: "mini-lineup", requestId: rid(4), ...want, night: n2.key })).error, /open with card building/);
+});
+
+test("Worker: a pulled player with no built card plays with their default card", async () => {
+  const m = memory(), vault = new CosmeticsVault({ storage: m.storage });
+  vault.clock = () => n1.lock - 60e3;
+  vault.miniNights = nights;
+  vault.buildsOpen = true;
+  const pool = [{ account: 20, pos: 1, best: ["gpm"], cards: [{ rarity: "rare", main: null }] }];
+  vault.packPoolSource = async () => new Response(JSON.stringify({ players: pool }));
+  const request = async (account, body) => (await vault.fetch(new Request(`https://vault/action?account=${account}`, { method: "POST", body: JSON.stringify(body) }))).json();
+  await request("50", { action: "session" });
+  m.rows.set("pbuilds:50", Object.fromEntries([12, 13, 14, 15].map((a) => [a, builds[a]])));
+  m.rows.set("pcards:50:1:x", [{ account: 20, pos: 1, rarity: "rare", entry: null, main: { stat: "gpm", pct: 1 }, subs: [{ stat: "xpm", pct: 1 }, { stat: "kills", pct: 1 }] }]);
+  const r = await request("50", { action: "mini-lineup", requestId: rid(9), ...want, picks: [20, 12, 13, 14, 15] });
+  assert.equal(r.error, undefined);
+  assert.equal(r.entry.picks[0].rarity, "rare");
+  assert.equal(r.entry.picks[0].main.stat, "gpm");
+  assert.equal(r.entry.picks[0].subs.length, 2);
+});

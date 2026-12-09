@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { playerProfile, makeBuild, bestFound, mainChoices } from '../public/lib/player-collection.js';
+import { playerProfile, makeBuild, bestFound, mainChoices, defaultBuild, fantasyCards } from '../public/lib/player-collection.js';
 import { statsFor, bonusPct } from '../public/lib/card-bonus.js';
 
 const player = { account: '7', pos: 1, best: ['gpm', 'xpm', 'kills'], cards: [{ rarity: 'legendary', main: null }, { rarity: 'common', main: null }, { rarity: 'arcana', main: 'dmg', entry: 'e1' }] };
@@ -39,9 +39,9 @@ test('player collection: rarity is tied to the main (legendary GPM is not common
   assert.equal(row.mains.find((m) => m.stat === 'xpm').found, true);
 });
 
-test('player collection: a build takes a found main and two found subs at the same rarity', () => {
+test('player collection: a build takes a found main and two found subs (bare stats: the main row)', () => {
   const b = makeBuild(player, copies, { key: 'legendary', main: 'gpm', subs: ['stuns', 'lane'] });
-  assert.deepEqual(b, { account: 7, pos: 1, rarity: 'legendary', entry: null, main: { stat: 'gpm', pct: bonusPct(1, 'gpm', 'legendary', 'main') }, subs: [{ stat: 'stuns', pct: bonusPct(1, 'stuns', 'legendary', 'sub') }, { stat: 'lane', pct: bonusPct(1, 'lane', 'legendary', 'sub') }] });
+  assert.deepEqual(b, { account: 7, pos: 1, rarity: 'legendary', entry: null, main: { stat: 'gpm', pct: bonusPct(1, 'gpm', 'legendary', 'main') }, subs: [{ stat: 'stuns', pct: bonusPct(1, 'stuns', 'legendary', 'sub'), key: 'legendary', rarity: 'legendary' }, { stat: 'lane', pct: bonusPct(1, 'lane', 'legendary', 'sub'), key: 'legendary', rarity: 'legendary' }] });
   assert.throws(() => makeBuild(player, copies, { key: 'legendary', main: 'xpm', subs: ['stuns', 'lane'] }), /main stat/);
   assert.throws(() => makeBuild(player, copies, { key: 'legendary', main: 'gpm', subs: ['tower', 'lane'] }), /sub stat/, 'tower was rolled at common, not legendary');
   assert.throws(() => makeBuild(player, copies, { key: 'legendary', main: 'gpm', subs: ['lane', 'lane'] }), /different/);
@@ -53,4 +53,27 @@ test('player collection: a build takes a found main and two found subs at the sa
 test('player collection: a sub that matches the main is refused', () => {
   const more = [...copies, copy('legendary', 'xpm', ['gpm', 'kills'])];
   assert.throws(() => makeBuild(player, more, { key: 'legendary', main: 'gpm', subs: ['gpm', 'lane'] }), /main stat/);
+});
+
+test('player collection: subs can come from any rarity you rolled them at, each at its own size', () => {
+  const b = makeBuild(player, copies, { key: 'legendary', main: 'gpm', subs: [{ key: 'common', stat: 'tower' }, { key: 'legendary', stat: 'lane' }] });
+  assert.deepEqual(b.subs, [{ stat: 'tower', pct: bonusPct(1, 'tower', 'common', 'sub'), key: 'common', rarity: 'common' }, { stat: 'lane', pct: bonusPct(1, 'lane', 'legendary', 'sub'), key: 'legendary', rarity: 'legendary' }]);
+  assert.throws(() => makeBuild(player, copies, { key: 'legendary', main: 'gpm', subs: [{ key: 'legendary', stat: 'tower' }, 'lane'] }), /sub stat/, 'tower was rolled at common only');
+  assert.throws(() => makeBuild(player, copies, { key: 'legendary', main: 'gpm', subs: [{ key: 'common', stat: 'lane' }, { key: 'legendary', stat: 'lane' }] }), /different/);
+});
+
+test('player collection: a pulled player gets a default card; a build replaces it', () => {
+  const d = defaultBuild(player, copies);
+  assert.equal(d.rarity, 'legendary');
+  assert.equal(d.main.stat, 'gpm');
+  assert.equal(d.auto, true);
+  assert.equal(d.subs.length, 2);
+  assert.ok(d.subs.every((x) => x.rarity === 'legendary'), 'legendary subs beat common ones');
+  assert.equal(defaultBuild(player, []), null);
+  const other = { account: '9', pos: 2, best: [], cards: [{ rarity: 'rare', main: null }] };
+  const built = { account: 7, rarity: 'common', main: { stat: 'xpm', pct: 1 }, subs: [] };
+  const all = fantasyCards([player, other], copies, { 7: built });
+  assert.deepEqual(Object.keys(all), ['7'], 'a player you never pulled has no card');
+  assert.equal(all[7], built);
+  assert.equal(fantasyCards([player], copies)[7].auto, true);
 });

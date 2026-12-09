@@ -15,13 +15,15 @@ import {sendPack,isAdmin,ADMIN_ACCOUNT} from './pack-gifts.js';
 import {CATALOG,TIERS} from './cosmetics-catalog.js';
 import {ALL_SCREENS} from './legendary-screens.js';
 import {PACK_KIND_TYPES} from './pack-types.js';
-import {publicCollection} from './cosmetics.js';
+import {publicCollection,COLLECTION_API} from './cosmetics.js';
 import {createPlayerCards,PAINT_FILTER} from '../parts/player-card.js';
 import {refillPlayerPacks,spendPlayerPack,openPlayerPack} from './player-packs.js';
-import {makeBuild} from './player-collection.js';
+import {makeBuild,fantasyCards} from './player-collection.js';
+import {miniNights,checkLineup} from './mini-fantasy.js';
 const key='ad2l-local-shop-test-v1', ordersKey='ad2l-local-shop-test-orders-v1', START=30, ACCOUNT=1;
-export function localShopAdapter(){
- const flag=new URLSearchParams(location.search).get('testShop');
+// fallback: the flag to use when the address has none (the mini's Fantasy tab signs in as Fav with 'me').
+export function localShopAdapter(fallback=null){
+ const flag=new URLSearchParams(location.search).get('testShop')??fallback;
  if(!['127.0.0.1','localhost','[::1]'].includes(location.hostname)||!['1','reset','fav','me','me-reset','unlock','unlock-reset'].includes(flag))return null;
  const real=/^(me|unlock)/.test(flag)?flag.split('-')[0]:null;
  const me=flag==='fav'||real?ADMIN_ACCOUNT:ACCOUNT;
@@ -49,7 +51,14 @@ export function localShopAdapter(){
  state=refillPlayerPacks(state,Date.now());save();
  let playerCards;try{playerCards=flag.endsWith('reset')?[]:JSON.parse(localStorage.getItem(cardsKey))??[];}catch{playerCards=[];}
  let playerBuilds;try{playerBuilds=flag.endsWith('reset')?{}:JSON.parse(localStorage.getItem(`${cardsKey}-builds`))??{};}catch{playerBuilds={};}
- return {account:me,get state(){return state;},playerInventory:async()=>playerCards,playerBuilds:async()=>playerBuilds,action:async(action,details={})=>{
+ // As Fav (?testShop=me), the copies and builds start from Fav's real ones (read once from the public API,
+ // then kept here). Lineups and new builds stay in this browser.
+ let seeded=null;if(flag.endsWith('reset'))try{localStorage.removeItem(`${cardsKey}-seeded`);}catch{} // ?testShop=me-reset reads them again
+ const seedPlayerCards=()=>seeded??=(!real||localStorage.getItem(`${cardsKey}-seeded`)?Promise.resolve():fetch(`${COLLECTION_API}/player-inventory/${ADMIN_ACCOUNT}`).then(r=>r.ok?r.json():Promise.reject(Error(`player-inventory ${r.status}`))).then(r=>{
+  playerCards=r.cards??[];playerBuilds=r.builds??{};
+  try{localStorage.setItem(cardsKey,JSON.stringify(playerCards));localStorage.setItem(`${cardsKey}-builds`,JSON.stringify(playerBuilds));localStorage.setItem(`${cardsKey}-seeded`,'1');}catch{}
+ }).catch(e=>{console.warn('Could not read the player cards:',e);seeded=null;}));
+ return {account:me,get state(){return state;},playerInventory:async()=>(await seedPlayerCards(),playerCards),playerBuilds:async()=>(await seedPlayerCards(),playerBuilds),action:async(action,details={})=>{
   let result;
   if(action==='open-player'){
    const pool=(await fetch('data/player-pack-pool.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null))?.players;
@@ -58,10 +67,21 @@ export function localShopAdapter(){
    playerCards=[...playerCards,...pulls];try{localStorage.setItem(cardsKey,JSON.stringify(playerCards));}catch{}
    state=next;save();return {state,pulls};
   }
+  // Winter Mini Fantasy lineups (lib/mini-fantasy.js), kept in this browser. ?fantasy_now=<ms> moves the clock.
+  if(action==='mini-lineup'||action==='mini-mine'){
+   let lineups;try{lineups=JSON.parse(localStorage.getItem(`${cardsKey}-lineups`))??{};}catch{lineups={};}
+   if(action==='mini-mine')return {entries:Object.values(lineups)};
+   const now=Number(new URLSearchParams(location.search).get('fantasy_now'))||Date.now();
+   const pool=(await fetch('data/player-pack-pool.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null))?.players??[];
+   await seedPlayerCards();
+   const entry={account:me,...checkLineup(fantasyCards(pool,playerCards,playerBuilds),{night:String(details.night??''),picks:details.picks,captain:details.captain},miniNights(),now),at:now};
+   lineups[entry.night]=entry;try{localStorage.setItem(`${cardsKey}-lineups`,JSON.stringify(lineups));}catch{}
+   return {state,entry};
+  }
   if(action==='build-player'){
    const pool=(await fetch('data/player-pack-pool.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null))?.players??[];
    const player=pool.find(p=>Number(p.account)===Number(details.player));if(!player)throw Error('That player has no cards.');
-   const build={...makeBuild(player,playerCards,{key:String(details.key??''),main:String(details.main??''),subs:(details.subs??[]).map(String)}),at:Date.now()};
+   const build={...makeBuild(player,playerCards,{key:String(details.key??''),main:String(details.main??''),subs:(details.subs??[]).slice(0,8)}),at:Date.now()};
    playerBuilds={...playerBuilds,[build.account]:build};try{localStorage.setItem(`${cardsKey}-builds`,JSON.stringify(playerBuilds));}catch{}
    return {state,build,builds:playerBuilds};
   }
@@ -106,8 +126,8 @@ export function localShopAdapter(){
   state=result.state;save();return result;
  }};
 }
-export function localShopTest(){
- const adapter=localShopAdapter();
+export function localShopTest(fallback=null){
+ const adapter=localShopAdapter(fallback);
  if(!adapter)return null;
  const matches=[{start_time:1,winner:'Radiant',players:[{account_id:ACCOUNT,team:'Radiant',hero:'Invoker',position:2,kills:12,deaths:3,assists:18,gpm:620,xpm:740,hero_damage:32000,last_hits:265}]}];
  const renderer=createPlayerCards(matches,{cards:new Map([[ACCOUNT,{hero:74,style:'cinema'}]]),tiers:new Map([[String(ACCOUNT),{tier:'A',rating:86}]])});

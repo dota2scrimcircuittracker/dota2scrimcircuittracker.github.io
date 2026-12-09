@@ -7,14 +7,15 @@
 // The cards are drawn from public/data/player-pack-pool.json (scripts/gen/gen-pack-pool.js); each card
 // shows the player's record from every league file (player-pool-games.json), or their pubs if they have
 // no league games. Also loadPackView for the local review page (lib/mini-cards.js).
-import { esc } from "../core.js";
+import { esc, SOURCES } from "../core.js";
+import { NEXT_MINI } from "../lib/minis.js";
 import { createPlayerCards, PAINT_FILTER, fitDesignCards, wirePlayerCards } from "./player-card.js";
 import { applyEquipment, COLLECTION_API } from "../lib/cosmetics.js";
 import { pubCardStats } from "../lib/pub-card-stats.js";
 import { PLAYER_PACK_CAP, PLAYER_PACK_ODDS } from "../lib/player-packs.js";
 import { METRICS } from "../lib/tiers.js";
 import { pctText, SUB_COUNT } from "../lib/card-bonus.js";
-import { playerProfile, bestFound, PLAYER_BUILDS_OPEN } from "../lib/player-collection.js";
+import { playerProfile, bestFound, subPick, PLAYER_BUILDS_OPEN } from "../lib/player-collection.js";
 
 export const RARITY_COLOR = { common: "#b0b8c4", rare: "#4b8bff", epic: "#a15cff", legendary: "#ffb02e", arcana: "#ff5fa8" };
 const RANK = ["common", "rare", "epic", "legendary", "arcana"];
@@ -22,22 +23,27 @@ const label = (r) => r[0].toUpperCase() + r.slice(1);
 const getJson = (u) => fetch(u, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 const statName = (s) => METRICS[s]?.label ?? s;
 export const bonusLine = (b) => `+${pctText(b.pct)}% ${statName(b.stat)}`;
+// A card's main and sub bonuses, for the top of its back (collection.css .wp-front takes the top heroes' place).
+export const backBonus = (c) => `<span class="wp-back-bonus" style="--wp-main:${RARITY_COLOR[c.rarity]}"><small>Main bonus</small><b>+${pctText(c.main.pct)}%</b><strong>${esc(statName(c.main.stat))}</strong><span class="wp-back-subs"><small>Sub bonuses</small>${c.subs.map((x) => `<i${x.rarity && x.rarity !== c.rarity ? ` style="color:${RARITY_COLOR[x.rarity]}"` : ""}>${esc(bonusLine(x))}</i>`).join("")}</span></span>`;
 
 // The pool, names and card renderer, loaded once per page.
 let view = null;
 export function loadPackView() {
-  view ??= Promise.all([getJson("data/player-pack-pool.json"), getJson("data/winter-mini-signups.json"), getJson("data/player-pool-games.json"), getJson("data/mini-pubs.json")]).then(([pool, signups, history, pubs]) => {
+  view ??= Promise.all([getJson("data/player-pack-pool.json"), getJson("data/winter-mini-signups.json"), getJson("data/player-pool-games.json"), getJson("data/mini-pubs.json"), SOURCES[NEXT_MINI.key]?.data().catch(() => null)]).then(([pool, signups, history, pubs, league]) => {
     const players = new Map((pool?.players ?? []).map((p) => [Number(p.account), p]));
     const names = new Map((signups?.players ?? []).map((p) => [Number(p.account_id), p.name]));
     const renderer = createPlayerCards(history?.games ?? [], {});
     const statsOf = (a) => (renderer.stats.has(a) ? null : pubCardStats(pubs?.players?.[a]));
     const nameOf = (a) => names.get(Number(a)) ?? `Player ${a}`;
+    // Each card names the mini team its player was drafted to ("Team Fav", the league file's names); a
+    // player on no team (or before the draft) shows "Winter Mini".
+    const teamOf = new Map((league?.teams ?? []).flatMap((t) => (t.players ?? []).map((x) => [Number(x.account_id), t.name])));
     // One card's HTML: the player's card at `rarity` (entry: which arcana), drawn at `pos`. A copy the pool no
     // longer has (a later mini) still draws, as the player's own plain card.
     const cardHtml = (account, rarity, pos, entry = null) => {
       const p = players.get(Number(account)), c = p?.cards.find((x) => x.rarity === rarity && (!entry || x.entry === entry)) ?? null;
       const design = c?.design ?? null, stats = statsOf(Number(account));
-      const html = renderer.card({ account: Number(account), name: nameOf(account), team: "Winter Mini", ...(stats ? { stats } : {}) }, pos ?? p?.pos, design ? { own: true, equipmentOverride: design } : { own: true });
+      const html = renderer.card({ account: Number(account), name: nameOf(account), team: teamOf.get(Number(account)) ?? "Winter Mini", ...(stats ? { stats } : {}) }, pos ?? p?.pos, design ? { own: true, equipmentOverride: design } : { own: true });
       return { html, design: design && !(rarity === "common" && !c.made) ? design : null, card: c };
     };
     return { pool, players, nameOf, renderer, cardHtml, updated: pool?.updated ?? null };
@@ -88,7 +94,6 @@ export async function mountPlayerPacks(host, { getState = () => null, run, accou
 
   const designs = [];
   const bonuses = (c) => `<ul class="wp-bonus" style="--wp-main:${RARITY_COLOR[c.rarity]}"><li><span>Main</span>${esc(bonusLine(c.main))}</li>${c.subs.map((s) => `<li><span>Sub</span>${esc(bonusLine(s))}</li>`).join("")}</ul>`;
-  const backBonus = (c) => `<span class="wp-back-bonus" style="--wp-main:${RARITY_COLOR[c.rarity]}"><small>Main bonus</small><b>+${pctText(c.main.pct)}%</b><strong>${esc(statName(c.main.stat))}</strong><span class="wp-back-subs"><small>Sub bonuses</small>${c.subs.map((x) => `<i>${esc(bonusLine(x))}</i>`).join("")}</span></span>`;
   // copy: a pulled copy, whose main and sub bonuses lead the card's back, above its stats, and
   // take the top heroes' place (collection.css .wp-front).
   const shown = (account, rarity, pos, entry, copy = null) => {
@@ -114,7 +119,7 @@ export async function mountPlayerPacks(host, { getState = () => null, run, accou
     const filters = [["all", "All", have.length], ...[1, 2, 3, 4, 5].map((pos) => [String(pos), `Pos ${pos}`, have.filter((p) => p.pos === pos).length])];
     return `<section class="wp-owned"><div class="wp-owned-head"><h3>Your collection <small>${have.length} / ${all.size} players</small></h3>
       <div class="pack-switch wp-filter" role="group" aria-label="Position">${filters.map(([k, l, c]) => `<button type="button" data-wp-pos="${k}" aria-pressed="${ownedPos === k}">${l}<span>${c}</span></button>`).join("")}</div></div>
-      <p class="wc-help">${PLAYER_BUILDS_OPEN ? "Every pull adds to a player's pool. Open a player to see their cards, then build one from a main stat you pulled and two sub stats you rolled at the same rarity." : "Every pull adds to a player's pool and is saved. Open a player to see the stats you've found. Building your Fantasy card from them opens with Winter Fantasy."}</p>
+      <p class="wc-help">${PLAYER_BUILDS_OPEN ? "Every pull adds to a player's pool. Open a player to see their cards, then build one from a main stat you pulled and two sub stats you rolled at any rarity." : "Every pull adds to a player's pool and is saved. Open a player to see the stats you've found. Building your Fantasy card from them opens with Winter Fantasy."}</p>
       <ul class="wc-grid">${list.map((p) => {
         const top = bestFound(p), b = builds[p.account], color = RARITY_COLOR[top?.rarity] ?? "#5a5160";
         return `<li><button type="button" class="wc-tile${p.copies ? "" : " none"}" data-wc-open="${p.account}" style="--rarity:${color}">
@@ -127,17 +132,17 @@ export async function mountPlayerPacks(host, { getState = () => null, run, accou
     const saved = builds[p.account];
     if (draft?.account !== p.account) {
       const row = saved ? p.rows.find((r) => r.key === (saved.rarity === "arcana" && saved.entry ? `arcana:${saved.entry}` : saved.rarity)) : bestFound(p);
-      draft = { account: p.account, key: row?.key ?? null, main: saved?.main.stat ?? row?.mains.find((m) => m.found)?.stat ?? null, subs: saved ? saved.subs.map((x) => x.stat) : [] };
+      draft = { account: p.account, key: row?.key ?? null, main: saved?.main.stat ?? row?.mains.find((m) => m.found)?.stat ?? null, subs: saved ? saved.subs.map((x) => subPick(x.key ? { key: x.key, stat: x.stat } : x.stat, row?.key)) : [] };
     }
     const row = p.rows.find((r) => r.key === draft.key);
     let preview = "";
     if (row && draft.main) {
       const main = row.mains.find((m) => m.stat === draft.main);
-      const copy = { rarity: row.rarity, main, subs: draft.subs.map((s) => row.subs.find((x) => x.stat === s)) };
+      const copy = { rarity: row.rarity, main, subs: draft.subs.map((s) => { const r = p.rows.find((y) => y.key === s.key); return { ...r?.subs.find((x) => x.stat === s.stat), rarity: r?.rarity }; }) };
       preview = `<div class="wc-preview" style="--rarity:${RARITY_COLOR[row.rarity]}"><p class="wp-rarity">${label(row.rarity)} · Pos ${p.pos}</p>${shown(p.account, row.rarity, p.pos, row.entry, copy)}<p class="wp-hint">Turn the card over for its bonuses.</p></div>`;
     }
     const ready = row && draft.main && draft.subs.length === SUB_COUNT;
-    const same = saved && saved.rarity === row?.rarity && saved.main.stat === draft.main && saved.subs.map((x) => x.stat).sort().join() === [...draft.subs].sort().join();
+    const same = saved && saved.rarity === row?.rarity && saved.main.stat === draft.main && saved.subs.map((x) => `${x.key ?? draft.key}|${x.stat}`).sort().join() === draft.subs.map((s) => `${s.key}|${s.stat}`).sort().join();
     return `<section class="wp-owned wc-player"><div class="wp-owned-head"><button type="button" class="wc-back" data-wc-close>← All players</button>
       <h3>${esc(v.nameOf(p.account))} <small>Pos ${p.pos} · ${p.found} / ${p.total} stats found · ${p.copies} cop${p.copies === 1 ? "y" : "ies"} pulled</small></h3></div>
       <div class="wc-body">${preview || `<div class="wc-preview empty"><p>Pull a card of ${esc(v.nameOf(p.account))} to start building.</p></div>`}
@@ -146,9 +151,9 @@ export async function mountPlayerPacks(host, { getState = () => null, run, accou
           <p class="wc-label">Main stat <small>${r.mains.filter((m) => m.found).length} / ${r.mains.length}</small></p>
           <div class="wc-chips">${r.mains.map((m) => chip(m, "main", r, r.key === draft.key && m.stat === draft.main, m.found)).join("")}</div>
           <p class="wc-label">Sub stats <small>${r.subs.filter((x) => x.found).length} / ${r.subs.length}</small></p>
-          <div class="wc-chips">${r.subs.map((x) => chip(x, "sub", r, r.key === draft.key && draft.subs.includes(x.stat), PLAYER_BUILDS_OPEN && x.found && r.key === draft.key && x.stat !== draft.main)).join("")}</div></div>`).join("")}
+          <div class="wc-chips">${r.subs.map((x) => chip(x, "sub", r, draft.subs.some((s) => s.key === r.key && s.stat === x.stat), PLAYER_BUILDS_OPEN && x.found && x.stat !== draft.main)).join("")}</div></div>`).join("")}
         ${PLAYER_BUILDS_OPEN ? "" : `<div class="wc-save"><span>Building your Fantasy card opens with Winter Fantasy. Every pull you make is saved until then.</span></div>`}
-        <div class="wc-save"${PLAYER_BUILDS_OPEN ? "" : " hidden"}><span>${saved ? `Your card: <b>${esc(buildText(saved))}</b> · ${saved.subs.map((x) => esc(bonusLine(x))).join(" · ")}` : "No card built yet."}</span>
+        <div class="wc-save"${PLAYER_BUILDS_OPEN ? "" : " hidden"}><span>${saved ? `Your card: <b>${esc(buildText(saved))}</b> · ${saved.subs.map((x) => esc(bonusLine(x)) + (x.rarity && x.rarity !== saved.rarity ? ` (${label(x.rarity)})` : "")).join(" · ")}` : "No card built yet."}</span>
           <button type="button" data-wc-save ${ready && !same ? "" : "disabled"}>${same ? "Saved" : ready ? "Use this card" : `Pick a main and ${SUB_COUNT} subs`}</button></div></div></div></section>`;
   };
   const wireCollection = () => {
@@ -157,12 +162,14 @@ export async function mountPlayerPacks(host, { getState = () => null, run, accou
     if (close) close.onclick = () => { openPlayer = null; draft = null; draw(); host.querySelector(".wp-owned")?.scrollIntoView({ block: "start" }); };
     host.querySelectorAll("[data-wc-main]").forEach((b) => (b.onclick = () => {
       const key = b.dataset.wcRow, stat = b.dataset.wcMain;
-      draft = { ...draft, key, main: stat, subs: key === draft.key ? draft.subs.filter((s) => s !== stat) : [] };
+      draft = { ...draft, key, main: stat, subs: draft.subs.filter((s) => s.stat !== stat) };
       draw();
     }));
     host.querySelectorAll("[data-wc-sub]").forEach((b) => (b.onclick = () => {
-      const stat = b.dataset.wcSub, has = draft.subs.includes(stat);
-      draft = { ...draft, subs: has ? draft.subs.filter((s) => s !== stat) : [...draft.subs, stat].slice(-SUB_COUNT) };
+      // One of each stat: picking it at another rarity swaps it over.
+      const key = b.dataset.wcRow, stat = b.dataset.wcSub, has = draft.subs.some((s) => s.key === key && s.stat === stat);
+      const rest = draft.subs.filter((s) => s.stat !== stat);
+      draft = { ...draft, subs: has ? rest : [...rest, { key, stat }].slice(-SUB_COUNT) };
       draw();
     }));
     const save = host.querySelector("[data-wc-save]");

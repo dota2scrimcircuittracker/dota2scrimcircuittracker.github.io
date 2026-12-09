@@ -11,7 +11,8 @@ import { checkImages } from './image-check.js';
 import { CLAUDE_ACCOUNT, CLAUDE_ACTIONS } from '../../../public/lib/claude-account.js';
 import { isRemovedAccount } from '../../../public/lib/removed-accounts.js';
 import { refillPlayerPacks, spendPlayerPack, openPlayerPack } from '../../../public/lib/player-packs.js';
-import { makeBuild, PLAYER_BUILDS_OPEN } from '../../../public/lib/player-collection.js';
+import { makeBuild, fantasyCards, PLAYER_BUILDS_OPEN } from '../../../public/lib/player-collection.js';
+import { miniNights, checkLineup } from '../../../public/lib/mini-fantasy.js';
 import { isPostId, postOwner, toggleReaction, reactionTally, addComment, deleteComment, dropCommenter, reactToComment, pushNotice, markNoticesSeen, cardPostId, FEED_PAGE, COMMENT_GAP, POST_GAP, MAX_IMAGES, MAX_IMAGE_BYTES, userPostId, buildUserPost, canRemovePost, feedAutoOf, setFeedAuto, pullPost, dedupePulls, mergePull, mergePulls, PULL_MERGE_MS, packHistory, setFollow, setBlock, setBan, isBanned, feedTypesOf, feedExcludesOf, feedShows, feedSortOf, feedRangeOf, FEED_RANGES, FEED_TYPES, postScore, sortFeed, castPollVote, pollTally } from '../../../public/lib/feed.js';
 import { pingTargets, plainMentions } from '../../../public/lib/mentions.js';
 import { CUP, PRIZES, CATEGORIES, MAX_STRIKES, categoryOf, entryId, seedBracket, buildBracket, dueMatches, forfeits, isVotable, decideMatch, placings, podium, arcanaCards, phaseAt, threadAccess, lateSeats, lateOpen, roundLength } from '../../../public/lib/arcana-cup.js';
@@ -147,7 +148,7 @@ export function forgetPlayer(state,a) {
 export async function purgeAccount(txn,a,now=Date.now(),skip=null) {
   a=String(a);
   const removed={rows:0,...await purgeFeed(txn,a),ratingsGiven:0,cupVotes:0,cupComments:0,cupEntries:0,players:0,paymentsKept:0};
-  for(const k of [`user:${a}`,`appearance:${a}`,`packslots:${a}`,`pbuilds:${a}`])if(await txn.get(k)!==undefined){await txn.delete(k);removed.rows++;}
+  for(const k of [`user:${a}`,`appearance:${a}`,`packslots:${a}`,`pbuilds:${a}`,...(await txn.list({prefix:'mfl:'})).keys()].filter(k=>!k.startsWith('mfl:')||k.endsWith(`:${a}`)))if(await txn.get(k)!==undefined){await txn.delete(k);removed.rows++;}
   for(const p of [`receipt:${a}:`,`votes:${a}:`,`selfrating:${a}:`,`pcards:${a}:`])for(const k of [...(await txn.list({prefix:p,limit:20000})).keys()]){await txn.delete(k);removed.rows++;}
   for(const [k,v] of await txn.list({prefix:'votes:',limit:20000}))if(v&&a in v){const {[a]:_,...rest}=v;await txn.put(k,rest);removed.ratingsGiven++;}
   for(const [k,v] of await txn.list({prefix:'cup:',limit:20000})) {
@@ -496,6 +497,14 @@ export class CosmeticsVault {
       for(const a of new Set(pulls.map(p=>p.account)))nicknames[a]=shownNickname(await this.ctx.storage.get(`user:${a}`));
       return json({pulls:pulls.map(p=>({...p,nickname:nicknames[p.account]}))});
     }
+    // Winter Mini Fantasy lineups (lib/mini-fantasy.js), each with its entrant's shown nickname. A night's
+    // picks stay hidden until it locks: before then only who has entered shows.
+    if(url.pathname==='/mini-fantasy') {
+      const now=this.now(),locks=new Map((this.miniNights??miniNights()).map(n=>[n.key,n.lock])),nicknames={};
+      const entries=[...(await this.ctx.storage.list({prefix:'mfl:'})).values()].filter(e=>locks.has(e.night));
+      for(const a of new Set(entries.map(e=>e.account)))nicknames[a]=shownNickname(await this.ctx.storage.get(`user:${a}`));
+      return json({serverNow:now,entries:entries.map(e=>({...(now>=locks.get(e.night)?e:{account:e.account,night:e.night,at:e.at}),nickname:nicknames[e.account]}))});
+    }
     // A player post's image (lib/feed.js): ?post and ?n, served with the type its bytes showed.
     if(url.pathname==='/media') {
       const post=url.searchParams.get('post'),n=Number(url.searchParams.get('n'));
@@ -652,6 +661,8 @@ export class CosmeticsVault {
     }
     // Every pack this player has opened, from their pack receipts (lib/feed.js packHistory). Their own
     // only: the account is the signed-in one. A read, so no receipt.
+    // Your own Winter Mini Fantasy lineups, every night, picks shown. A read, so no receipt.
+    if(body.action==='mini-mine')return json({entries:[...(await this.ctx.storage.list({prefix:'mfl:'})).values()].filter(e=>e.account===account),serverNow:this.now()});
     if(body.action==='pack-history')return json({packs:packHistory(await this.ctx.storage.list({prefix:`receipt:${account}:`}))});
     // Fav's list of players banned from the Feed (lib/feed.js setBan), with their shown nicknames.
     if(body.action==='feed-bans') {
@@ -662,7 +673,8 @@ export class CosmeticsVault {
     }
     try {
       // A player pack draws from the pool file, fetched before the transaction.
-      const pool=['open-player','build-player'].includes(body.action)?await this.packPool():null;
+      // A lineup can do without it: built cards still play.
+      const pool=['open-player','build-player'].includes(body.action)?await this.packPool():body.action==='mini-lineup'?await this.packPool().catch(()=>[]):null;
       const result=await this.ctx.storage.transaction(async txn=>{
         // Settle the Cup before reading the caller's row, so a prize it sends them is in `saved`.
         if(CUP_SETTLING.has(body.action))await this.cupSettle(txn);
@@ -702,10 +714,21 @@ export class CosmeticsVault {
           if(!(this.buildsOpen??PLAYER_BUILDS_OPEN)) throw new Error('Building cards opens with Winter Fantasy. Your pulls are saved.');
           const player=pool.find(p=>Number(p.account)===Number(body.player));
           if(!player) throw new Error('That player has no cards.');
-          const build={...makeBuild(player,await this.playerCardsOwned(txn,account),{key:String(body.key??''),main:String(body.main??''),subs:Array.isArray(body.subs)?body.subs.map(String):[]}),at:this.now()};
+          const build={...makeBuild(player,await this.playerCardsOwned(txn,account),{key:String(body.key??''),main:String(body.main??''),subs:Array.isArray(body.subs)?body.subs.slice(0,8):[]}),at:this.now()};
           const builds={...(await txn.get(`pbuilds:${account}`)??{}),[build.account]:build};
           await txn.put(`pbuilds:${account}`,builds);
           result={state:saved,build,builds};
+        }
+        // Your Winter Mini Fantasy lineup for a night: five players you've built cards for, each card's
+        // bonuses copied in as they are now. Refused once the night locks (the Worker's clock).
+        else if(body.action==='mini-lineup') {
+          if(!(this.buildsOpen??PLAYER_BUILDS_OPEN)) throw new Error('Winter Fantasy lineups open with card building.');
+          // Any player you've pulled can play: your build, else their default card (lib/player-collection.js).
+          const cards=fantasyCards(pool,await this.playerCardsOwned(txn,account),await txn.get(`pbuilds:${account}`)??{});
+          const lineup=checkLineup(cards,{night:String(body.night??''),picks:body.picks,captain:body.captain},this.miniNights??miniNights(),this.now());
+          const entry={account,...lineup,at:this.now()};
+          await txn.put(`mfl:${lineup.night}:${account}`,entry);
+          result={state:saved,entry};
         }
         else if(body.action==='claim-bonus') {
           if(!['feedback','tour','discord'].includes(body.source)) throw new Error('Choose a valid pack offer.');
@@ -1292,6 +1315,7 @@ export async function cosmeticsRequest(req,env,allowedOrigins) {
   if(req.method==='GET' && url.pathname==='/cosmetics/gallery') return respond(await vault.fetch('https://vault/gallery'));
   if(req.method==='GET' && url.pathname==='/cosmetics/cup') return respond(await vault.fetch('https://vault/cup'));
   if(req.method==='GET' && url.pathname==='/cosmetics/pulls') return respond(await vault.fetch('https://vault/pulls'));
+  if(req.method==='GET' && url.pathname==='/cosmetics/mini-fantasy') return respond(await vault.fetch('https://vault/mini-fantasy'));
   if(req.method==='GET' && url.pathname==='/cosmetics/feed') return respond(await vault.fetch(`https://vault/feed${url.search}`));
   // Feed post images: served as stored, cached for good (a post's images never change), and
   // sandboxed so a file can never run as a page.

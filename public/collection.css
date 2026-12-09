@@ -818,3 +818,14 @@ dialog.pc-dialog{--tc:#eac47e;width:min(760px,94vw)}
 .wp-empty{margin:0;padding:22px;text-align:center;color:#bfb7c4;border:1px dashed #62533f;border-radius:10px}
 @media(max-width:760px){.wp-pulls{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
 @media(prefers-reduced-motion:reduce){.wp-pull{animation:none}.wp-pull>*,.collection-dialog .wp-back{transition:none}}
+/* Winter Mini Fantasy (parts/mini-fantasy.js): the league Fantasy case and deck (style.css .ft-*) with built cards. */
+.mf-tabs{margin:0 0 18px}
+.mf-how{margin:0 0 16px;font-size:13px}.mf-how summary{cursor:pointer;color:#eac47e}.mf-how ul{margin:8px 0 0;padding-left:18px;display:grid;gap:4px}
+.mf-card .ft-card{width:100%;margin:0}
+.mf-card .ft-back .ft-heroes,.mf-card .ft-back .ft-label:has(+ .ft-heroes),.mf-card .ft-back .ft-posbars,.mf-card .ft-back .ft-label:has(+ .ft-posbars){display:none}
+.mf-choice .ft-choice-controls{display:grid;gap:4px}
+.mf-choice .ft-card{box-shadow:0 0 0 2px var(--rarity),0 8px 24px #0008}
+.mf-rarity{font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--rarity,#bfb7c4)}
+.mf-bonus{font-size:12px;color:#d8cfdb}
+.mf-warn{font-size:12px;color:#f0a35e}
+.mf-page .wp-error{color:#f08a8a}

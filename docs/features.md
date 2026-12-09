@@ -1085,7 +1085,21 @@ What is live before then (`parts/pack-cards.js`, on your own profile beside each
   **main stats** (the 3 packs roll for them) and **sub stats** (every stat on the position), found or not.
   Rarity is tied to the main: a legendary GPM main doesn't unlock GPM at arcana. A sub unlocks for that
   player at the rarity it rolled at. **Build**: one card per player, a found main plus two different subs
-  found at the same rarity (Worker action `build-player`, stored at `pbuilds:<account>` and returned as
-  `builds` on `player-inventory`). **Closed for now** (`lib/player-collection.js` `PLAYER_BUILDS_OPEN`
-  false): the Worker refuses `build-player`, the page hides the build controls; pulls are still saved.
-  Fantasy doesn't read builds yet.
+  found at any rarity, each at its own rarity's size (Worker action `build-player`, stored at `pbuilds:<account>` and returned as
+  `builds` on `player-inventory`). `lib/player-collection.js` `PLAYER_BUILDS_OPEN` switches building and
+  mini lineups on or off together (off, the Worker refuses both; pulls are still saved).
+  Each pack card names the mini team its player was drafted to ("Team Fav"), from the league file.
+- **Winter Mini Fantasy** (`#/winter26/fantasy`, `parts/mini-fantasy.js`; rules `lib/mini-fantasy.js`, scores
+  `lib/mini-fantasy-score.js`). Tabs: Lineup, Your cards (the collection above), Leaderboard (`?tab=cards`,
+  `?tab=board`). One lineup per mini night (`NEXT_MINI.nights`), picks lock an hour after the 9 PM US Eastern
+  start. The league Fantasy display case and deck, and the deck is every player you've pulled: your
+  built card, else a default (`fantasyCards`: their rarest pulled card, its best found main, the two
+  biggest subs you've rolled at any rarity), drawn at that rarity with the card's bonuses on its back; a bonus stat the slot's position doesn't
+  score is flagged. Any of them can fill any slot, scored as that slot. Saving (Worker action
+  `mini-lineup`, stored `mfl:<night>:<account>`) checks the builds and the lock on the Worker's clock and
+  copies each card's main and subs into the lineup, so a later rebuild changes nothing until you save
+  again. `GET /cosmetics/mini-fantasy` lists every lineup, picks hidden until that night locks; your own
+  come from action `mini-mine`. Scoring: league Fantasy's (`pickPoints`, best 2 games that night) plus
+  each card's bonuses on the counted games (`card-bonus.js` `bonusPoints`); the captain doubles base
+  points, not the bonus. A night's games are the league file's games from 6 hours before its start to
+  12 hours after. `?testShop=1` keeps lineups in the browser; `?fantasy_now=<ms>` moves the clock locally.
