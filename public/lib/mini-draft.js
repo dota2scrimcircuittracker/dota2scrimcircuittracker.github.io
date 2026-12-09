@@ -197,29 +197,64 @@ export function pickAuction(list, after = 0) {
 
 // The room's state from playerbase.fun's auction state (/api/auctions/<id>/state/). `signups`:
 // the sign-up list, to tie captains (named, with no account in the feed) to their account.
+// A Dota account id (32-bit, as a string) from whatever a feed holds: "133622220", 133622220, a
+// 64-bit SteamID ("76561198093887948"), "[U:1:133622220]", or a dotabuff / opendota / stratz /
+// steamcommunity link. "" when there's none.
+const STEAM64 = 76561197960265728n;
+export function accountOf(v) {
+  if (v == null || v === "") return "";
+  const s = String(v).trim();
+  const u = s.match(/\[?U:1:(\d+)\]?/i);
+  if (u) return u[1];
+  const link = s.match(/(?:players|player|profiles)\/(\d{3,20})/i);
+  const d = link ? link[1] : /^\d{1,20}$/.test(s) ? s : "";
+  if (!d) return "";
+  const n = BigInt(d);
+  return String(n >= STEAM64 ? n - STEAM64 : n);
+}
+
+// The account a lot is for. steam_id first (every playerbase auction so far uses it), then any other
+// attribute that looks like an account or profile link, then the description's links, then the
+// sign-up with the same name.
+function lotAccount(l, signups, plain) {
+  const a = l?.custom_lot_attributes ?? {};
+  const keys = ["steam_id", ...Object.keys(a).filter((k) => k !== "steam_id" && /steam|account_?id|dota_?id|dotabuff|opendota|stratz|profile/i.test(k))];
+  for (const k of keys) { const id = accountOf(a[k]); if (id && id !== "0") return id; }
+  for (const m of String(l?.description ?? "").matchAll(/(?:dotabuff\.com|opendota\.com|stratz\.com|steamcommunity\.com)\/\S*?(?:players|player|profiles)\/(\d{3,20})/gi)) return accountOf(m[1]);
+  const s = signups.find((x) => plain(x.name) === plain(l?.name));
+  return s ? String(s.account_id) : "";
+}
+
 export function fromFeed(api, signups = []) {
   const plain = (n) => String(n ?? "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  const lotsBy = new Map((api.lots ?? []).map((l) => [l.id, l]));
-  const inLots = new Set((api.lots ?? []).map((l) => String(l.custom_lot_attributes?.steam_id ?? "")));
+  const num = (v) => (v == null || v === "" || !Number.isFinite(+v) ? null : +v);
+  const acct = new Map((api.lots ?? []).map((l) => [l.id, lotAccount(l, signups, plain)]));
+  const inLots = new Set(acct.values());
   const spare = signups.filter((s) => !inLots.has(String(s.account_id)));
-  const captains = (api.bidders ?? []).filter((b) => b.is_captain).map((b) => {
-    const s = spare.find((x) => plain(x.name) === plain(b.name)) ?? signups.find((x) => plain(x.name) === plain(b.name));
-    return { id: b.id, name: b.name, mmr: b.rating ?? s?.mmr ?? null, purse: b.purse ?? 0, account_id: s ? String(s.account_id) : null };
+  // Captains are flagged is_captain. If an auction flags nobody, every bidder is a captain.
+  const flagged = (api.bidders ?? []).some((b) => b.is_captain);
+  const captains = (api.bidders ?? []).filter((b) => !flagged || b.is_captain).map((b) => {
+    // By name, then (bidders are named by their playerbase / Discord handle, not the sheet's name) by
+    // rating: playerbase's captain rating is the MMR they signed up with. Only a single match counts.
+    const one = (xs) => (xs.length === 1 ? xs[0] : null);
+    const r = num(b.rating);
+    const s = spare.find((x) => plain(x.name) === plain(b.name)) ?? signups.find((x) => plain(x.name) === plain(b.name))
+      ?? (r != null ? one(spare.filter((x) => x.named && num(x.mmr) === r)) ?? one(spare.filter((x) => num(x.mmr) === r)) : null);
+    return { id: b.id, name: s?.name ?? b.name, mmr: num(b.rating) ?? s?.mmr ?? null, purse: num(b.purse) ?? 0, account_id: s ? String(s.account_id) : null };
   });
-  const sales = (api.sales ?? []).map((x) => {
-    const l = lotsBy.get(x.lot);
-    return { lot: x.lot, account_id: String(l?.custom_lot_attributes?.steam_id ?? ""), captain: x.bidder, price: x.amount, at: Date.parse(x.created) || 0 };
-  }).sort((a, b) => a.at - b.at);
-  const open = (api.lots ?? []).find((l) => l.is_open && !l.is_sold);
-  const bids = open ? (api.bids ?? []).filter((b) => b.lot === open.id).sort((a, b) => b.amount - a.amount || Date.parse(a.created) - Date.parse(b.created)) : [];
+  const sales = (api.sales ?? []).map((x) => ({ lot: x.lot, account_id: acct.get(x.lot) ?? "", captain: x.bidder, price: num(x.amount) ?? 0, at: Date.parse(x.created) || 0 }))
+    .sort((a, b) => a.at - b.at);
+  const sold = new Set(sales.map((x) => x.lot));
+  const open = (api.lots ?? []).find((l) => l.is_open && !l.is_sold && !sold.has(l.id));
+  const bids = open ? (api.bids ?? []).filter((b) => b.lot === open.id).sort((a, b) => num(b.amount) - num(a.amount) || Date.parse(a.created) - Date.parse(b.created)) : [];
   const lots = (api.lots ?? []).map((l) => {
     const a = l.custom_lot_attributes ?? {};
-    return { id: l.id, account_id: String(a.steam_id ?? ""), name: l.name, mmr: a.mmr ?? null, pos: [a.pos_1, a.pos_2, a.pos_3, a.pos_4, a.pos_5], blurb: l.description ?? "" };
+    return { id: l.id, account_id: acct.get(l.id) ?? "", name: l.name, mmr: num(a.mmr ?? a.MMR), pos: [a.pos_1, a.pos_2, a.pos_3, a.pos_4, a.pos_5], blurb: l.description ?? "" };
   });
   return {
-    source: "live", state: api.auction?.auction_state ?? null, name: api.auction?.name ?? "", slots: api.auction?.max_sales_per_bidder ?? SLOTS,
+    source: "live", state: api.auction?.auction_state ?? null, name: api.auction?.name ?? "", slots: num(api.auction?.max_sales_per_bidder) ?? SLOTS,
     captains, sales, lots,
-    open: open ? { account_id: String(open.custom_lot_attributes?.steam_id ?? ""), bid: bids[0]?.amount ?? null, leader: bids[0]?.bidder ?? null, bids: bids.length, all_in: !!bids[0]?.is_all_in } : null,
+    open: open ? { account_id: acct.get(open.id) ?? "", bid: num(bids[0]?.amount), leader: bids[0]?.bidder ?? null, bids: bids.length, all_in: !!bids[0]?.is_all_in } : null,
   };
 }
 

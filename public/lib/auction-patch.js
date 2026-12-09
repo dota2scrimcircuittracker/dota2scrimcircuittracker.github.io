@@ -11,13 +11,21 @@ const pick = (o, keys) => {
   return out;
 };
 const ATTRS = ["steam_id", "mmr", "pos_1", "pos_2", "pos_3", "pos_4", "pos_5"];
+// Also kept, in case an auction names them differently: anything that could hold the player's
+// account (steam / account / dota id / profile links) or their MMR and roles. Never the avatar.
+const MAYBE = /steam|account|dota_?id|dotabuff|opendota|stratz|profile|mmr|^pos|position|role/i;
+const attrs = (a) => {
+  const out = pick(a ?? {}, ATTRS);
+  for (const k of Object.keys(a ?? {})) if (!(k in out) && MAYBE.test(k) && !/avatar|behavio|level/i.test(k)) out[k] = a[k];
+  return out;
+};
 
 export function trimState(api) {
   const list = (v) => (Array.isArray(v) ? v : []);
   return {
     auction: pick(api?.auction, ["id", "name", "auction_state", "max_sales_per_bidder"]),
     bidders: list(api?.bidders).map((b) => pick(b, ["id", "name", "purse", "rating", "is_captain"])),
-    lots: list(api?.lots).map((l) => ({ ...pick(l, ["id", "name", "description", "is_open", "is_sold"]), custom_lot_attributes: pick(l?.custom_lot_attributes ?? {}, ATTRS) })),
+    lots: list(api?.lots).map((l) => ({ ...pick(l, ["id", "name", "description", "is_open", "is_sold"]), custom_lot_attributes: attrs(l?.custom_lot_attributes) })),
     sales: list(api?.sales).map((s) => pick(s, ["lot", "bidder", "amount", "created"])),
     bids: list(api?.bids).map((b) => pick(b, ["lot", "bidder", "amount", "created", "is_all_in"])),
   };

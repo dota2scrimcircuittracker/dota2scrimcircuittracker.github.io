@@ -5,7 +5,7 @@ import { MINIS } from "../public/lib/minis.js";
 import { fitLine } from "../public/lib/auction.js";
 import {
   mainRoles, playsRoles, refusesRoles, formBonus, scout, market, budgetCurve, estimateBudgets, seat, openRoles,
-  fromFeed, manualRoom, manualStep, readRoom, rivals, bidRange, recommend, splitBudget, FORM, budgetScale, advise, pickAuction,
+  fromFeed, accountOf, manualRoom, manualStep, readRoom, rivals, bidRange, recommend, splitBudget, FORM, budgetScale, advise, pickAuction,
 } from "../public/lib/mini-draft.js";
 
 const json = (f) => JSON.parse(fs.readFileSync(new URL(f, import.meta.url), "utf8"));
@@ -106,6 +106,38 @@ test("fromFeed: the open lot, its top bid and leader", () => {
   const room = fromFeed(live);
   assert.equal(room.open.account_id, String(lot.custom_lot_attributes.steam_id));
   assert.equal(room.open.bid, Math.max(...feed.bids.map((b) => b.amount)));
+});
+
+test("accountOf: plain ids, numbers, 64-bit SteamIDs, [U:1:x] and profile links", () => {
+  for (const v of ["133622220", 133622220, "76561198093887948", "[U:1:133622220]", "https://www.dotabuff.com/players/133622220", "https://stratz.com/players/133622220",
+    "https://www.opendota.com/players/133622220", "https://steamcommunity.com/profiles/76561198093887948/"]) assert.equal(accountOf(v), "133622220", String(v));
+  for (const v of [null, "", "abc", "https://steamcommunity.com/id/someone"]) assert.equal(accountOf(v), "");
+});
+
+test("fromFeed copes with an auction laid out differently", () => {
+  const signups = [{ account_id: "11", name: "Cap One", mmr: 5000 }, { account_id: "22", name: "Ana", mmr: 6000 }, { account_id: "33", name: "Bo", mmr: 4000 },
+    { account_id: "44", name: "Cy", mmr: 3000 }, { account_id: "55", name: "Di", mmr: 3500 }];
+  const api = {
+    auction: { name: "Winter", auction_state: "OPEN", max_sales_per_bidder: "4" },
+    bidders: [{ id: 1, name: "capone_99", purse: "450", rating: 5000 }], // no is_captain, purse as text, a handle: matched by rating
+    lots: [
+      { id: 1, name: "Ana", custom_lot_attributes: { steam_id: "76561197960265750" } }, // 64-bit
+      { id: 2, name: "Bo", custom_lot_attributes: { dotabuff: "https://www.dotabuff.com/players/33" } }, // other key
+      { id: 3, name: "Cy", description: "https://stratz.com/players/44", custom_lot_attributes: {} }, // link in the blurb
+      { id: 4, name: "Di", is_open: true, is_sold: false }, // nothing: matched by name
+    ],
+    sales: [{ lot: 1, bidder: 1, amount: "120", created: "2026-12-09T02:00:00Z" }],
+    bids: [{ lot: 4, bidder: 1, amount: "30", created: "2026-12-09T02:01:00Z" }],
+  };
+  const room = fromFeed(api, signups);
+  assert.deepEqual(room.captains.map((c) => [c.id, c.account_id, c.purse, c.mmr]), [[1, "11", 450, 5000]]);
+  assert.deepEqual(room.lots.map((l) => l.account_id), ["22", "33", "44", "55"]);
+  assert.deepEqual(room.sales.map((s) => [s.account_id, s.price]), [["22", 120]]);
+  assert.equal(room.slots, 4);
+  assert.deepEqual([room.open.account_id, room.open.bid, room.open.leader], ["55", 30, 1]);
+  // A lot marked open after it sold is not on the block.
+  const stale = fromFeed({ ...api, lots: api.lots.map((l) => (l.id === 1 ? { ...l, is_open: true } : { ...l, is_open: false })) }, signups);
+  assert.equal(stale.open, null);
 });
 
 // A small hand-run room: 3 captains, 2 buys each, 8 players.
