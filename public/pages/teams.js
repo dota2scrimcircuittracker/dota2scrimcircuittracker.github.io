@@ -18,6 +18,7 @@ import { tune, fitRatings, pubsSince } from "../lib/predict.js";
 import { decodeTotals } from "../lib/herogrid.js";
 import { isBye } from "../lib/playoffs.js";
 import { SEASON, groupStage } from "../lib/divisions.js";
+import { NEXT_MINI } from "../lib/minis.js";
 import { SOURCES, divCache, app, pageHead, esc, portrait, floorOf, playerLink, teamLink, seriesDraftsHtml, dur, when, heroHref, shortDate, heroLink, playerTabs, teamMapHtml, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, pct, fmt, scrollToSection, pubStart, pubStartLabel, PUB_DAYS } from "../core.js";
 import { pageTabs, TEAM_TABS } from "../lib/pagetabs.js";
 import { loading, errorBox, laneCutsOf, teamLanesHtml } from "../parts/lanes.js";
@@ -33,6 +34,21 @@ import { tagContext, gameTags, tagsHtml } from "../lib/gametags.js";
 function rosterOf(team, ad2l) {
   if (ad2l) return ad2l.teams.find((t) => t.id === team.id)?.players ?? null;
   return teamByName(divCache.ad2l, team.name)?.players ?? null;
+}
+
+// The current mini's players before it has games: the draft's scouting files (scripts/minis/):
+// recent pubs (mini-pubs.json), AD2L seasons (mini-scout.json) and past minis (mini-history.json),
+// drawn with the draft room's player card (parts/mini-room.js scoutCard). Null for other leagues.
+async function miniScouting(src) {
+  if (src.key !== NEXT_MINI.key) return null;
+  const get = (f) => fetch(`data/${f}`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  const [pubs, scout, hist, room] = await Promise.all([get("mini-pubs.json"), get("mini-scout.json"), get("mini-history.json"), import("../parts/mini-room.js")]);
+  const days = pubs?.days ?? 60;
+  const of = (id) => {
+    const sc = scout?.players?.[id] ?? { leagues: [], captained: [] };
+    return { leagues: sc.leagues ?? [], captained: sc.captained ?? [], hist: hist?.players?.[id] ?? [], pubs: pubs?.players?.[id] ?? null, pubDays: days };
+  };
+  return { days, of, card: (id) => room.scoutCard(of(id)) };
 }
 
 // Form as W/L pills, oldest first.
@@ -77,6 +93,7 @@ export async function renderTeams(src, slug) {
     if (src.ad2l) ad2l = await src.data();
   } catch (e) { app.innerHTML = `${pageHead(src.kicker, "Teams")}${errorBox(e)}`; return; }
   const base = `${src.root}/teams`;
+  const scouting = await miniScouting(src).catch(() => null);
   let teams = listTeams(matches, ad2l?.teams ?? []);
   if (ad2l) {
     // AD2L records from PlayOn's series scores (official; complete even when a game's
@@ -232,14 +249,22 @@ export async function renderTeams(src, slug) {
   const noGames = `<div class="panel empty">No games yet.</div>`;
   const noPlayers = `<div class="panel empty">No player data${h.private_games ? " (private scrims only)" : ""}.</div>`;
 
+  // Before a player has games for the team: their recent pubs, on the current mini's teams.
+  const pubLine = (p) => {
+    const s = scouting && p.account_id != null ? scouting.of(String(p.account_id)).pubs : null;
+    if (!s) return "";
+    if (!s.n) return `<div class="rc-line muted">No public games in the last ${scouting.days} days.</div>`;
+    return `<div class="rc-line" title="Public and ranked games in the ${scouting.days} days before the draft. Positions are guessed from lane and farm."><b>${s.w}–${s.n - s.w}</b> in ${plural(s.n, "pub")} · ${pct0(s.w / s.n)}${s.main ? ` · mostly Pos ${s.main}` : ""}</div>
+        <div class="rc-heroes">${s.heroes.slice(0, 5).map(([hero, n, w]) => `<a href="${heroHref(src, hero)}" title="${esc(hero)} · ${w}–${n - w} in pubs">${portrait(hero)}</a>`).join("")}</div>`;
+  };
   // Roster: one card per player, in position order.
   const playerCard = (p, g, i, { captain = false, standin = false } = {}) => `<article class="rc${g ? "" : " idle"}" style="--i:${Math.min(i, 12)}">
       <div class="rc-top"><span class="rc-pos">${g?.position ? POS[g.position] : standin ? "Stand-in" : ""}</span>${captain ? '<span class="cap" title="Captain">Captain</span>' : ""}${tierTag(p.key)}</div>
       <div class="rc-name">${playerLink(src, p)}</div>
-      <div class="rc-rank">${rankLabel(p.rank_tier) ? esc(rankLabel(p.rank_tier)) : "&nbsp;"}${p.price != null ? ` · <span class="rc-price" title="Price paid in the mini's player auction">Drafted for $${p.price}</span>` : ""}</div>
+      <div class="rc-rank">${[rankLabel(p.rank_tier) ? esc(rankLabel(p.rank_tier)) : "", p.price != null ? `<span class="rc-price" title="Price paid in the mini's player auction">Drafted for $${p.price}</span>` : ""].filter(Boolean).join(" · ") || "&nbsp;"}</div>
       ${g ? `<div class="rc-line"><b>${g.wins}–${g.games - g.wins}</b> in ${plural(g.games, "game")} · ${pct0(g.wins / g.games)} · KDA ${g.kda.toFixed(2)}</div>
         <div class="rc-heroes">${g.heroes.slice(0, 5).map((x) => `<a href="${heroHref(src, x.hero)}" title="${esc(x.hero)} · ${x.wins}–${x.games - x.wins}">${portrait(x.hero)}</a>`).join("")}</div>`
-      : `<div class="rc-line muted">No games with stats for ${esc(team.name)} yet.</div>`}
+      : pubLine(p) || `<div class="rc-line muted">No games with stats for ${esc(team.name)} yet.</div>`}
     </article>`;
   const rosterCards = roster
     ? members.map((m, i) => playerCard(m, m.g, i, { captain: m.captain })).join("")
@@ -435,6 +460,9 @@ export async function renderTeams(src, slug) {
     ["roster", `<h2>${roster ? "Roster" : "Players"}</h2>
       <p class="table-note wm-intro">${rosterNote}</p>
       ${rosterCards ? `<div class="rc-grid reveal">${rosterCards}</div>` : noPlayers}
+      ${scouting && members.length ? `<h2 id="esports-history">Esports history and pubs</h2>
+        <p class="table-note wm-intro">Each player's last two AD2L seasons, their past minis and their pubs in the ${scouting.days} days before the draft.</p>
+        <div class="team-scout reveal">${members.map((m, i) => `<section class="ts-player" style="--i:${Math.min(i, 12)}"><h3>${playerLink(src, m)}${m.captain ? ' <span class="cap" title="Captain">Captain</span>' : ""}</h3>${scouting.card(String(m.account_id))}</section>`).join("")}</div>` : ""}
       ${standinCards ? `<h2>Stand-ins</h2><p class="table-note wm-intro">Played for ${esc(team.name)} without being on the roster.</p><div class="rc-grid reveal">${standinCards}</div>` : ""}
       ${h.detailed.length ? `<h2>Player stats for this team</h2><div id="t"></div>` : ""}
       ${pairs.pairs.length ? `<h2>Pairs${info("team_pairs")}</h2><div id="pairs"></div>

@@ -6743,3 +6743,10 @@ tr.mr-row-avoid td:first-child { box-shadow: inset 3px 0 0 var(--loss, #e05a5a);
 .mr-troles button.mr-role { clip-path: none; min-width: 22px; padding: 2px 5px; font-size: .7rem; background: none; opacity: .75; cursor: pointer; }
 .mr-troles button.mr-role.off { opacity: .35; }
 .mr-troles button.mr-role.on { opacity: 1; background: var(--rc); color: #0d1420; }
+
+/* Mini team page: each player's AD2L seasons, past minis and pubs (pages/teams.js, parts/mini-room.js scoutCard). */
+.team-scout { display: grid; gap: 14px; }
+.ts-player { padding: 14px 16px; border: 1px solid var(--seam); background: color-mix(in srgb, var(--bone) 2%, transparent); }
+.ts-player h3 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
+.ts-player .sc-card { margin-top: 10px; }
+@media (max-width: 760px) { .ts-player .sc-card { grid-template-columns: 1fr; } }
