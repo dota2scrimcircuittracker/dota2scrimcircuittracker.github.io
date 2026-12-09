@@ -66,7 +66,7 @@ export const NEXT_MINI = {
   batch: 20,
   // The auction on playerbase.fun (ad2l.playerbase.fun/auction/<id>) once the admins make it: the
   // war room (pages/mini.js) follows it live. Until then captains can paste its link in the room.
-  auction: null,
+  auction: 71,
   // Captains the admins have confirmed (account ids), before the auction names them all. The draft
   // room puts them first among the likely captains.
   captains: ["173365627"], // Fav
