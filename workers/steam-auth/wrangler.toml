@@ -28,3 +28,12 @@ class_name = "ScoutStore"
 [[migrations]]
 tag = "scout-v1"
 new_sqlite_classes = ["ScoutStore"]
+
+# The war room's live auction feed (src/auction-live.js).
+[[durable_objects.bindings]]
+name = "AUCTION_HUB"
+class_name = "AuctionHub"
+
+[[migrations]]
+tag = "auction-hub-v1"
+new_sqlite_classes = ["AuctionHub"]

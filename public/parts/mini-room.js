@@ -1,8 +1,11 @@
 // The Winter Mini war room (pages/mini.js, #/winter26/): the captain's plan (My plan tab) and the
 // live auction (War room tab). Numbers from lib/mini-draft.js.
 // The room's state comes from one of three places, best first:
-//   live:    playerbase.fun's auction state, every 3 s (through the steam-auth Worker's /auction/<id>;
-//            localhost:3000 may read it directly). After 3 failed reads it falls back to manual.
+//   live:    playerbase.fun's auction state, pushed: one WebSocket to the steam-auth Worker's
+//            /auction/live, whose hub reads playerbase once a second for everyone and sends only what
+//            changed. If that goes quiet or fails, the backup reads /auction/<id> every 3 s itself
+//            (localhost:3000 may read playerbase directly) until the push is back. After 3 failed
+//            reads it falls back to manual.
 //   manual:  captains and sales entered by hand (kept in this browser).
 //   guess:   before either, the likeliest captains on budgets from their MMR, so prices show early.
 // The plan and the room stay in this browser (localStorage); nothing is sent anywhere.
@@ -12,13 +15,17 @@ import { heroImg } from "../lib/hero-meta.js";
 import {
   ROLES, ROLE_NAMES, SLOTS, fromFeed, pickAuction, manualRoom, manualStep, readRoom, bidRange, rivals, recommend, splitBudget, mainRoles,
 } from "../lib/mini-draft.js";
+import { applyPatch } from "../lib/auction-patch.js";
 
 const PLAN_KEY = `${NEXT_MINI.key}-plan`, ROOM_KEY = `${NEXT_MINI.key}-room`;
 const WORKER = "https://steam-auth.ad2lstats.workers.dev";
-// Every 1.5 s while the page is open and in view; the Worker caches 1 s, so a move on playerbase shows
-// here within ~2.5 s. FIND: how often to look for the mini's auction in playerbase's list (none yet /
-// one found: a newer one replaces a test auction).
-const POLL = 1500, RETRY = 5000, FAILS = 3, TIMEOUT = 8000, FIND = 10000, REFIND = 30000;
+const LIVE = `${WORKER.replace(/^http/, "ws")}/auction/live`;
+// The backup, while the push is down: a read every 3 s while the page is open and in view (the Worker
+// caches 1 s). FIND: how often the backup looks for the mini's auction in playerbase's list (none yet /
+// one found: a newer one replaces a test auction). SILENT: no word from the push for this long (it
+// beats every 5 s) and it counts as down. RELINK: waits before trying the push again.
+const POLL = 3000, RETRY = 5000, FAILS = 3, TIMEOUT = 8000, FIND = 10000, REFIND = 30000, SILENT = 12000;
+const RELINK = [1000, 3000, 5000, 10000, 30000];
 const PAST = Math.max(0, ...MINIS.map((m) => m.auction ?? 0));
 
 // ---------- small renderers, shared with pages/mini.js ----------
@@ -220,13 +227,14 @@ const getJson = async (url) => {
 // Look for the mini's auction in playerbase's list, then keep an eye out for a newer one.
 async function find() {
   clearTimeout(feed.finder); feed.finder = null;
+  if (live.ok) return; // the push looks for it
   if (feed.off || feed.pinned || NEXT_MINI.auction || !onPage()) return;
   if (feed.finding) return;
   if (!document.hidden) {
     feed.finding = true;
     try {
       const id = pickAuction(await getJson(listUrl()), PAST);
-      if (id && id > (feed.id ?? 0) && !feed.off && !feed.pinned) follow(id);
+      if (id && id > (feed.id ?? 0) && !feed.off && !feed.pinned && !live.ok) follow(id);
     } catch {} finally { feed.finding = false; }
   }
   feed.finder = setTimeout(find, feed.id ? REFIND : FIND);
@@ -234,6 +242,7 @@ async function find() {
 
 async function poll() {
   clearTimeout(feed.timer); feed.timer = null;
+  if (live.ok) return; // the push has it
   if (!feed.id || !onPage()) { feed.status = feed.id ? feed.status : "off"; return; }
   if (document.hidden) { feed.timer = setTimeout(poll, POLL); return; }
   if (feed.busy) return; // a read is under way; it schedules the next
@@ -241,12 +250,11 @@ async function poll() {
   feed.busy = true;
   let api;
   try { api = await getJson(feedUrl(id)); } catch (e) { api = e; } finally { feed.busy = false; }
+  if (live.ok) return; // the push came back meanwhile; its state is newer
   if (run !== feed.run) { if (feed.id && !feed.timer) poll(); return; } // switched auctions meanwhile
   try {
     if (api instanceof Error) throw api;
-    feed.room = fromFeed(api, ctx?.signups ?? []);
-    feed.fails = 0; feed.at = Date.now(); feed.error = "";
-    feed.status = /CLOSED|FINISHED|DONE|COMPLETE/i.test(feed.room.state ?? "") ? "closed" : "live";
+    take(api);
   } catch (e) {
     feed.fails++; feed.error = e.message || "Couldn't reach the auction.";
     if (feed.fails >= FAILS && feed.status !== "down") {
@@ -258,11 +266,86 @@ async function poll() {
   changed();
   if (feed.status !== "closed") feed.timer = setTimeout(poll, feed.status === "down" ? RETRY : POLL);
 }
+// A state from playerbase (pushed or read): the room, and whether the auction is over.
+function take(api, at = Date.now()) {
+  feed.room = fromFeed(api, ctx?.signups ?? []);
+  feed.fails = 0; feed.at = at; feed.error = "";
+  feed.status = /CLOSED|FINISHED|DONE|COMPLETE/i.test(feed.room.state ?? "") ? "closed" : "live";
+}
+
+// ---------- the push (see the top of the file) ----------
+const live = { ws: null, key: "", ok: false, last: 0, data: null, v: 0, tries: 0, retry: null, dog: null };
+// What to ask the hub for: the pinned or set auction, else the newest one after the past minis'.
+const liveKey = () => (feed.off ? "" : feed.pinned || NEXT_MINI.auction ? (feed.id ? `id=${feed.id}` : "") : `after=${PAST}`);
+function link() {
+  const key = onPage() && typeof WebSocket !== "undefined" ? liveKey() : "";
+  if (key && key === live.key && live.ws) return;
+  unlink();
+  if (!key) return;
+  clearTimeout(live.retry); live.retry = null;
+  live.key = key; live.last = Date.now();
+  let ws;
+  try { ws = new WebSocket(`${LIVE}?${key}`); } catch { return lost(); }
+  live.ws = ws;
+  ws.onmessage = (e) => { if (live.ws === ws) heard(e.data); };
+  ws.onclose = ws.onerror = () => { if (live.ws === ws) lost(); };
+  live.dog = setInterval(watch, 2000);
+}
+function unlink() {
+  clearInterval(live.dog); live.dog = null;
+  const ws = live.ws, was = live.ok;
+  Object.assign(live, { ws: null, key: "", ok: false, data: null, v: 0 });
+  if (ws) { ws.onmessage = ws.onclose = ws.onerror = null; try { ws.close(); } catch {} }
+  if (was) backup();
+}
+// The push failed or went quiet: the backup takes over, and the push is tried again shortly.
+function lost() {
+  unlink(); backup();
+  clearTimeout(live.retry);
+  live.retry = setTimeout(() => { live.retry = null; link(); }, RELINK[Math.min(live.tries++, RELINK.length - 1)]);
+}
+function backup() {
+  if (!ctx || !onPage()) return;
+  if (feed.id && !feed.timer && feed.status !== "closed") poll();
+  if (!feed.finder) find();
+}
+function watch() {
+  if (!onPage()) { unlink(); clearTimeout(live.retry); live.retry = null; return; }
+  if (Date.now() - live.last > SILENT) lost();
+}
+function heard(text) {
+  let m;
+  try { m = JSON.parse(text); } catch { return; }
+  live.last = Date.now();
+  // The hub found (or moved on to) a newer auction while we're following by ourselves.
+  const mine = m.id == null || m.id === feed.id || (!feed.pinned && !NEXT_MINI.auction && m.id > (feed.id ?? 0));
+  if (!mine) return;
+  if (m.t === "full") {
+    if (m.id !== feed.id) { feed.run++; feed.id = m.id; feed.room = null; feed.fails = 0; saveRoom(); }
+    live.data = m.data; live.v = m.v;
+    good(); take(m.data); changed();
+  } else if (m.t === "patch") {
+    if (!live.data || m.id !== feed.id || m.v !== live.v + 1) return lost(); // missed one: reconnect for a full copy
+    live.data = applyPatch(live.data, m.ops); live.v = m.v;
+    take(live.data); changed();
+  } else if (m.t === "beat") {
+    if (!m.ok) { if (live.ok) { live.ok = false; backup(); changed(); } return; }
+    if (m.id == null) { if (!feed.id) { good(); changed(); } return; } // still looking: nothing to show yet
+    if (live.data && m.id === feed.id) { good(); if (feed.status === "live" || feed.status === "closed") feed.at = Date.now() - (m.age ?? 0); changed(); }
+  }
+}
+// The push works: the backup stops.
+function good() {
+  live.ok = true; live.tries = 0;
+  clearTimeout(feed.timer); feed.timer = null;
+  clearTimeout(feed.finder); feed.finder = null;
+}
 // The auction's number from a playerbase.fun link or a bare number.
 export const auctionId = (s) => { const m = String(s ?? "").match(/(?:auctions?\/)?(\d{1,7})\/?(?:[?#].*)?$/); return m ? Number(m[1]) : null; };
 function follow(id) {
   feed.run++; feed.id = id; feed.room = null; feed.fails = 0; feed.error = ""; feed.status = id ? "connecting" : "off";
   saveRoom(); changed();
+  link(); // the push follows the new target (or stops)
   if (id) poll(); else { clearTimeout(feed.timer); feed.timer = null; }
 }
 // A pasted link or number (pinned: no switching by itself), or null to stop following anything.
@@ -280,11 +363,14 @@ export function autoFollow() {
 // (Re)starts the feed whenever the page draws: coming back to the page or the tab picks up at once.
 export function startRoom(c) {
   ctx = c;
+  if (!live.ws && !live.retry) link();
   if (feed.id && !feed.timer && feed.status !== "closed") { if (feed.status === "off") feed.status = "connecting"; poll(); }
   if (!feed.finder) find();
 }
 if (typeof document !== "undefined") document.addEventListener("visibilitychange", () => {
   if (document.hidden || !ctx || !onPage()) return;
+  if (!live.ws) link();
+  if (live.ok) return;
   if (feed.id && feed.status !== "closed") poll();
   if (!feed.off && !feed.pinned) find();
 });
@@ -449,7 +535,7 @@ export function wirePlan(root, rerender) {
 const ago = (t) => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? `${s}s ago` : `${Math.round(s / 60)} min ago`; };
 export function statusPill() {
   const src = roomSource(), f = feed;
-  if (src === "live") return `<span class="mr-pill live"><i></i>Live · auction ${f.id} · ${f.status === "closed" ? "closed" : /NOT_READY|PENDING|WAITING/i.test(f.room?.state ?? "") ? "waiting for the admins to start it" : `updated ${ago(f.at)}`}</span>`;
+  if (src === "live") return `<span class="mr-pill live"><i></i>Live${live.ok || (live.ws && !live.tries) ? "" : " (backup)"} · auction ${f.id} · ${f.status === "closed" ? "closed" : /NOT_READY|PENDING|WAITING/i.test(f.room?.state ?? "") ? "waiting for the admins to start it" : `updated ${ago(f.at)}`}</span>`;
   if (f.status === "connecting") return `<span class="mr-pill"><i></i>Connecting to auction ${f.id}…</span>`;
   if (f.status === "down") return `<span class="mr-pill down"><i></i>Feed down (${esc(f.error)}) · manual mode, retrying</span>`;
   if (src === "manual") return `<span class="mr-pill manual"><i></i>Manual mode</span>`;

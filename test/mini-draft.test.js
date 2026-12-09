@@ -174,7 +174,7 @@ test("splitBudget: high-priority roles get more, the split adds up", () => {
   assert.deepEqual(splitBudget(500, []), {});
 });
 
-test("Worker /auction/<id>: our pages only, numeric ids only, passes the auction's state through", async () => {
+test("Worker /auction/<id>: our pages only, numeric ids only, passes the auction's state through, trimmed", async () => {
   const { auctionRequest } = await import("../workers/steam-auth/src/auction.js");
   const ok = ["https://dota2scrimcircuittracker.github.io"];
   const calls = [];
@@ -183,7 +183,7 @@ test("Worker /auction/<id>: our pages only, numeric ids only, passes the auction
   const r = await get("/auction/63");
   assert.equal(r.status, 200);
   assert.equal(r.headers.get("access-control-allow-origin"), ok[0]);
-  assert.deepEqual(await r.json(), { auction: { id: 63 } });
+  assert.deepEqual(await r.json(), { auction: { id: 63 }, bidders: [], lots: [], sales: [], bids: [] });
   assert.match(calls[0], /\/api\/auctions\/63\/state\//);
   assert.equal((await get("/auction/63", "https://evil.example")).status, 403);
   assert.equal((await get("/auction/../../x")).status, 404);

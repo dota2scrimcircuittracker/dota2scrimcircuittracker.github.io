@@ -1,10 +1,12 @@
 // GET /auction/<id>: a playerbase.fun auction's live state (who's up, bids, sales, purses) for the
 // Winter Mini war room (public/parts/mini-room.js). The auction site only lets localhost:3000 read
-// it from a browser, so the live site reads it through here. Read-only: no secrets, nothing stored.
+// it from a browser, so the live site reads it through here. Trimmed to the fields the room reads
+// (lib/auction-patch.js): ~280 KB upstream. The live push is auction-live.js; this is its backup. Read-only: no secrets, nothing stored.
 // Our pages only (allowedOrigins), a numeric id only, GET only, so this isn't an open proxy. Cached 1 s
 // at the edge so a room full of viewers polling every 1.5 s costs the auction site about a read a second.
 // GET /auctions: the auction site's list of auctions (id, name, state, updated), so the war room finds
 // the mini's auction by itself once the admins make it. Cached 10 s.
+import { trimState } from "../../../public/lib/auction-patch.js";
 const UPSTREAM = (id) => `https://ad2l.api.playerbase.fun/api/auctions/${id}/state/?format=json`;
 const LIST = "https://ad2l.api.playerbase.fun/api/auctions/?format=json";
 
@@ -31,7 +33,7 @@ export async function auctionRequest(req, allowedOrigins, fetcher = fetch) {
     const r = await fetcher(UPSTREAM(id), opts(1));
     if (r.status === 404) return respond(json({ error: "No auction with that number." }, 404));
     if (!r.ok) return respond(json({ error: `The auction site answered ${r.status}.` }, 502));
-    return respond(new Response(await r.text(), { headers: { "content-type": "application/json" } }));
+    return respond(json(trimState(await r.json())));
   } catch {
     return respond(json({ error: "Couldn't reach the auction site." }, 502));
   }

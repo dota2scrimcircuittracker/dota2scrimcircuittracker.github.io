@@ -268,13 +268,21 @@ How it works; `pages/mini.js`, `parts/mini-room.js`, numbers in `lib/mini-draft.
   MMR), for the budget estimates. `node scripts/minis/mini-captains.js` reads the closed auctions once;
   rerun only when a past mini is added.
 
-The price model and its backtest are described at the top of `lib/mini-draft.js`. The live room reads
-playerbase.fun's auction state every 1.5 s while the page is open and in view (at once on coming back to
-it). Its CORS only lets `localhost:3000` read it from a browser, so other pages go through the steam-auth
+The price model and its backtest are described at the top of `lib/mini-draft.js`. The live room is
+pushed: each open war room keeps one WebSocket to the steam-auth Worker's `/auction/live`
+(`workers/steam-auth/src/auction-live.js`). One `AuctionHub` Durable Object per target (`?id=<n>`, or
+`?after=<last past mini's id>` to find it) reads playerbase.fun once a second for everyone watching and
+sends only what changed (`lib/auction-patch.js`: the ~280 KB state trimmed to what `fromFeed` reads, then
+diffed; a bid is a few hundred bytes), with a beat every 5 s. It stops when the last viewer leaves, and uses
+a plain timer, not alarms or storage (free-plan limits). Cost: one Worker request per viewer per visit.
+If the push fails, goes quiet for 12 s or says playerbase isn't answering, the room falls back to reading
+it itself every 3 s ("Live (backup)" in the pill) and retries the push (1 s, 3 s, 5 s, 10 s, then every 30 s).
+playerbase's CORS only lets `localhost:3000` read it from a browser, so the backup goes through the
 Worker's `GET /auction/<id>` (`workers/steam-auth/src/auction.js`: our origins only, numeric ids, 1 s edge
-cache, nothing stored). The room finds the auction by itself: every 10 s it reads playerbase's auction list
-(the Worker's `GET /auctions`, 10 s cache) and follows the newest auction with an id above every past
-mini's (`pickAuction`), then checks every 30 s for a newer one (a test auction gives way to the real one).
+cache, trimmed, nothing stored). The hub finds the auction by itself (the backup does the same): every 10 s
+it reads playerbase's auction list (the backup uses the Worker's `GET /auctions`, 10 s cache) and follows
+the newest auction with an id above every past mini's (`pickAuction`), then checks every 30 s for a newer
+one (a test auction gives way to the real one).
 `NEXT_MINI.auction`, once set, skips the search. A pasted link pins that auction (a pasted past one isn't
 kept to the next visit); "Follow automatically" goes back to searching, Disconnect stops it. Plans and hand-run rooms
 stay in the visitor's browser (localStorage `winter26-plan`, `winter26-room`).
