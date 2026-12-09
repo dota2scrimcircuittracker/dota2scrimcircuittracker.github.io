@@ -515,8 +515,11 @@ export function pageList(list, { size = PAGE_SIZE, page = 0, at = list, onChange
 // For the search tables (parts/tables.js): dir ("asc" | "desc") to start with, nullsLast (empty
 // values after every value, in either direction) and onSort(key, dir) after a change.
 // rowClass(r): an extra class for a row (the Teams table marks its champion).
-export function sortableTable(el, columns, rows, sortKey, { toolbar = false, dir: startDir = "desc", nullsLast = false, onSort = null, rowClass = null } = {}) {
-  let key = sortKey, dir = startDir === "asc" ? 1 : -1, density = 0, pages = null, page = 0, rowPage = 0;
+// keep: a table redrawn in place (live data) keeps the reader's sort and row page.
+export function sortableTable(el, columns, rows, sortKey, { toolbar = false, dir: startDir = "desc", nullsLast = false, onSort = null, rowClass = null, keep = false } = {}) {
+  const was = keep ? el._tableView : null;
+  let key = was?.key ?? sortKey, dir = was?.dir ?? (startDir === "asc" ? 1 : -1), density = 0, pages = null, page = 0, rowPage = was?.rowPage ?? 0;
+  if (keep) el._tableView = { get key() { return key; }, get dir() { return dir; }, get rowPage() { return rowPage; } };
   const max = Object.fromEntries(columns.filter((c) => c[4]).map(([k]) => [k, Math.max(...rows.map((r) => r[k] ?? 0)) || 1]));
   const labelOf = Object.fromEntries(columns.map(([k, l]) => [k, l]));
   const pageOf = (k) => pages?.findIndex((pg) => pg.includes(k)) ?? -1;

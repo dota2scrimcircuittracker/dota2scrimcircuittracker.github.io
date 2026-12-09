@@ -124,7 +124,7 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
       ["worth", "Worth", (v) => (v == null ? "—" : money(v)), "", null, "mr_worth"],
       ["edge", "Value", (v) => (v == null ? "—" : `<span class="mr-edge ${edgeCls(v)}">${signed(v, "$")}</span>`), "", null, "mr_value"],
       ["minis", "Minis", (v, r) => (v ? `${v}${r.hist.some((e) => e.captain) ? " · C" : ""}` : "—"), "", null, "mr_minis"],
-    ], rows, "mmr", { toolbar: true, nullsLast: true, rowClass: (r) => [r.sold ? "mr-row-sold" : "", r.star === 2 ? "mr-row-target" : r.star === 0 ? "mr-row-avoid" : ""].join(" ").trim() });
+    ], rows, "mmr", { toolbar: true, nullsLast: true, keep: true, rowClass: (r) => [r.sold ? "mr-row-sold" : "", r.star === 2 ? "mr-row-target" : r.star === 0 ? "mr-row-avoid" : ""].join(" ").trim() });
   };
 
   // ---- Captains ----
@@ -193,8 +193,10 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
 
   // Scouting filters.
   const sc = panel("scouting");
-  sc.addEventListener("click", (e) => { const b = e.target.closest("[data-role]"); if (!b) return; filt.role = +b.dataset.role; for (const x of sc.querySelectorAll("[data-role]")) x.classList.toggle("on", x === b); drawScouting(); });
-  sc.addEventListener("input", (e) => { if (e.target.id === "mr-q") { filt.q = e.target.value; drawScouting(); } });
+  // A new filter starts the list from its first page (the sort stays).
+  const refilter = () => { const box = document.getElementById("mr-scout-table"); if (box?._tableView) box._tableView = { ...box._tableView, rowPage: 0 }; drawScouting(); };
+  sc.addEventListener("click", (e) => { const b = e.target.closest("[data-role]"); if (!b) return; filt.role = +b.dataset.role; for (const x of sc.querySelectorAll("[data-role]")) x.classList.toggle("on", x === b); refilter(); });
+  sc.addEventListener("input", (e) => { if (e.target.id === "mr-q") { filt.q = e.target.value; refilter(); } });
 
   // ---- a player's card ----
   function scoutCard(id) {
