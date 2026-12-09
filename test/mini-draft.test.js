@@ -136,8 +136,18 @@ test("fromFeed copes with an auction laid out differently", () => {
   assert.equal(room.slots, 4);
   assert.deepEqual([room.open.account_id, room.open.bid, room.open.leader], ["55", 30, 1]);
   // A lot marked open after it sold is not on the block.
-  const stale = fromFeed({ ...api, lots: api.lots.map((l) => (l.id === 1 ? { ...l, is_open: true } : { ...l, is_open: false })) }, signups);
+  const stale = fromFeed({ ...api, bids: [], lots: api.lots.map((l) => (l.id === 1 ? { ...l, is_open: true } : { ...l, is_open: false })) }, signups);
   assert.equal(stale.open, null);
+});
+
+test("fromFeed: on the block is the newest nominated unsold lot, not every is_open one", () => {
+  const lot = (id, extra) => ({ id, name: `P${id}`, is_open: true, is_sold: false, custom_lot_attributes: { mmr: 3000 + id }, ...extra });
+  const api = (state, lots, sales = []) => ({ auction: { auction_state: state }, bidders: [], lots, sales, bids: [] });
+  const lots = [lot(1), lot(2, { time_nominated: "2026-12-09T01:40:00Z" }), lot(3, { time_nominated: "2026-12-09T01:41:00Z" }), lot(4, { time_nominated: null })];
+  assert.equal(fromFeed(api("BID", lots)).open.name, "P3");
+  assert.equal(fromFeed(api("BID", lots, [{ lot: 3, bidder: 1, amount: 0, created: "2026-12-09T01:42:00Z" }])).open.name, "P2");
+  assert.equal(fromFeed(api("NOMINATE", lots)).open, null);
+  assert.equal(fromFeed(api("BID", lots.map((l) => ({ ...l, time_nominated: null })))).open, null);
 });
 
 // A small hand-run room: 3 captains, 2 buys each, 8 players.

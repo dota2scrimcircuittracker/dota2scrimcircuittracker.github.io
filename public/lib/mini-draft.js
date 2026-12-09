@@ -245,7 +245,17 @@ export function fromFeed(api, signups = []) {
   const sales = (api.sales ?? []).map((x) => ({ lot: x.lot, account_id: acct.get(x.lot) ?? "", captain: x.bidder, price: num(x.amount) ?? 0, at: Date.parse(x.created) || 0 }))
     .sort((a, b) => a.at - b.at);
   const sold = new Set(sales.map((x) => x.lot));
-  const open = (api.lots ?? []).find((l) => l.is_open && !l.is_sold && !sold.has(l.id));
+  // On the block: the newest nominated lot that hasn't sold (is_open only means "still available":
+  // every unsold lot has it). Nobody while captains are nominating. Feeds without nomination times
+  // (older auctions): the lot with bids on it, else the one open lot if there's exactly one.
+  const unsold = (api.lots ?? []).filter((l) => !l.is_sold && !sold.has(l.id));
+  const noms = unsold.filter((l) => l.time_nominated).sort((a, b) => Date.parse(b.time_nominated) - Date.parse(a.time_nominated));
+  const state = String(api.auction?.auction_state ?? "").toUpperCase();
+  const hasNoms = (api.lots ?? []).some((l) => "time_nominated" in l);
+  const bidOn = new Set((api.bids ?? []).map((b) => b.lot));
+  const open = state === "NOMINATE" ? null
+    : hasNoms ? noms[0] ?? null
+    : unsold.find((l) => bidOn.has(l.id)) ?? (unsold.filter((l) => l.is_open).length === 1 ? unsold.find((l) => l.is_open) : null);
   const bids = open ? (api.bids ?? []).filter((b) => b.lot === open.id).sort((a, b) => num(b.amount) - num(a.amount) || Date.parse(a.created) - Date.parse(b.created)) : [];
   const lots = (api.lots ?? []).map((l) => {
     const a = l.custom_lot_attributes ?? {};
@@ -254,7 +264,7 @@ export function fromFeed(api, signups = []) {
   return {
     source: "live", state: api.auction?.auction_state ?? null, name: api.auction?.name ?? "", slots: num(api.auction?.max_sales_per_bidder) ?? SLOTS,
     captains, sales, lots,
-    open: open ? { account_id: acct.get(open.id) ?? "", bid: num(bids[0]?.amount), leader: bids[0]?.bidder ?? null, bids: bids.length, all_in: !!bids[0]?.is_all_in } : null,
+    open: open ? { account_id: acct.get(open.id) ?? "", lot: open.id, name: open.name ?? "", mmr: num(open.custom_lot_attributes?.mmr), pos: [1, 2, 3, 4, 5].map((i) => num(open.custom_lot_attributes?.[`pos_${i}`]) ?? 1), bid: num(bids[0]?.amount), leader: bids[0]?.bidder ?? null, bids: bids.length, all_in: !!bids[0]?.is_all_in } : null,
   };
 }
 

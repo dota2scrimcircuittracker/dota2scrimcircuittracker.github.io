@@ -13,7 +13,7 @@ import { esc, fmt } from "../core.js";
 import { NEXT_MINI, MINIS, miniShort } from "../lib/minis.js";
 import { heroImg } from "../lib/hero-meta.js";
 import {
-  ROLES, ROLE_NAMES, SLOTS, fromFeed, pickAuction, manualRoom, manualStep, readRoom, bidRange, rivals, recommend, splitBudget, mainRoles,
+  ROLES, ROLE_NAMES, SLOTS, scout, fromFeed, pickAuction, manualRoom, manualStep, readRoom, bidRange, rivals, recommend, splitBudget, mainRoles,
 } from "../lib/mini-draft.js";
 import { applyPatch } from "../lib/auction-patch.js";
 
@@ -562,7 +562,9 @@ function rangeBar(b, bid) {
 function blockHtml(read, me) {
   const room = currentRoom(), open = room.open;
   const src = roomSource();
-  const p = open ? (ctx.players.get(open.account_id) ?? read.pool.find((x) => String(x.account_id) === open.account_id)) : null;
+  // Someone the sign-ups don't know (a test auction's fake players): built from the auction's own lot.
+  const p = open ? (ctx.players.get(open.account_id) ?? read.pool.find((x) => String(x.account_id) === open.account_id)
+    ?? (open.name ? scout({ account_id: open.account_id || `lot:${open.lot}`, name: open.name, mmr: open.mmr, pos: open.pos }) : null)) : null;
   const picker = src !== "live" ? `<div class="mr-picker"><input type="search" id="mr-find" placeholder="Who's up? Type a name" autocomplete="off" value="${esc(blockQuery)}"><div id="mr-find-list" class="mr-find-list">${findList(read)}</div></div>` : "";
   if (!p) return `<section class="mr-box mr-block empty"><h3>On the block</h3>${src === "live" ? `<p class="mr-big">Waiting for the next player…</p>` : ""}${picker}</section>`;
   const mine_ = meInRoom(read);

@@ -23,9 +23,9 @@ const attrs = (a) => {
 export function trimState(api) {
   const list = (v) => (Array.isArray(v) ? v : []);
   return {
-    auction: pick(api?.auction, ["id", "name", "auction_state", "max_sales_per_bidder"]),
+    auction: pick(api?.auction, ["id", "name", "auction_state", "max_sales_per_bidder", "time_current_state_expires"]),
     bidders: list(api?.bidders).map((b) => pick(b, ["id", "name", "purse", "rating", "is_captain"])),
-    lots: list(api?.lots).map((l) => ({ ...pick(l, ["id", "name", "description", "is_open", "is_sold"]), custom_lot_attributes: attrs(l?.custom_lot_attributes) })),
+    lots: list(api?.lots).map((l) => ({ ...pick(l, ["id", "name", "description", "is_open", "is_sold", "nominator", "time_nominated"]), custom_lot_attributes: attrs(l?.custom_lot_attributes) })),
     sales: list(api?.sales).map((s) => pick(s, ["lot", "bidder", "amount", "created"])),
     bids: list(api?.bids).map((b) => pick(b, ["lot", "bidder", "amount", "created", "is_all_in"])),
   };
