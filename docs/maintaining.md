@@ -287,8 +287,12 @@ one (a test auction gives way to the real one).
 kept to the next visit); "Follow automatically" goes back to searching, Disconnect stops it. Plans and hand-run rooms
 stay in the visitor's browser (localStorage `winter26-plan`, `winter26-room`).
 
-After the auction: add the mini to `MINIS`, sync it with `--mini winter26`, remove `NEXT_MINI`, its
-route and the two sync steps. The next season (`NEXT_SEASON` in
+After the auction (done Dec 8): winter26 is in `MINIS` (`league: null`) and synced with
+`node scripts/sync/ad2l-sync.js --mini winter26`; the war room route is gone. Captains' accounts come
+from the sign-ups (each captain's draft money is unique) until games show them. Still to do: set
+`league` once AD2L tickets the games, then resync it during the mini (a live mini re-reads player
+lobbies older than 6 hours). Keep `NEXT_MINI` until the mini is over: the Fantasy tab, the hub line and
+the Draft tab's champion read it. Then remove it and the two sync steps. The next season (`NEXT_SEASON` in
 `divisions.js`, `#/s49/`) shows last season's format until AD2L posts its divisions.
 
 **Past seasons** (`public/lib/seasons-past.js`: S47's eight divisions, Heroic and Aegis apart) are

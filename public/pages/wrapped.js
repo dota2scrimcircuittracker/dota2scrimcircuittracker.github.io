@@ -16,7 +16,7 @@ import { ALL_SCREENS } from "../lib/legendary-screens.js";
 import { modelReads as liveReads, unpackReads } from "../lib/wrapped-reads.js";
 import { draftDataFor } from "../parts/cmdraft.js";
 import { SEASON, slugOf, DIVISIONS as DIVISIONS_LIST, CONFIRMED_FINAL } from "../lib/divisions.js";
-import { MINIS, mini as miniOf, miniShort } from "../lib/minis.js";
+import { MINIS, NEXT_MINI, mini as miniOf, miniShort, miniStatus } from "../lib/minis.js";
 import { miniMatches } from "../lib/finish.js";
 import { PAST_SEASONS, pastSeason } from "../lib/seasons-past.js";
 import { steamAccount } from "../lib/store.js";
@@ -2277,7 +2277,8 @@ async function renderReview(src) {
 const hubScopes = () => {
   const seasons = [{ id: "now", label: SEASON.name, color: "#e8b64c" }];
   for (const s of [...PAST_SEASONS].reverse()) if (!seasons.some((x) => x.id === s.season.toLowerCase())) seasons.push({ id: s.season.toLowerCase(), label: s.season, color: "#e8b64c", season: s.season });
-  const minis = [...MINIS].reverse().map((m) => ({ id: m.key, label: miniShort(m), color: m.color, mini: m }));
+  // The current mini joins once it's over.
+  const minis = [...MINIS].filter((m) => m.key !== NEXT_MINI.key || miniStatus(NEXT_MINI) === "done").reverse().map((m) => ({ id: m.key, label: miniShort(m), color: m.color, mini: m }));
   return { seasons, minis };
 };
 // The one picked in the address (?w=), else the current season.

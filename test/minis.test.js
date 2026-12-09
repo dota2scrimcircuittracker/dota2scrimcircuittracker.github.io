@@ -4,10 +4,13 @@ import { MINIS, NEXT_MINI, miniStatus, miniShape, percentile, historyValue } fro
 import { DIVISIONS } from "../public/lib/divisions.js";
 import { parseCsv, readSignups, mergeSignups } from "../scripts/sync/mini-signups.js";
 
-test("the next mini is not a division or a past mini, and its key is a plain league key", () => {
+test("the current mini is not a division, its key is a plain league key, and once drafted it's in MINIS", () => {
   assert.match(NEXT_MINI.key, /^[a-z0-9]+$/);
   assert.ok(!DIVISIONS.some((d) => d.key === NEXT_MINI.key || (d.slug ?? d.key) === NEXT_MINI.key));
-  assert.ok(!MINIS.some((m) => m.key === NEXT_MINI.key));
+  const m = MINIS.find((x) => x.key === NEXT_MINI.key);
+  assert.ok(m, "Winter Mini 2026 was drafted Dec 8 (auction 71)");
+  assert.equal(m.auction, NEXT_MINI.auction);
+  assert.equal(new Set(MINIS.map((x) => x.hero)).size, MINIS.length, "no two minis share a hero");
 });
 
 test("miniStatus: planning with no nights, then upcoming, live, done (nights at 9 PM Eastern)", () => {
@@ -43,8 +46,8 @@ test("historyValue: each mini averages price and play, then minis average", () =
   assert.equal(historyValue([{ price_pct: 30, rating_pct: null }]).value, 30);
 });
 
-test("past minis: a Dota league id each, oldest first, keys unique", () => {
-  assert.ok(MINIS.every((m) => Number.isInteger(m.league)));
+test("minis: a Dota league id each (the current one may wait for its), oldest first, keys unique", () => {
+  assert.ok(MINIS.every((m) => Number.isInteger(m.league) || (m.key === NEXT_MINI.key && m.league === null)));
   assert.ok(MINIS.every((m, i) => i === 0 || m.drafted > MINIS[i - 1].drafted));
   assert.equal(new Set(MINIS.map((m) => m.key)).size, MINIS.length);
 });

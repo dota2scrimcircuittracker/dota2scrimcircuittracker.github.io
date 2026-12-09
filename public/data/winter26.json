@@ -1,0 +1,973 @@
+{
+ "season": "Winter Mini 2026",
+ "mini": "winter26",
+ "auction": 71,
+ "league_id": 0,
+ "updated": "2026-12-09T05:05:22.535Z",
+ "teams": [
+  {
+   "id": 2239,
+   "name": "Team doctorspikethedotadr",
+   "players": [
+    {
+     "name": "doctorspikethedotadr",
+     "captain": true,
+     "account_id": 19192564,
+     "rank_tier": null
+    },
+    {
+     "name": ".noahnoah",
+     "captain": false,
+     "account_id": 124583057,
+     "rank_tier": null,
+     "price": 255
+    },
+    {
+     "name": "rustyshackleford_dota",
+     "captain": false,
+     "account_id": 72046975,
+     "rank_tier": null,
+     "price": 217
+    },
+    {
+     "name": "andreed",
+     "captain": false,
+     "account_id": 84919731,
+     "rank_tier": null,
+     "price": 49
+    },
+    {
+     "name": "ruskdaddy",
+     "captain": false,
+     "account_id": 420088832,
+     "rank_tier": null,
+     "price": 0
+    }
+   ]
+  },
+  {
+   "id": 2231,
+   "name": "Team rufio29",
+   "players": [
+    {
+     "name": "rufio29",
+     "captain": true,
+     "account_id": 44917413,
+     "rank_tier": null
+    },
+    {
+     "name": "webby1313",
+     "captain": false,
+     "account_id": 121600140,
+     "rank_tier": null,
+     "price": 248
+    },
+    {
+     "name": "sickemm",
+     "captain": false,
+     "account_id": 177364516,
+     "rank_tier": null,
+     "price": 211
+    },
+    {
+     "name": "rounddown6042",
+     "captain": false,
+     "account_id": 333212551,
+     "rank_tier": null,
+     "price": 141
+    },
+    {
+     "name": "alsogaming_40601",
+     "captain": false,
+     "account_id": 98433537,
+     "rank_tier": null,
+     "price": 37
+    }
+   ]
+  },
+  {
+   "id": 2243,
+   "name": "Team mrchilidog._",
+   "players": [
+    {
+     "name": "mrchilidog._",
+     "captain": true,
+     "account_id": 361860757,
+     "rank_tier": null
+    },
+    {
+     "name": "cev_",
+     "captain": false,
+     "account_id": 223376902,
+     "rank_tier": null,
+     "price": 208
+    },
+    {
+     "name": "pensivepika",
+     "captain": false,
+     "account_id": 383400659,
+     "rank_tier": null,
+     "price": 139
+    },
+    {
+     "name": "xTalus",
+     "captain": false,
+     "account_id": 84473930,
+     "rank_tier": null,
+     "price": 84
+    },
+    {
+     "name": "THE_MIGHTY_MIDGET",
+     "captain": false,
+     "account_id": 319214604,
+     "rank_tier": null,
+     "price": 52
+    }
+   ]
+  },
+  {
+   "id": 2240,
+   "name": "Team _ipa",
+   "players": [
+    {
+     "name": "_ipa",
+     "captain": true,
+     "account_id": 6714821,
+     "rank_tier": null
+    },
+    {
+     "name": "hetjerbear",
+     "captain": false,
+     "account_id": 128672357,
+     "rank_tier": null,
+     "price": 275
+    },
+    {
+     "name": "kayceemj",
+     "captain": false,
+     "account_id": 136072563,
+     "rank_tier": null,
+     "price": 152
+    },
+    {
+     "name": "i7jing",
+     "captain": false,
+     "account_id": 90414502,
+     "rank_tier": null,
+     "price": 108
+    },
+    {
+     "name": "winkx11",
+     "captain": false,
+     "account_id": 188361397,
+     "rank_tier": null,
+     "price": 1
+    }
+   ]
+  },
+  {
+   "id": 2232,
+   "name": "Team dank_smokah",
+   "players": [
+    {
+     "name": "dank_smokah",
+     "captain": true,
+     "account_id": 174273718,
+     "rank_tier": null
+    },
+    {
+     "name": "LickyTheCow",
+     "captain": false,
+     "account_id": 177205524,
+     "rank_tier": null,
+     "price": 202
+    },
+    {
+     "name": "jgillett10",
+     "captain": false,
+     "account_id": 90802844,
+     "rank_tier": null,
+     "price": 185
+    },
+    {
+     "name": "Hartrun7",
+     "captain": false,
+     "account_id": 439731573,
+     "rank_tier": null,
+     "price": 124
+    },
+    {
+     "name": "supremeyoshi",
+     "captain": false,
+     "account_id": 182263270,
+     "rank_tier": null,
+     "price": 99
+    }
+   ]
+  },
+  {
+   "id": 2241,
+   "name": "Team stayingcloudyy",
+   "players": [
+    {
+     "name": "stayingcloudyy",
+     "captain": true,
+     "account_id": 960877198,
+     "rank_tier": null
+    },
+    {
+     "name": "mercury16",
+     "captain": false,
+     "account_id": 272264716,
+     "rank_tier": null,
+     "price": 214
+    },
+    {
+     "name": "Marooniii",
+     "captain": false,
+     "account_id": 93641593,
+     "rank_tier": null,
+     "price": 170
+    },
+    {
+     "name": "pkoq",
+     "captain": false,
+     "account_id": 19958520,
+     "rank_tier": null,
+     "price": 131
+    },
+    {
+     "name": "grapeslice",
+     "captain": false,
+     "account_id": 839817451,
+     "rank_tier": null,
+     "price": 16
+    }
+   ]
+  },
+  {
+   "id": 2233,
+   "name": "Team daforeigner_36880",
+   "players": [
+    {
+     "name": "daforeigner_36880",
+     "captain": true,
+     "account_id": 892908607,
+     "rank_tier": null
+    },
+    {
+     "name": "blunnted",
+     "captain": false,
+     "account_id": 1013327441,
+     "rank_tier": null,
+     "price": 291
+    },
+    {
+     "name": "lorenzo_dota",
+     "captain": false,
+     "account_id": 121514552,
+     "rank_tier": null,
+     "price": 182
+    },
+    {
+     "name": "CaliSunday",
+     "captain": false,
+     "account_id": 87053302,
+     "rank_tier": null,
+     "price": 96
+    },
+    {
+     "name": "cam273",
+     "captain": false,
+     "account_id": 178434754,
+     "rank_tier": null,
+     "price": 39
+    }
+   ]
+  },
+  {
+   "id": 2234,
+   "name": "Team pitchblack1345",
+   "players": [
+    {
+     "name": "pitchblack1345",
+     "captain": true,
+     "account_id": 27717421,
+     "rank_tier": null
+    },
+    {
+     "name": "dosiia",
+     "captain": false,
+     "account_id": 298941156,
+     "rank_tier": null,
+     "price": 338
+    },
+    {
+     "name": "00gata00",
+     "captain": false,
+     "account_id": 425170118,
+     "rank_tier": null,
+     "price": 133
+    },
+    {
+     "name": "target8912",
+     "captain": false,
+     "account_id": 99410301,
+     "rank_tier": null,
+     "price": 86
+    },
+    {
+     "name": "wackodubbz",
+     "captain": false,
+     "account_id": 905744030,
+     "rank_tier": null,
+     "price": 36
+    }
+   ]
+  },
+  {
+   "id": 2242,
+   "name": "Team prevostqc",
+   "players": [
+    {
+     "name": "prevostqc",
+     "captain": true,
+     "account_id": 29449459,
+     "rank_tier": null
+    },
+    {
+     "name": "shattovv",
+     "captain": false,
+     "account_id": 116546314,
+     "rank_tier": null,
+     "price": 182
+    },
+    {
+     "name": "brown7242",
+     "captain": false,
+     "account_id": 75379546,
+     "rank_tier": null,
+     "price": 156
+    },
+    {
+     "name": "notpeyton4964",
+     "captain": false,
+     "account_id": 201128635,
+     "rank_tier": null,
+     "price": 141
+    },
+    {
+     "name": "itskrxwn",
+     "captain": false,
+     "account_id": 429097286,
+     "rank_tier": null,
+     "price": 1
+    }
+   ]
+  },
+  {
+   "id": 2235,
+   "name": "Team furious_georges",
+   "players": [
+    {
+     "name": "furious_georges",
+     "captain": true,
+     "account_id": 119689570,
+     "rank_tier": null
+    },
+    {
+     "name": "unhealthymango",
+     "captain": false,
+     "account_id": 1202546376,
+     "rank_tier": null,
+     "price": 304
+    },
+    {
+     "name": "Dirj",
+     "captain": false,
+     "account_id": 98580597,
+     "rank_tier": null,
+     "price": 99
+    },
+    {
+     "name": "icarus_dmc",
+     "captain": false,
+     "account_id": 1041481091,
+     "rank_tier": null,
+     "price": 94
+    },
+    {
+     "name": "Dudeweedlmao",
+     "captain": false,
+     "account_id": 34077312,
+     "rank_tier": null,
+     "price": 92
+    }
+   ]
+  },
+  {
+   "id": 2244,
+   "name": "Team rhino",
+   "players": [
+    {
+     "name": "rhino",
+     "captain": true,
+     "account_id": 411352249,
+     "rank_tier": null
+    },
+    {
+     "name": "humblekorean",
+     "captain": false,
+     "account_id": 202993487,
+     "rank_tier": null,
+     "price": 250
+    },
+    {
+     "name": ".frogger",
+     "captain": false,
+     "account_id": 103222673,
+     "rank_tier": null,
+     "price": 169
+    },
+    {
+     "name": "apc9ksd",
+     "captain": false,
+     "account_id": 100063132,
+     "rank_tier": null,
+     "price": 56
+    },
+    {
+     "name": "sickign",
+     "captain": false,
+     "account_id": 405619205,
+     "rank_tier": null,
+     "price": 0
+    }
+   ]
+  },
+  {
+   "id": 2237,
+   "name": "Team finley_69",
+   "players": [
+    {
+     "name": "finley_69",
+     "captain": true,
+     "account_id": 39176829,
+     "rank_tier": null
+    },
+    {
+     "name": "Khandey",
+     "captain": false,
+     "account_id": 334152025,
+     "rank_tier": null,
+     "price": 307
+    },
+    {
+     "name": "jbakes17.",
+     "captain": false,
+     "account_id": 104031593,
+     "rank_tier": null,
+     "price": 200
+    },
+    {
+     "name": "ratatoui77e",
+     "captain": false,
+     "account_id": 392710282,
+     "rank_tier": null,
+     "price": 49
+    },
+    {
+     "name": "connor372",
+     "captain": false,
+     "account_id": 191210427,
+     "rank_tier": null,
+     "price": 15
+    }
+   ]
+  },
+  {
+   "id": 2238,
+   "name": "Team sleepiestslug",
+   "players": [
+    {
+     "name": "sleepiestslug",
+     "captain": true,
+     "account_id": 1042752918,
+     "rank_tier": null
+    },
+    {
+     "name": "_youngmasterr",
+     "captain": false,
+     "account_id": 370036408,
+     "rank_tier": null,
+     "price": 295
+    },
+    {
+     "name": "serenhaide",
+     "captain": false,
+     "account_id": 164620569,
+     "rank_tier": null,
+     "price": 126
+    },
+    {
+     "name": "111luckylucky",
+     "captain": false,
+     "account_id": 839073473,
+     "rank_tier": null,
+     "price": 102
+    },
+    {
+     "name": "hgpower",
+     "captain": false,
+     "account_id": 182099940,
+     "rank_tier": null,
+     "price": 7
+    }
+   ]
+  },
+  {
+   "id": 2245,
+   "name": "Team benzheming",
+   "players": [
+    {
+     "name": "benzheming",
+     "captain": true,
+     "account_id": 200737099,
+     "rank_tier": null
+    },
+    {
+     "name": "minatoman10",
+     "captain": false,
+     "account_id": 83185088,
+     "rank_tier": null,
+     "price": 250
+    },
+    {
+     "name": "Mangoe",
+     "captain": false,
+     "account_id": 101031980,
+     "rank_tier": null,
+     "price": 167
+    },
+    {
+     "name": "orion_23",
+     "captain": false,
+     "account_id": 132856298,
+     "rank_tier": null,
+     "price": 40
+    },
+    {
+     "name": "rauke22",
+     "captain": false,
+     "account_id": 127644401,
+     "rank_tier": null,
+     "price": 11
+    }
+   ]
+  },
+  {
+   "id": 2246,
+   "name": "Team angrysun",
+   "players": [
+    {
+     "name": "angrysun",
+     "captain": true,
+     "account_id": 117711668,
+     "rank_tier": null
+    },
+    {
+     "name": "shrimptech7",
+     "captain": false,
+     "account_id": 476561146,
+     "rank_tier": null,
+     "price": 296
+    },
+    {
+     "name": "Mathmagician10",
+     "captain": false,
+     "account_id": 94202887,
+     "rank_tier": null,
+     "price": 75
+    },
+    {
+     "name": "rainbowbunny10105653",
+     "captain": false,
+     "account_id": 201626028,
+     "rank_tier": null,
+     "price": 52
+    },
+    {
+     "name": ".graphix.",
+     "captain": false,
+     "account_id": 19034185,
+     "rank_tier": null,
+     "price": 9
+    }
+   ]
+  },
+  {
+   "id": 2247,
+   "name": "Team .kii.",
+   "players": [
+    {
+     "name": ".kii.",
+     "captain": true,
+     "account_id": 104120815,
+     "rank_tier": null
+    },
+    {
+     "name": ".sicknasty.",
+     "captain": false,
+     "account_id": 283078614,
+     "rank_tier": null,
+     "price": 222
+    },
+    {
+     "name": "hulk_12",
+     "captain": false,
+     "account_id": 99260250,
+     "rank_tier": null,
+     "price": 128
+    },
+    {
+     "name": ".klone.",
+     "captain": false,
+     "account_id": 311811891,
+     "rank_tier": null,
+     "price": 59
+    },
+    {
+     "name": "chiaxd",
+     "captain": false,
+     "account_id": 125761946,
+     "rank_tier": null,
+     "price": 42
+    }
+   ]
+  },
+  {
+   "id": 2248,
+   "name": "Team phoenixy",
+   "players": [
+    {
+     "name": "phoenixy",
+     "captain": true,
+     "account_id": 24922145,
+     "rank_tier": null
+    },
+    {
+     "name": "de.la.heeba",
+     "captain": false,
+     "account_id": 35592634,
+     "rank_tier": null,
+     "price": 202
+    },
+    {
+     "name": "teju9975",
+     "captain": false,
+     "account_id": 165746893,
+     "rank_tier": null,
+     "price": 140
+    },
+    {
+     "name": "thiccpoog.ttv",
+     "captain": false,
+     "account_id": 833658374,
+     "rank_tier": null,
+     "price": 102
+    },
+    {
+     "name": "jdog2",
+     "captain": false,
+     "account_id": 154141,
+     "rank_tier": null,
+     "price": 4
+    }
+   ]
+  },
+  {
+   "id": 2249,
+   "name": "Team fav",
+   "players": [
+    {
+     "name": "fav",
+     "captain": true,
+     "account_id": 173365627,
+     "rank_tier": null
+    },
+    {
+     "name": "4thwrldmrshl",
+     "captain": false,
+     "account_id": 56849230,
+     "rank_tier": null,
+     "price": 167
+    },
+    {
+     "name": "king626",
+     "captain": false,
+     "account_id": 241778294,
+     "rank_tier": null,
+     "price": 103
+    },
+    {
+     "name": "sekiei",
+     "captain": false,
+     "account_id": 252940347,
+     "rank_tier": null,
+     "price": 101
+    },
+    {
+     "name": ".masonhirst",
+     "captain": false,
+     "account_id": 492378726,
+     "rank_tier": null,
+     "price": 46
+    }
+   ]
+  },
+  {
+   "id": 2250,
+   "name": "Team bm1149",
+   "players": [
+    {
+     "name": "bm1149",
+     "captain": true,
+     "account_id": 83990475,
+     "rank_tier": null
+    },
+    {
+     "name": "itzblakeb",
+     "captain": false,
+     "account_id": 88239134,
+     "rank_tier": null,
+     "price": 154
+    },
+    {
+     "name": "chevteezy",
+     "captain": false,
+     "account_id": 114338342,
+     "rank_tier": null,
+     "price": 110
+    },
+    {
+     "name": "smamueladamz",
+     "captain": false,
+     "account_id": 428230972,
+     "rank_tier": null,
+     "price": 75
+    },
+    {
+     "name": "vdlchirs",
+     "captain": false,
+     "account_id": 91236275,
+     "rank_tier": null,
+     "price": 53
+    }
+   ]
+  },
+  {
+   "id": 2251,
+   "name": "Team a1tron",
+   "players": [
+    {
+     "name": "a1tron",
+     "captain": true,
+     "account_id": 913301421,
+     "rank_tier": null
+    },
+    {
+     "name": "skooli",
+     "captain": false,
+     "account_id": 78254031,
+     "rank_tier": null,
+     "price": 160
+    },
+    {
+     "name": "dnjiii",
+     "captain": false,
+     "account_id": 59555211,
+     "rank_tier": null,
+     "price": 139
+    },
+    {
+     "name": ".vrynmare",
+     "captain": false,
+     "account_id": 236330495,
+     "rank_tier": null,
+     "price": 57
+    },
+    {
+     "name": ".oldgregg",
+     "captain": false,
+     "account_id": 81341274,
+     "rank_tier": null,
+     "price": 33
+    }
+   ]
+  },
+  {
+   "id": 2252,
+   "name": "Team Merktality",
+   "players": [
+    {
+     "name": "Merktality",
+     "captain": true,
+     "account_id": 95846228,
+     "rank_tier": null
+    },
+    {
+     "name": "redalert27",
+     "captain": false,
+     "account_id": 80518956,
+     "rank_tier": null,
+     "price": 233
+    },
+    {
+     "name": "nuudle",
+     "captain": false,
+     "account_id": 156119989,
+     "rank_tier": null,
+     "price": 85
+    },
+    {
+     "name": "AwRoosTeR",
+     "captain": false,
+     "account_id": 105498326,
+     "rank_tier": null,
+     "price": 47
+    },
+    {
+     "name": "xhulio1",
+     "captain": false,
+     "account_id": 302848325,
+     "rank_tier": null,
+     "price": 8
+    }
+   ]
+  },
+  {
+   "id": 2253,
+   "name": "Team kyleftaflynn",
+   "players": [
+    {
+     "name": "kyleftaflynn",
+     "captain": true,
+     "account_id": 79043890,
+     "rank_tier": null
+    },
+    {
+     "name": "tommyrugs",
+     "captain": false,
+     "account_id": 449211082,
+     "rank_tier": null,
+     "price": 139
+    },
+    {
+     "name": ".captainbryan",
+     "captain": false,
+     "account_id": 368847577,
+     "rank_tier": null,
+     "price": 111
+    },
+    {
+     "name": "twamonkey",
+     "captain": false,
+     "account_id": 415715049,
+     "rank_tier": null,
+     "price": 71
+    },
+    {
+     "name": "ipahndah",
+     "captain": false,
+     "account_id": 100579655,
+     "rank_tier": null,
+     "price": 20
+    }
+   ]
+  },
+  {
+   "id": 2254,
+   "name": "Team moozy7796",
+   "players": [
+    {
+     "name": "moozy7796",
+     "captain": true,
+     "account_id": 399373499,
+     "rank_tier": null
+    },
+    {
+     "name": "frodolaporte",
+     "captain": false,
+     "account_id": 36949149,
+     "rank_tier": null,
+     "price": 222
+    },
+    {
+     "name": "p00kah",
+     "captain": false,
+     "account_id": 429430851,
+     "rank_tier": null,
+     "price": 94
+    },
+    {
+     "name": "greed082699",
+     "captain": false,
+     "account_id": 166099951,
+     "rank_tier": null,
+     "price": 1
+    },
+    {
+     "name": "Gabegonzo",
+     "captain": false,
+     "account_id": 102279457,
+     "rank_tier": null,
+     "price": 1
+    }
+   ]
+  },
+  {
+   "id": 2236,
+   "name": "Team wolfwys",
+   "players": [
+    {
+     "name": "wolfwys",
+     "captain": true,
+     "account_id": 1618124,
+     "rank_tier": null
+    },
+    {
+     "name": ".bb.",
+     "captain": false,
+     "account_id": 889189038,
+     "rank_tier": null,
+     "price": 320
+    },
+    {
+     "name": "edgetember",
+     "captain": false,
+     "account_id": 114111470,
+     "rank_tier": null,
+     "price": 220
+    },
+    {
+     "name": "usdanny",
+     "captain": false,
+     "account_id": 50397057,
+     "rank_tier": null,
+     "price": 27
+    },
+    {
+     "name": "sgtsarcasmest",
+     "captain": false,
+     "account_id": 191299676,
+     "rank_tier": null,
+     "price": 5
+    }
+   ]
+  }
+ ],
+ "series": [],
+ "games": [],
+ "pubs_days": 30,
+ "pubs": {}
+}

@@ -14,6 +14,9 @@ export const MINIS = [
   { key: "winter25", hero: "Lich", name: "Winter Mini 2025", auction: 42, league: 17641, drafted: "2025-01-08", color: "#7fd1e8", dark: "#3f8fa6", light: "#2f7a90" },
   { key: "summer25", hero: "Axe", name: "Summer Mini 2025", auction: 55, league: 18540, drafted: "2025-08-20", color: "#f2c46d", dark: "#b0862f", light: "#8a6514" },
   { key: "spring26", hero: "Rubick", name: "Spring Mini 2026", auction: 63, league: 19553, drafted: "2026-04-15", color: "#8fe0a8", dark: "#4a9e64", light: "#2f7a48" },
+  // Being played (NEXT_MINI below): drafted Dec 8. league: null until AD2L tickets its games to a Dota
+  // league; the sync then finds them. hero: a stand-in until its games show the most-picked one.
+  { key: "winter26", hero: "Crystal Maiden", name: "Winter Mini 2026", auction: 71, league: null, drafted: "2026-12-08", color: "#9cc8ff", dark: "#4a78b0", light: "#2f5f99" },
 ];
 export const mini = (key) => MINIS.find((m) => m.key === key) ?? null;
 
@@ -46,10 +49,10 @@ export function withCommonNames(d, nameOf) {
 const YEAR = 365.25 * 86400e3;
 export const miniWeight = (m, now = Date.now()) => 0.5 * 0.7 ** (Math.max(0, now - Date.parse(`${m.drafted}T00:00:00Z`)) / YEAR);
 
-// The next mini: Winter Mini 2026, before its draft. Not in MINIS yet (no games, no auction), so it
-// has no league files: #/winter26/ is its own page (pages/mini.js) with the format, the dates and
-// who has signed up. After the auction, add it to MINIS and sync it with --mini winter26 like the
-// others; its page then becomes a league like theirs.
+// The current mini: Winter Mini 2026. Drafted Dec 8 (auction 71), so it's in MINIS too and has league
+// pages like the past ones (sync it with --mini winter26). This keeps what only the current mini has:
+// its dates, Winter Fantasy (#/winter26/fantasy) and the sign-ups the sync matches captains with.
+// The pre-draft war room (pages/mini.js, parts/mini-room.js, parts/mini-practice.js) is no longer routed.
 // Rules: the AD2L Mini Rules doc and the info sheet (both linked below). Groups of 4 teams, seeded by
 // total MMR: 1v4 and 2v3, then the 1-0 teams and the 0-1 teams, then a decider; the 2-0 and 2-1 teams
 // go to a playoff bracket of Bo1s with a Bo3 grand final (Bo5 if both teams agree). Teams are made in

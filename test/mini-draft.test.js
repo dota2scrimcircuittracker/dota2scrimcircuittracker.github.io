@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { MINIS } from "../public/lib/minis.js";
+import { MINIS, NEXT_MINI } from "../public/lib/minis.js";
 import { fitLine } from "../public/lib/auction.js";
 import {
   mainRoles, playsRoles, refusesRoles, formBonus, scout, market, budgetCurve, estimateBudgets, seat, openRoles,
@@ -237,7 +237,7 @@ test("Worker /auction/<id>: our pages only, numeric ids only, passes the auction
 });
 
 test("pickAuction: the newest auction after the past minis' ones", () => {
-  const past = Math.max(...MINIS.map((m) => m.auction));
+  const past = Math.max(...MINIS.filter((m) => m.key !== NEXT_MINI.key).map((m) => m.auction));
   const list = [{ id: 26, auction_state: "NOT_READY" }, { id: 63, auction_state: "CLOSED" }, { id: 42 }];
   assert.equal(pickAuction(list, past), null);
   assert.equal(pickAuction([...list, { id: 64, state: "NOT_READY" }], past), 64);

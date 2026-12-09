@@ -30,7 +30,7 @@ import { combatFields, gameExtras, firstDeathOf, detailOf, detailName, detailJso
 import { leagueJson } from "./league-json.js";
 import { wardLog, visionMap, visionFields } from "./vision.js";
 import { SEASON, DIVISIONS, division, ANNOUNCED, isPostseason } from "../../public/lib/divisions.js";
-import { MINIS, mini } from "../../public/lib/minis.js";
+import { MINIS, NEXT_MINI, mini } from "../../public/lib/minis.js";
 import { PAST_SEASONS, pastSeason } from "../../public/lib/seasons-past.js";
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
@@ -52,7 +52,7 @@ const DIV = MINI ? { key: MINI.key } : PAST ? { key: PAST.key, season: PAST.play
 if (!DIV) throw new Error(`Unknown division "${arg("division")}". One of: ${DIVISIONS.map((d) => d.key).join(", ")}.`);
 const OUT = path.join(ROOT, "public", "data", path.basename(arg("out", `${DIV.key}.json`)));
 const SEASON_ID = MINI ? null : Number(arg("season", DIV.season)); // PlayOn season, e.g. "S48 Champion League"
-const LEAGUE_ID = Number(arg("league", MINI?.league ?? PAST?.league ?? SEASON.dotaLeague)); // Dota league, e.g. "AD2L Season 48"
+const LEAGUE_ID = Number(arg("league", MINI ? MINI.league : PAST?.league ?? SEASON.dotaLeague)); // Dota league, e.g. "AD2L Season 48"; a mini with none yet: 0, matching no game
 // --series latest (the series played in the last 2 days) or --series <id>,<id>: only those
 // series' games, found through the two teams' recent practice lobbies, merged into the existing
 // file and written after each series. No pubs, draft history or hero totals. For league night.
@@ -282,7 +282,7 @@ async function miniTeams() {
   const lots = new Map(s.lots.map((l) => [l.id, l]));
   // Team id: the captain's bidder id in the auction. Captain first, then buys, dearest first.
   const teams = s.bidders.filter((b) => b.is_captain).map((b) => ({
-    id: b.id, name: `Team ${b.name}`, captainName: b.name,
+    id: b.id, name: `Team ${b.name}`, captainName: b.name, budget: b.purse + s.sales.filter((x) => x.bidder === b.id).reduce((t, x) => t + x.amount, 0),
     players: s.sales.filter((x) => x.bidder === b.id).sort((x, y) => y.amount - x.amount).map((x) => {
       const l = lots.get(x.lot), a = l.custom_lot_attributes ?? {};
       // rank_tier: set from the games below (the auction's own `rank` is 11 for everyone).
@@ -290,15 +290,26 @@ async function miniTeams() {
     }),
   }));
   const teamOf = new Map(teams.flatMap((t) => t.players.map((p) => [p.account_ids[0], t.id])));
+  // The current mini's named captains (the admins' sheet, scripts/sync/mini-signups.js) by draft money,
+  // where no two share a budget.
+  const signedCaptain = new Map();
+  if (MINI.key === NEXT_MINI.key) {
+    const su = JSON.parse(await readFile(path.join(ROOT, "public", "data", "winter-mini-signups.json"), "utf8").catch(() => "{}"));
+    const named = (su.players ?? []).filter((p) => p.named && p.budget != null);
+    for (const p of named) if (named.filter((q) => q.budget === p.budget).length === 1) signedCaptain.set(p.budget, p);
+  }
 
   // Candidates: each drafted player's practice lobbies in the 60 days from the auction that 3+
   // drafted players were in (a league game has close to 10). Past lists never change: cached for good.
+  // A mini still being played (its window not over) re-reads lists older than 6 hours. With no Dota
+  // league yet (league: null) none of its games can be told apart, so none are looked for.
   const from = Date.parse(`${MINI.drafted}T00:00:00Z`) / 1000 - 2 * 86400, to = from + 62 * 86400;
+  const fresh = (f) => to * 1000 < Date.now() || Date.now() - statSync(f).mtimeMs < 6 * 3600e3;
   const seen = new Map();
-  for (const acct of teamOf.keys()) {
+  for (const acct of MINI.league == null ? [] : teamOf.keys()) {
     const lf = path.join(CACHE, "minis", `lobbies_${acct}.json`);
     let rows;
-    if (existsSync(lf)) rows = JSON.parse(await readFile(lf, "utf8"));
+    if (existsSync(lf) && fresh(lf)) rows = JSON.parse(await readFile(lf, "utf8"));
     else {
       rows = await opendota(`/players/${acct}/matches?lobby_type=1`).catch((e) => (console.log(`  ${acct}: ${e.message}; skipped`), null));
       if (rows) { await mkdir(path.dirname(lf), { recursive: true }); await writeFile(lf, JSON.stringify(rows)); }
@@ -339,10 +350,17 @@ async function miniTeams() {
     if (acct && v.n >= Math.max(2, played / 2)) {
       t.players.unshift({ name: t.captainName, account_ids: [acct], playon_id: null, captain: true, rank_tier: v.rank, price: null });
       teamOf.set(acct, t.id);
+    } else if (signedCaptain.has(t.budget)) {
+      // The current mini, before its games: the sign-up captain whose draft money is this team's
+      // (what's left plus what was spent). Each budget is one captain's.
+      const c = signedCaptain.get(t.budget);
+      t.players.unshift({ name: t.captainName, account_ids: [Number(c.account_id)], playon_id: null, captain: true, rank_tier: null, price: null });
+      teamOf.set(Number(c.account_id), t.id);
     } else {
       console.log(`  ${t.name}: captain's account not found (${played} sides played)`);
       t.players.unshift({ name: t.captainName, account_ids: [0], playon_id: null, captain: true, rank_tier: null, price: null });
     }
+    delete t.budget;
     delete t.captainName;
   }
 

@@ -18,7 +18,7 @@ import { routeOf, sharePath } from "./lib/share.js";
 import { withNicknames, loadNicknames, displayName, nicknameOf } from "./lib/nicknames.js";
 import { plateName } from "./lib/nameplates.js";
 import { DIVISIONS as DIVISION_LIST, fullName, SEASON, unpostedTime } from "./lib/divisions.js";
-import { MINIS, withCommonNames } from "./lib/minis.js";
+import { MINIS, NEXT_MINI, withCommonNames } from "./lib/minis.js";
 import { miniStages } from "./lib/finish.js";
 import { PAST_SEASONS } from "./lib/seasons-past.js";
 import { teamSplits } from "./lib/combat.js";
@@ -367,7 +367,8 @@ for (const [key, dv] of Object.entries(PAST)) {
     empty: `No ${dv.name} games found.`,
     // A mini also has its player auction: the Draft tab (pages/auction.js). Tools lists only what
     // works on a finished league (pages/tools.js toolList); the Gallery is the site-wide one.
-    nav: [[`${root}/`, "standings", "Teams"], ...(dv.mini ? [[`${root}/draft`, "auction", "Draft"]] : []), [`${root}/content`, "week", "Content"], [`${root}/players`, "meta", "Meta"], [`${root}/tools`, "tools", "Tools"], ["#/gallery", "gallery", "Gallery", "nav-cta"]],
+    // The current mini (lib/minis.js NEXT_MINI) also has Winter Fantasy, where AD2L divisions have theirs.
+    nav: [[`${root}/`, "standings", "Teams"], ...(dv.mini ? [[`${root}/draft`, "auction", "Draft"]] : []), [`${root}/content`, "week", "Content"], [`${root}/players`, "meta", "Meta"], ...(key === NEXT_MINI.key ? [[`${root}/fantasy`, "predict", "Fantasy"]] : []), [`${root}/tools`, "tools", "Tools"], ["#/gallery", "gallery", "Gallery", "nav-cta"]],
   };
 }
 for (const [key, dv] of Object.entries(DIVISIONS)) {

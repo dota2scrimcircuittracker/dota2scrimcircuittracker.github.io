@@ -93,12 +93,12 @@ test("advisor: the most to pay is worth minus the next best deal, capped by safe
 // 22% of captains putting 60%+ of their budget into one player. Calibrated (lib/mini-sim.js TUNE) to
 // ~$43 off each player's real price.
 test("practice auction: AI captains replay the real rooms like their captains did", async () => {
-  const { MINIS } = await import("../public/lib/minis.js");
+  const { MINIS, NEXT_MINI } = await import("../public/lib/minis.js");
   const mean = (xs) => xs.reduce((x, y) => x + y, 0) / xs.length;
   const rank = (xs) => { const s = [...xs.keys()].sort((i, j) => xs[i] - xs[j]), r = []; s.forEach((i, k) => (r[i] = k)); return r; };
   const corr = (x, y) => { const mx = mean(x), my = mean(y); let n = 0, p = 0, q = 0; x.forEach((v, i) => { n += (v - mx) * (y[i] - my); p += (v - mx) ** 2; q += (y[i] - my) ** 2; }); return n / Math.sqrt(p * q); };
   const runs = [], dearest = [];
-  for (const { key } of MINIS) {
+  for (const { key } of MINIS.filter((m) => m.key !== NEXT_MINI.key)) { // the rooms it was calibrated on
     const a = json(`../public/data/${key}-auction.json`), caps = past.filter((c) => c.mini === key);
     assert.equal(caps.length, a.captains.length, key);
     const room = new Map(a.lots.map((l) => [String(l.account_id), scout({ ...l, account_id: String(l.account_id) })]));

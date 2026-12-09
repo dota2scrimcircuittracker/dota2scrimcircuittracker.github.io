@@ -11,6 +11,7 @@ import { tierList } from "../lib/tiers.js";
 import { hasDetails } from "../lib/stats.js";
 import { tierRef } from "../parts/tiers.js";
 import { loading, errorBox } from "../parts/lanes.js";
+import { NEXT_MINI, miniStatus } from "../lib/minis.js";
 
 const money = (v) => (v == null ? "—" : `$${fmt(Math.round(v))}`);
 const signed = (v) => (v == null ? "—" : `${v >= 0 ? "+" : "−"}${Math.abs(Math.round(v))}`);
@@ -100,7 +101,9 @@ export async function renderAuction(src) {
   const plain = (n) => n.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
   const akaOf = (l) => [l.signup, ...(names[l.account_id]?.aka ?? [])].filter((n, i, all) => plain(n) !== plain(l.name) && all.findIndex((m) => plain(m) === plain(n)) === i).slice(0, 2);
   const r = readDraft(a, d, rated), m = market(r.lots), wars = bidWars(r.lots, 6), h = r.headline;
-  const champ = h.champion;
+  // The current mini has no champion until it's over (lib/minis.js miniStatus).
+  const playing = src.key === NEXT_MINI.key && miniStatus(NEXT_MINI) !== "done";
+  const champ = playing ? null : h.champion;
 
   // ---- headline ----
   const tiles = [
@@ -109,7 +112,7 @@ export async function renderAuction(src) {
     ["Bids", fmt(h.bids), `${h.all_ins} all-in · ${clock(h.duration)} of drafting`],
     ["Priciest", h.priciest ? who(src, h.priciest) : "—", h.priciest ? `${money(h.priciest.price)} to ${esc(h.priciest.buyer)}` : ""],
     ["Biggest bid war", h.war ? who(src, h.war) : "—", h.war ? `${h.war.bids} bids from ${h.war.bidders} captains · ${money(h.war.price)}` : ""],
-    ["Champion", champ ? team(src, champ) : "—", champ ? `${champ.wins}–${champ.losses} · spent ${money(champ.spent)}, ${ordinal(champ.spend_rank)} most of ${r.teams.length}` : ""],
+    ["Champion", champ ? team(src, champ) : "—", champ ? `${champ.wins}–${champ.losses} · spent ${money(champ.spent)}, ${ordinal(champ.spend_rank)} most of ${r.teams.length}` : playing ? `Decided ${new Date(`${NEXT_MINI.nights.at(-1)}T12:00:00Z`).toLocaleDateString(undefined, { month: "short", day: "numeric" })}` : ""],
   ];
   const r2 = (f) => (f ? Math.round(f.r2 * 100) : null);
   const story = m.mmr && r.fit ? `<div class="au-story reveal">

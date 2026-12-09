@@ -72,7 +72,12 @@ and change it: [maintaining.md](maintaining.md).
   draft" under the name). Every game with full stats; series are the games two
   teams played the same evening. Not part of All Divisions, search, Fantasy or My team.
   The list lives in `public/lib/minis.js`.
-- **The next mini's war room** (`/winter26/`, before its auction): the captains' tool. Tabs:
+- **Winter Mini 2026** (`/winter26/`): drafted Dec 8 (auction 71, 24 teams), now a mini league like
+  the past ones (Teams, Draft, Content, Meta, Tools) plus a **Fantasy** tab (Winter Fantasy). Games show
+  once AD2L tickets them to a Dota league. Its Draft tab shows no champion until the last night.
+  Not in Wrapped until it's over. `/winter-mini/` forwards to `/winter26/`.
+- **The next mini's war room** (was `/winter26/` before the Dec 8 auction; no longer routed, the code
+  stays in `pages/mini.js`, `parts/mini-room.js`, `parts/mini-practice.js` for the next mini). Tabs:
   - **How it works** (last tab): where the numbers come from, and links to the rules and info
     sheet. The format and dates aren't repeated: captains know them.
   - **Scouting**: every sign-up with MMR, league form (MMR points from their tier-list rating this
