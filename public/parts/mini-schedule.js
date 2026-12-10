@@ -51,24 +51,38 @@ function matchLine(src, ctx, s, mark = null) {
   const o = matchChance(ctx.strengths, s), n = ctx.name;
   const side = (id, k) => {
     const lost = played(s) && ((k === "home" && s.home_score < s.away_score) || (k === "away" && s.away_score < s.home_score));
-    return `<span class="ms-team ${k}${lost ? " lost" : ""}${id === mark ? " me" : ""}">${id != null ? teamLink(src, n[id], id) : "TBD"}</span>`;
+    return `<span class="ms-team ${k}${lost ? " lost" : ""}${id === mark ? " me" : ""}">${id != null ? teamLink(src, n[id], id) : `<span class="muted">TBD</span>`}</span>`;
   };
   const mid = played(s)
     ? `<b class="ms-score" title="${s.from === "sheet" ? "Result from the admins' sheet" : "Result from the synced game"}">${s.home_score}–${s.away_score}</b>`
-    : o ? `<span class="ms-odds" title="Model: ${esc(n[s.home])} ${pct(o.home)} · ${esc(n[s.away])} ${pct(o.away)}">${pct(o.home)}<i>·</i>${pct(o.away)}</span>` : `<span class="ms-odds">vs</span>`;
-  return `<li class="ms-match${played(s) ? " done" : ""}"><span class="ms-round">${esc(ROUND_NAMES[s.round - 1])}</span>${side(s.home, "home")}${mid}${side(s.away, "away")}</li>`;
+    : o ? `<span class="ms-odds" title="Model: ${esc(n[s.home])} ${pct(o.home)} · ${esc(n[s.away])} ${pct(o.away)}">${pct(o.home)}<i>·</i>${pct(o.away)}</span>` : `<span class="ms-odds">v</span>`;
+  return `<li class="ms-match${played(s) ? " done" : ""}">${side(s.home, "home")}${mid}${side(s.away, "away")}</li>`;
 }
 
-// One group: its table and its matches. `mark`: a team to pick out.
-function groupCard(src, ctx, g, mark = null) {
+// Who meets in a round before its teams are known.
+const ROUND_WAITING = ["", "1–0 v 1–0 · 0–1 v 0–1", "The two 1–1 teams"];
+
+// Each round's start (the earliest match in it, any group): round 1 exact, later ones estimates.
+const roundTimes = (ctx) => ROUND_NAMES.map((_, i) => Math.min(...ctx.stage.series.filter((s) => s.round === i + 1).map((s) => s.time)));
+
+// One group: its table, then its matches round by round. `mark`: a team to pick out.
+function groupCard(src, ctx, g, mark = null, at = roundTimes(ctx)) {
   const series = ctx.stage.series.filter((s) => s.group === g.key);
   const rows = groupTable(g, ctx.stage.series);
+  const rounds = ROUND_NAMES.map((name, i) => {
+    const list = series.filter((s) => s.round === i + 1).sort((a, b) => a.n - b.n);
+    const known = list.filter((s) => s.home != null || s.away != null);
+    const when = Number.isFinite(at[i]) ? `<span>${i ? "about " : ""}${clock(at[i])}</span>` : "";
+    const body = known.length ? `<ul class="ms-matches">${known.map((s) => matchLine(src, ctx, s, mark)).join("")}</ul>`
+      : `<p class="ms-wait">${ROUND_WAITING[i]}</p>`;
+    return `<div class="ms-rd"><h4>${esc(name)}${when}</h4>${body}</div>`;
+  }).join("");
   return `<article class="ms-group${rows.some((r) => r.id === mark) ? " mine" : ""}">
     <h3>Group ${esc(g.key)}</h3>
-    <table class="ms-table"><tbody>${rows.map((r, i) => `<tr class="${r.id === mark ? "me" : ""}${i === 1 ? " line" : ""}">
+    <table class="ms-table"><thead><tr><th></th><th class="l">Team</th><th class="ms-rec">W–L</th><th class="ms-mmr" title="Model strength: the roster's MMR and league form, in its best seating">Str</th></tr></thead><tbody>${rows.map((r, i) => `<tr class="${r.id === mark ? "me" : ""}${i === 1 ? " line" : ""}">
       <td class="ms-place">${i + 1}</td><td class="l">${r.id != null ? teamLink(src, ctx.name[r.id], r.id) : esc(g.names[r.seed - 1])}</td>
       <td class="ms-rec"><b>${r.w}</b>–${r.l}</td><td class="ms-mmr" title="Model strength: the roster's MMR and league form, in its best seating">${ctx.strengths.get(r.id) ?? "—"}</td></tr>`).join("")}</tbody></table>
-    <ul class="ms-matches">${series.map((s) => matchLine(src, ctx, s, mark)).join("")}${series.some((s) => s.round > 1) ? "" : `<li class="ms-match tbd"><span class="ms-round">Round 2</span><span class="muted">The 1–0 teams, and the 0–1 teams, after round 1</span></li>`}</ul>
+    <div class="ms-rounds">${rounds}</div>
   </article>`;
 }
 
@@ -80,8 +94,8 @@ const modelNote = `Odds: each team's strength (its players' MMR plus their AD2L 
 export function groupsHtml(src, ctx, { mark = null, title = true } = {}) {
   if (!ctx) return "";
   return `${title ? `<h2 id="groups">Groups</h2>` : ""}
-    <p class="table-note keep">Groups of 4, every game a Bo1 on ${esc(new Date(`${NEXT_MINI.nights[0]}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }))} from 9 PM Eastern: 1 v 4 and 2 v 3, then the 1–0 teams and the 0–1 teams, then a decider between the 1–1 teams. The 2–0 and 2–1 teams go to the playoffs. <a href="${src.root}/predict">Call the matches on Predict →</a></p>
-    <div class="ms-groups">${ctx.stage.groups.map((g) => groupCard(src, ctx, g, mark)).join("")}</div>
+    <p class="table-note keep">${esc(new Date(`${NEXT_MINI.nights[0]}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }))}, 9 PM Eastern. Every game a Bo1: 1 v 4 and 2 v 3, then winners and losers meet, then a decider for the 1–1 teams. The top two in each group (above the dashed line) go to the playoffs. <a href="${src.root}/predict">Call the matches on Predict →</a></p>
+    <div class="ms-groups">${((at) => ctx.stage.groups.map((g) => groupCard(src, ctx, g, mark, at)).join(""))(roundTimes(ctx))}</div>
     <p class="table-note">${sourceNote(ctx)} ${modelNote}</p>`;
 }
 
