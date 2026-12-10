@@ -80,6 +80,21 @@ export function refillPlayerPacks(state, now) {
   return n === state.playerPacks && next === (state.nextPlayerPackAt ?? null) ? state : { ...state, playerPacks: n, nextPlayerPackAt: next };
 }
 
+// One-time player pack grants to every player, on their next visit from `from` (once Winter packs are open). Each id
+// is paid once per player (state.playerGrants). Granted packs can go over the cap; refills wait until
+// the stack is back under it.
+export const PLAYER_PACK_GRANTS = [
+  { id: 'player-5-2026-12-10', from: Date.parse('2026-12-10T05:00:00Z'), count: 5, note: '5 free player packs from Fav.' },
+];
+export function applyPlayerPackGrants(state, now, grants = PLAYER_PACK_GRANTS) {
+  if (!winterOpen(now)) return state;
+  const due = grants.filter((g) => now >= (g.from ?? 0) && !(state.playerGrants ?? []).includes(g.id));
+  if (!due.length) return state;
+  return { ...state, playerPacks: (state.playerPacks ?? 0) + due.reduce((n, g) => n + g.count, 0),
+    playerGrants: [...(state.playerGrants ?? []), ...due.map((g) => g.id)],
+    gifts: [...(state.gifts ?? []), ...due.map((g) => ({ kind: 'pack', tier: 'player', count: g.count, note: g.note, at: now }))].slice(-20) };
+}
+
 // A pulled copy's main stat: the one the card's owner chose; else rolled from the player's 3 best stats at
 // their position (best, best first); else, with no games to go on, any stat on the position's list.
 export function rollMainStat(pos, chosen, best, random = Math.random) {

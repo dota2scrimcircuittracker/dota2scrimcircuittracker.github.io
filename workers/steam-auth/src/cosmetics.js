@@ -10,7 +10,7 @@ import { claimAchievement, fantasyFacts } from '../../../public/lib/achievements
 import { checkImages } from './image-check.js';
 import { CLAUDE_ACCOUNT, CLAUDE_ACTIONS } from '../../../public/lib/claude-account.js';
 import { isRemovedAccount } from '../../../public/lib/removed-accounts.js';
-import { refillPlayerPacks, spendPlayerPack, openPlayerPack } from '../../../public/lib/player-packs.js';
+import { refillPlayerPacks, spendPlayerPack, openPlayerPack, applyPlayerPackGrants } from '../../../public/lib/player-packs.js';
 import { makeBuild, fantasyCards, PLAYER_BUILDS_OPEN } from '../../../public/lib/player-collection.js';
 import { miniNights, checkLineup } from '../../../public/lib/mini-fantasy.js';
 import { isPostId, postOwner, toggleReaction, reactionTally, addComment, deleteComment, dropCommenter, reactToComment, pushNotice, markNoticesSeen, cardPostId, FEED_PAGE, COMMENT_GAP, POST_GAP, MAX_IMAGES, MAX_IMAGE_BYTES, userPostId, buildUserPost, canRemovePost, feedAutoOf, setFeedAuto, pullPost, dedupePulls, mergePull, mergePulls, PULL_MERGE_MS, packHistory, setFollow, setBlock, setBan, isBanned, feedTypesOf, feedExcludesOf, feedShows, feedSortOf, feedRangeOf, FEED_RANGES, FEED_TYPES, postScore, sortFeed, castPollVote, pollTally } from '../../../public/lib/feed.js';
@@ -683,7 +683,7 @@ export class CosmeticsVault {
         if(body.action==='session') {
           let state=grantLogin(saved);
           if(state.screenPackRecovery!=='images-v1')state=restoreScreenPacks(state,await txn.list({prefix:`receipt:${account}:`}));
-          state=refillPlayerPacks(applyPackGrants(state,Date.now(),account),this.now());await txn.put(key,state);return {state};
+          state=refillPlayerPacks(applyPackGrants(state,Date.now(),account),this.now());state=applyPlayerPackGrants(state,this.now());await txn.put(key,state);return {state};
         }
         if(!saved) throw new Error('Load your collection first.');
         if(!/^[\w-]{16,80}$/.test(body.requestId??'')) throw new Error('Invalid request ID.');

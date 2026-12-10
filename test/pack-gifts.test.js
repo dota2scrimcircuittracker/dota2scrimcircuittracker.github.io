@@ -40,7 +40,7 @@ test('vault checks the gift sender, persists gifts and makes retries safe',async
   const publicState=await (await vault.fetch(new Request('https://vault/collection?account=102'))).json();
   assert.deepEqual(publicState.screens,[screen.item]);
   assert.equal(publicState.gifts,undefined);
-  assert.equal(rows.get('user:102').gifts.length,3);
+  assert.equal(rows.get('user:102').gifts.filter(g=>g.tier!=='player').length,3); // live player pack grants aside
 });
 
 test('only Fav is the admin',()=>{

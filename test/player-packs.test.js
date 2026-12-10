@@ -48,3 +48,17 @@ test('a rarity nobody has goes to common',()=>{
   const odds=positionOdds(Object.fromEntries([1,2,3,4,5].map(p=>[p,['common','rare','epic','legendary']])));
   for(const p of [1,2,3,4,5]){ assert.equal(odds[p].arcana,0); assert.equal(odds[p].common,PLAYER_PACK_ODDS.common+1); }
 });
+
+import {applyPlayerPackGrants,refillPlayerPacks,PLAYER_PACK_CAP} from '../public/lib/player-packs.js';
+import {WINTER} from '../public/lib/winter.js';
+test('one-time player pack grant: +5 once, over the cap, with a notice',()=>{
+  const now=WINTER.opensAt+1000,g=[{id:'g1',count:5,note:'hi'}];
+  const full=refillPlayerPacks({},now);
+  const once=applyPlayerPackGrants(full,now,g);
+  assert.equal(once.playerPacks,PLAYER_PACK_CAP+5);
+  assert.deepEqual(once.gifts.map(x=>[x.tier,x.count]),[['player',5]]);
+  assert.equal(applyPlayerPackGrants(once,now,g),once);
+  assert.equal(refillPlayerPacks(once,now).playerPacks,PLAYER_PACK_CAP+5);
+  assert.equal(applyPlayerPackGrants({playerPacks:1},WINTER.opensAt-1000,g).playerPacks,1);
+  assert.equal(applyPlayerPackGrants({playerPacks:1},now,[{...g[0],from:now+1}]).playerPacks,1);
+});
