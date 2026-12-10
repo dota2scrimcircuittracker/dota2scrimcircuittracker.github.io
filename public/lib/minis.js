@@ -28,6 +28,8 @@ export function withCommonNames(d, nameOf) {
   const teams = new Map();
   for (const t of d.teams ?? []) {
     const cap = (t.players ?? []).find((p) => p.captain), own = cap && t.name === `Team ${cap.name}`;
+    // The name the captain signed up with, which the admins' sheet goes by (lib/mini-schedule.js teamFor).
+    if (cap) t.captainName ??= cap.name;
     for (const p of t.players ?? []) rename(p);
     if (own) t.name = `Team ${cap.name}`;
     teams.set(t.id, t.name);
@@ -76,6 +78,9 @@ export const NEXT_MINI = {
   rules: "https://tinyurl.com/AD2LMiniRules",
   info: "https://tinyurl.com/WinterMini2026Info",
   signup: "https://tinyurl.com/WinterMini2026",
+  // The info sheet itself (Google Sheets id): sign-ups (scripts/sync/mini-signups.js) and the Groups
+  // tab, which the pages also read live (lib/mini-schedule.js, parts/mini-schedule.js).
+  sheet: "1fC-PzoS76-TbTCVE-RdfSnp6SFxz55bN0L76qGx5vP4",
 };
 // A mini's short name: "Spring 2026".
 export const miniShort = (m) => m.name.replace(/ Mini /, " ");

@@ -1,0 +1,256 @@
+// The current mini's group stage (lib/minis.js NEXT_MINI): its groups and matches from the admins'
+// info sheet (Groups tab), the results, and the model's odds. No page code; tested in
+// test/mini-schedule.test.js. Drawn by parts/mini-schedule.js on Teams, team pages, Content and Predict.
+//
+// The Groups tab (read live in the browser, with public/data/<mini>-groups.json from the sync as the
+// fallback): one block of 3 columns per group, side by side.
+//   "Standings" row, then 4 rows: seed, team (the captain's short name), record "W-L".
+//   "Group A Matches" row, then one row per match: two team names. Rows 1-2 are round 1 (1v4, 2v3),
+//   rows 3-4 round 2 (the 1-0 teams, the 0-1 teams), row 5 the decider (the two 1-1 teams). The
+//   admins add rounds 2 and 3 on the night.
+// Every group game is a Bo1 on the first night, 9 PM US Eastern; round 2 and the decider follow on.
+import { teamRating, scout } from "./mini-draft.js";
+
+// When each round starts, in minutes after the night's 9 PM: a Bo1 with its draft and lobby takes about
+// an hour and a quarter. An estimate: picks lock then, or at the first game's real start when it's synced.
+export const ROUND_AT = [0, 75, 150];
+export const ROUND_NAMES = ["Round 1", "Round 2", "Decider"];
+
+// RFC 4180 CSV: quoted fields may hold commas, quotes ("") and line breaks.
+export function parseCsv(s) {
+  const rows = []; let row = [], f = "", q = false;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (q) { if (c === '"') { if (s[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+    else if (c === '"') q = true;
+    else if (c === ",") { row.push(f); f = ""; }
+    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
+    else if (c !== "\r") f += c;
+  }
+  if (f || row.length) { row.push(f); rows.push(row); }
+  return rows;
+}
+
+const norm = (s) => String(s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");
+
+// The Groups tab's rows (lib CSV rows) -> { groups: [{ key, teams: [name], records: { name: "W-L" } }],
+// matches: [{ group, n, round, a, b }] } with sheet names. Blocks are found by their headers, so
+// added columns or rows don't break it.
+export function parseGroups(rows) {
+  const groups = [], matches = [];
+  const at = (r, c) => (rows[r]?.[c] ?? "").trim();
+  for (let r = 0; r < rows.length; r++) {
+    for (let c = 0; c < (rows[r]?.length ?? 0); c++) {
+      const cell = at(r, c);
+      if (/^standings$/i.test(cell)) {
+        // A block: seed one column left, the team, the record one right. Its key from the matches header below.
+        const teams = [], records = {};
+        for (let i = r + 1; i < rows.length; i++) {
+          const name = at(i, c);
+          if (!name || /^group\b/i.test(name) || /^standings$/i.test(name)) break;
+          teams.push(name);
+          if (/^\d+-\d+$/.test(at(i, c + 1))) records[name] = at(i, c + 1);
+        }
+        let key = null;
+        for (let i = r + 1; i < rows.length && !key; i++) key = /^group\s+([a-z0-9]+)\s+matches$/i.exec(at(i, c))?.[1]?.toUpperCase() ?? null;
+        if (teams.length) groups.push({ key: key ?? String.fromCharCode(65 + groups.length), teams, records });
+      }
+      const g = /^group\s+([a-z0-9]+)\s+matches$/i.exec(cell);
+      if (g) {
+        let n = 0;
+        for (let i = r + 1; i < rows.length; i++) {
+          const a = at(i, c), b = at(i, c + 1);
+          if (/^(group\b|standings$)/i.test(a)) break;
+          if (!a && !b) { if (n) break; continue; }
+          if (a && b) matches.push({ group: g[1].toUpperCase(), n, round: n < 2 ? 1 : n < 4 ? 2 : 3, a, b });
+          n++;
+        }
+      }
+    }
+  }
+  return { groups, matches };
+}
+
+// The team a sheet name means: the captain's name (the team is "Team <captain>"). The exact name,
+// else the one name that starts with it, else the one that holds it. Null when none or several.
+export function teamFor(name, teams) {
+  const k = norm(name);
+  if (!k) return null;
+  // The captain's sign-up name (kept by lib/minis.js withCommonNames), their name now, the team's.
+  const names = (t) => [t.captainName, t.players?.find((p) => p.captain)?.name, t.name.replace(/^team\s+/i, "")].map(norm).filter(Boolean);
+  for (const test of [(c) => c === k, (c) => c.startsWith(k), (c) => c.includes(k), (c) => k.includes(c)]) {
+    const hit = teams.filter((t) => names(t).some(test));
+    if (hit.length === 1) return hit[0];
+    if (hit.length > 1) return null;
+  }
+  return null;
+}
+
+// The night's 9 PM US Eastern (02:00 UTC the next day in winter), in unix seconds.
+export const nightStart = (day) => Date.parse(`${day}T02:00:00Z`) / 1000 + 86400;
+// A group match's series id: an int (the predictions rules need one), the night, group and row.
+// 2026-12-10, group A (1), row 0 -> 2026121010.
+export const matchId = (day, group, n) => Number(day.replace(/-/g, "")) * 100 + (group.charCodeAt(0) - 64) * 10 + n;
+
+const winnerOf = (s) => (s.home_score == null || s.away_score == null || s.home_score === s.away_score ? null : s.home_score > s.away_score ? s.home : s.away);
+
+// Results the records give: every way the posted matches could have gone (each won by one side or
+// not played yet) that adds up to the sheet's records, and a round only after the one before it is
+// posted. A match is decided when every such way agrees. -> Map(index -> winning side "a" | "b").
+export function resultsFromRecords(matches, records) {
+  const out = new Map();
+  if (!matches.length || !Object.keys(records).length) return out;
+  const names = [...new Set(matches.flatMap((m) => [m.a, m.b]))];
+  if (!names.every((x) => records[x] != null)) return out;
+  const want = Object.fromEntries(names.map((x) => [x, records[x].split("-").map(Number)]));
+  const fits = [];
+  const n = matches.length;
+  for (let code = 0; code < 3 ** n; code++) {
+    const pick = [];
+    let c = code;
+    for (let i = 0; i < n; i++) { pick.push(c % 3); c = Math.floor(c / 3); }
+    // A later round's match is posted, so the rounds before it were played.
+    const maxRound = Math.max(...matches.map((m) => m.round));
+    if (matches.some((m, i) => pick[i] === 0 && m.round < maxRound)) continue;
+    const rec = Object.fromEntries(names.map((x) => [x, [0, 0]]));
+    matches.forEach((m, i) => {
+      if (!pick[i]) return;
+      const [w, l] = pick[i] === 1 ? [m.a, m.b] : [m.b, m.a];
+      rec[w][0]++; rec[l][1]++;
+    });
+    if (names.every((x) => rec[x][0] === want[x][0] && rec[x][1] === want[x][1])) fits.push(pick);
+  }
+  if (!fits.length) return out;
+  matches.forEach((m, i) => {
+    const vals = new Set(fits.map((f) => f[i]));
+    if (vals.size === 1 && !vals.has(0)) out.set(i, fits[0][i] === 1 ? "a" : "b");
+  });
+  return out;
+}
+
+// The group stage in the site's series shape. `sheet`: parseGroups' result. `d`: the mini's data
+// (teams, series, games). `day`: the first night (Y-M-D).
+// -> { groups: [{ key, teams: [id], names: [sheet name], records }], series: [{ id, group, round, n,
+//      home, away, time, est, home_score, away_score, best_of: 1, from }], unknown: [sheet names] }
+// `from`: where a result came from: "games" (a synced game between the two), "sheet" (the records).
+export function groupStage(sheet, d, day) {
+  const unknown = new Set();
+  const idOf = (name) => { const t = teamFor(name, d.teams); if (!t) unknown.add(name); return t?.id ?? null; };
+  const groups = sheet.groups.map((g) => ({ key: g.key, teams: g.teams.map(idOf), names: g.teams, records: g.records }));
+  const start = nightStart(day);
+  const series = [];
+  for (const g of sheet.groups) {
+    const ms = sheet.matches.filter((m) => m.group === g.key);
+    const fromSheet = resultsFromRecords(ms, g.records);
+    ms.forEach((m, i) => {
+      const home = idOf(m.a), away = idOf(m.b);
+      const est = start + ROUND_AT[m.round - 1] * 60;
+      // A synced game or series between the two on the night (the sync makes mini series from games).
+      const pair = (x, y) => (x === home && y === away) || (x === away && y === home);
+      const near = (t) => t && t >= start - 3 * 3600 && t < start + 12 * 3600;
+      const synced = (d.series ?? []).filter((s) => pair(s.home, s.away) && near(s.time)).sort((a, b) => a.time - b.time)[0];
+      let home_score = null, away_score = null, from = null, time = est;
+      if (synced && winnerOf(synced) != null) {
+        const w = winnerOf(synced);
+        [home_score, away_score] = w === home ? [1, 0] : [0, 1];
+        from = "games";
+        time = Math.min(est, synced.time);
+      } else if (fromSheet.has(i)) {
+        [home_score, away_score] = fromSheet.get(i) === "a" ? [1, 0] : [0, 1];
+        from = "sheet";
+      }
+      series.push({ id: matchId(day, g.key, m.n), group: g.key, round: m.round, n: m.n, home, away, time, est, home_score, away_score, best_of: 1, from });
+    });
+  }
+  return { groups, series, unknown: [...unknown] };
+}
+
+// Each team's group record over `series` (played ones). -> Map(team id -> { w, l })
+export function groupRecords(series) {
+  const rec = new Map();
+  const of = (t) => rec.get(t) ?? rec.set(t, { w: 0, l: 0 }).get(t);
+  for (const s of series) {
+    const w = winnerOf(s);
+    if (w == null) continue;
+    of(w).w++; of(w === s.home ? s.away : s.home).l++;
+  }
+  return rec;
+}
+
+// A group's table: its teams by wins, then fewer losses, then seed (the sheet's order).
+// -> [{ id, seed, w, l, sheet }] where `sheet` is the sheet's own record, if any.
+export function groupTable(group, series) {
+  const mine = series.filter((s) => s.group === group.key);
+  const rec = groupRecords(mine);
+  return group.teams.map((id, i) => ({ id, seed: i + 1, ...(rec.get(id) ?? { w: 0, l: 0 }), sheet: group.records?.[group.names[i]] ?? null }))
+    .sort((a, b) => b.w - a.w || a.l - b.l || a.seed - b.seed);
+}
+
+// ---------- the model ----------
+
+// How far a team's strength (lib/mini-draft.js teamRating: its best seating, each player's MMR plus
+// league form times their fit in the seat, in MMR) moves a Bo1. Replayed over the four past minis'
+// 133 games (Dec 2026), the four bought players' rating barely called games: the favourite won 54%,
+// and the best fit was a scale near 11,600 (500 MMR of team strength ≈ 52%). The site uses 6000, a
+// little bolder, and says on the page that it's close to a coin flip.
+export const SCALE = 6000;
+export const bo1Chance = (home, away) => 1 / (1 + 10 ** (-(home - away) / SCALE));
+
+// Each team's strength. `signups`: the sign-ups (account_id, mmr, pos). `scoutOf(id)`: { leagues, hist }
+// as the draft room reads them (mini-scout.json, mini-history.json). -> Map(team id -> rating)
+export function teamStrengths(teams, signups, scoutOf = () => ({})) {
+  const by = new Map(signups.map((p) => [Number(p.account_id), p]));
+  return new Map(teams.map((t) => {
+    const roster = t.players.map((p) => {
+      const s = by.get(Number(p.account_id));
+      if (!s) return null;
+      const x = scoutOf(p.account_id) ?? {};
+      return scout(s, x.leagues ?? [], x.hist ?? []);
+    }).filter(Boolean);
+    return [t.id, roster.length ? teamRating(roster) : null];
+  }));
+}
+
+// The model's odds on one match: { home, away } chances, or null if either team has no rating.
+export function matchChance(strengths, s) {
+  const h = strengths.get(s.home), a = strengths.get(s.away);
+  if (h == null || a == null) return null;
+  const p = bo1Chance(h, a);
+  return { home: p, away: 1 - p };
+}
+
+// The model's call: the favourite. "home" | "away".
+export const modelPick = (o) => (o.home >= o.away ? "home" : "away");
+// What a played match's result is as a pick. "home" | "away" | null.
+export const resultPick = (s) => (winnerOf(s) == null ? null : winnerOf(s) === s.home ? "home" : "away");
+
+// Hero pools from pubs: each player's heroes from mini-pubs.json ([name, games, wins]), summed over
+// the team. -> [{ hero, games, wins, players: [{ account_id, games }] }], most games first.
+export function teamHeroPool(players, pubsOf) {
+  const all = new Map();
+  for (const p of players) {
+    for (const [hero, games, wins] of pubsOf(p.account_id)?.heroes ?? []) {
+      const e = all.get(hero) ?? all.set(hero, { hero, games: 0, wins: 0, players: [] }).get(hero);
+      e.games += games; e.wins += wins; e.players.push({ account_id: p.account_id, name: p.name, games });
+    }
+  }
+  return [...all.values()].map((e) => ({ ...e, players: e.players.sort((a, b) => b.games - a.games) })).sort((a, b) => b.games - a.games || b.wins - a.wins);
+}
+
+// Bans worth making against a team: heroes one of its players leans on (a big share of their pubs) and
+// wins with, ranked by games × how much they win over 50%, shrunk for small samples.
+// -> [{ hero, name, account_id, games, wins, share }] at most `n`, one hero once.
+export function banTargets(players, pubsOf, n = 5) {
+  const out = [];
+  for (const p of players) {
+    const pb = pubsOf(p.account_id);
+    if (!pb?.n) continue;
+    for (const [hero, games, wins] of pb.heroes ?? []) {
+      if (games < 3) continue;
+      const wr = (wins + 2) / (games + 4); // two wins and two losses added
+      out.push({ hero, name: p.name, account_id: p.account_id, games, wins, share: games / pb.n, score: games * (0.5 + (wr - 0.5) * 2) * Math.min(1, (games / pb.n) * 4) });
+    }
+  }
+  const seen = new Set();
+  return out.sort((a, b) => b.score - a.score).filter((x) => !seen.has(x.hero) && seen.add(x.hero)).slice(0, n).map(({ score, ...x }) => x);
+}

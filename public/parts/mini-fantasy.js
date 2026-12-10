@@ -218,7 +218,7 @@ const signInBox = (why) => `<div class="panel empty"><strong>Sign in with Steam<
 
 const howHtml = () => `<details class="mf-how"><summary>ⓘ How Winter Fantasy scores</summary>
   <ul>
-    <li>One lineup per mini night: five players, Pos 1 to Pos 5. Picks lock an hour after the night starts.</li>
+    <li>One lineup per mini night: five players, Pos 1 to Pos 5. Picks lock when the night starts, 9 PM Eastern.</li>
     <li>Any player you've pulled can play. Without a built card they use a default: their rarest card, its best main and the two biggest subs you've rolled. Build your own on the Your cards tab.</li>
     <li>Each pick scores like league Fantasy: every game that night read as the slot's position, best ${GAMES_COUNTED} added.</li>
     <li>The card adds its bonuses on those games: a +10% GPM main gives 10% more GPM points. A stat the slot's position doesn't score adds nothing.</li>

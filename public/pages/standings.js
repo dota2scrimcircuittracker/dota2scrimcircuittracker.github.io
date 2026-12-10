@@ -1,5 +1,6 @@
 // AD2L Teams tab: standings, Matches (series by week) and Crosstable.
 import { teamTags, teamInitials } from "../lib/team-tags.js";
+import { miniGroupStage, groupsHtml, upcomingHtml } from "../parts/mini-schedule.js";
 import { lineChart, wireCharts } from "../lib/charts.js";
 import { isPlayed, matchOdds, matchPostOdds, tune, fitRatings } from "../lib/predict.js";
 import { withDraft, draftData, draftDataFor, draftAt } from "../parts/cmdraft.js";
@@ -141,6 +142,8 @@ function crossTableHtml(src, d, order) {
 // The series still to play (from 6 hours ago on), each with the model's odds, as on Predict.
 // "" when there are none.
 export async function upNextHtml(src, d) {
+  // The current mini: its group matches from the admins' sheet.
+  if (src.mini) return upcomingHtml(src, await miniGroupStage(src).catch(() => null));
   const played = (s) => s.home_score != null && s.away_score != null && s.home_score + s.away_score > 0;
   const name = Object.fromEntries(d.teams.map((t) => [t.id, t.name]));
   // Series the admins announced before PlayOn posts them (lib/divisions.js ANNOUNCED), for this
@@ -184,6 +187,8 @@ export async function renderStandings(src) {
   for (const k of src.all ? Object.keys(DIVISIONS) : [src.key]) if (DIVISIONS[k]) draftData(k);
   let d;
   try { d = await src.data(); } catch (e) { app.innerHTML = `${pageHead(kicker, "Teams")}${errorBox(e)}`; return; }
+  // The current mini: its groups and matches from the admins' sheet (parts/mini-schedule.js), above the table.
+  const mstage = src.mini ? await miniGroupStage(src).catch(() => null) : null;
 
   // The table, SoS and records are the group stage's (postseason series: lib/divisions.js).
   const played = groupStage(d.series).filter((s) => s.home_score != null && s.away_score != null && s.home_score + s.away_score > 0).sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
@@ -312,7 +317,7 @@ export async function renderStandings(src) {
 
   const updated = new Date(d.updated).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const tabs = playerTabs(pageTabs(STANDINGS_TABS, src, [
-    ["table", `${final ? `<div class="segs st-view" role="group" aria-label="Table view">${[["final", "Final standings"], ["group", "Group stage"]].map(([k, label], i) => `<button type="button" class="seg${i ? "" : " on"}" data-view="${k}" aria-pressed="${!i}">${label}</button>`).join("")}</div>` : ""}
+    ["table", `${mstage ? groupsHtml(src, mstage) : ""}${final ? `<div class="segs st-view" role="group" aria-label="Table view">${[["final", "Final standings"], ["group", "Group stage"]].map(([k, label], i) => `<button type="button" class="seg${i ? "" : " on"}" data-view="${k}" aria-pressed="${!i}">${label}</button>`).join("")}</div>` : ""}
       <div id="t" class="reveal"></div>
       <p class="table-note">${final ? `<span class="st-note" data-for="final">How each team finished: the champion, then each team by the playoff round it went out in (teams out in the same round share a place), then the teams out in the group stage, in group stage order. Records count every game, group stage and playoffs; SOS is the group stage's. Playoffs is the series record there, and Group place where each team finished in ${src.mini ? "its group" : "the group stage"}.</span>
         <span class="st-note" data-for="group" hidden>The group stage only${src.mini ? "; Group place is the place in the team's own group of 4" : ""}. Ranked by ${src.mini ? "series record, then game wins" : "game wins"}. Level teams go by a tiebreaker series if they played one, else strength of schedule (SOS), head to head, the record against the highest common opponent, then game difference.</span>`

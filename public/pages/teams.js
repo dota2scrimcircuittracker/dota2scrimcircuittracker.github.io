@@ -19,6 +19,7 @@ import { decodeTotals } from "../lib/herogrid.js";
 import { isBye } from "../lib/playoffs.js";
 import { SEASON, groupStage } from "../lib/divisions.js";
 import { NEXT_MINI } from "../lib/minis.js";
+import { miniGroupStage, teamGroupHtml, wireTeamGroup } from "../parts/mini-schedule.js";
 import { SOURCES, divCache, app, pageHead, esc, portrait, floorOf, playerLink, teamLink, seriesDraftsHtml, dur, when, heroHref, shortDate, heroLink, playerTabs, teamMapHtml, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, pct, fmt, scrollToSection, pubStart, pubStartLabel, PUB_DAYS } from "../core.js";
 import { pageTabs, TEAM_TABS } from "../lib/pagetabs.js";
 import { loading, errorBox, laneCutsOf, teamLanesHtml } from "../parts/lanes.js";
@@ -93,7 +94,7 @@ export async function renderTeams(src, slug) {
     if (src.ad2l) ad2l = await src.data();
   } catch (e) { app.innerHTML = `${pageHead(src.kicker, "Teams")}${errorBox(e)}`; return; }
   const base = `${src.root}/teams`;
-  const scouting = await miniScouting(src).catch(() => null);
+  const [scouting, stage] = await Promise.all([miniScouting(src).catch(() => null), miniGroupStage(src).catch(() => null)]);
   let teams = listTeams(matches, ad2l?.teams ?? []);
   if (ad2l) {
     // AD2L records from PlayOn's series scores (official; complete even when a game's
@@ -449,7 +450,7 @@ export async function renderTeams(src, slug) {
   const goto = (tab, label) => `<p class="table-note"><button type="button" class="link-btn" data-goto-tab="${tab}">${label} →</button></p>`;
 
   const tabs = playerTabs(pageTabs(TEAM_TABS, src, [
-    ["overview", `${headCards}
+    ["overview", `${stage ? teamGroupHtml(src, stage, team.id) : ""}${headCards}
       ${tline ? `<div id="team-ranks-box" data-key="${esc(team.key)}">${statRanksHtml(src, team.key, trows, null, TEAM_RANKS)}</div>` : ""}
       <div class="team-cols">
         <section>${h.heroes.length ? `<h2>Most played</h2>${chips(h.heroes, (x) => `${x.wins}–${x.picks - x.wins}`, 8)}${lineups.some(({ m }) => m.players.some((p) => p.position)) ? `<p class="table-note"><button type="button" class="link-btn" data-goto-tab="draft" data-goto-anchor="hero-grid">Their heroes by position, as a Dota hero grid →</button></p>` : ""}` : `<h2>Results</h2>${noGames}`}</section>
@@ -567,6 +568,7 @@ export async function renderTeams(src, slug) {
   });
   wireMapCards(app);
   wireWardMaps(app);
+  if (stage) wireTeamGroup(app, src, stage).catch((e) => console.warn(e));
   wireFightMaps(app, { gameHref: (id) => `${src.root}/game/${id}` });
   wireSmokeMaps(app, { gameHref: (id) => `${src.root}/game/${id}` });
   app.querySelectorAll("[data-goto-tab]").forEach((b) => (b.onclick = () => {

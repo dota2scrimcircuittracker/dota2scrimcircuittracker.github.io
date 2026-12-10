@@ -10,9 +10,9 @@ import { CosmeticsVault } from "../workers/steam-auth/src/cosmetics.js";
 const nights = miniNights({ nights: ["2026-12-10", "2026-12-17"] });
 const [n1, n2] = nights;
 
-test("mini nights: 9 PM US Eastern start, picks lock an hour later", () => {
+test("mini nights: 9 PM US Eastern start, picks lock then", () => {
   assert.equal(new Date(n1.start).toISOString(), "2026-12-11T02:00:00.000Z");
-  assert.equal(new Date(n1.lock).toISOString(), "2026-12-11T03:00:00.000Z");
+  assert.equal(new Date(n1.lock).toISOString(), "2026-12-11T02:00:00.000Z");
   assert.equal(openNight(nights, n1.lock - 1), n1);
   assert.equal(openNight(nights, n1.lock), n2, "locked at the minute, the next night opens");
   assert.equal(openNight(nights, n2.lock), null);

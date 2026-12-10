@@ -1,0 +1,158 @@
+// The current mini's group stage on the page (lib/mini-schedule.js): the group tables, the matches
+// with the model's odds, and a team's scouting. Read by the mini's Teams tab (pages/standings.js),
+// team pages (pages/teams.js), Content (pages/week.js) and Predict (parts/mini-predict.js).
+// The groups come from the admins' sheet, read live (it allows the browser to), else the sync's copy
+// (public/data/<mini>-groups.json).
+import { NEXT_MINI } from "../lib/minis.js";
+import { parseCsv, parseGroups, groupStage, groupTable, teamStrengths, matchChance, modelPick, ROUND_NAMES, banTargets, teamHeroPool } from "../lib/mini-schedule.js";
+import { esc, pct, teamLink, playerLink, portrait, heroHref } from "../core.js";
+
+const get = (f) => fetch(`data/${f}`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+
+// The live Groups tab, or null after 4 seconds or on any failure.
+async function liveSheet() {
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
+  try {
+    const r = await fetch(`https://docs.google.com/spreadsheets/d/${NEXT_MINI.sheet}/gviz/tq?tqx=out:csv&sheet=Groups`, { signal: ctl.signal, cache: "no-store" });
+    if (!r.ok) return null;
+    const s = parseGroups(parseCsv(await r.text()));
+    return s.groups.length ? s : null;
+  } catch { return null; } finally { clearTimeout(t); }
+}
+
+// Everything the pieces below draw from, for the mini `src` (null for any other league). Kept for a
+// minute, so moving between its pages doesn't refetch the sheet.
+let cached = null;
+export async function miniGroupStage(src) {
+  if (src?.key !== NEXT_MINI.key) return null;
+  if (cached && Date.now() - cached.at < 60e3) return cached.ready;
+  const ready = (async () => {
+    const [d, live, file, signups, scout, hist, pubs] = await Promise.all([src.data(), liveSheet(), get(`${NEXT_MINI.key}-groups.json`),
+      get("winter-mini-signups.json"), get("mini-scout.json"), get("mini-history.json"), get("mini-pubs.json")]);
+    const sheet = live ?? (file?.groups?.length ? file : null);
+    if (!sheet) return null;
+    const stage = groupStage(sheet, d, NEXT_MINI.nights[0]);
+    const strengths = teamStrengths(d.teams, signups?.players ?? [], (id) => ({ leagues: scout?.players?.[id]?.leagues, hist: hist?.players?.[id] }));
+    const name = Object.fromEntries(d.teams.map((t) => [t.id, t.name]));
+    return { d, stage, strengths, name, live: !!live, updated: live ? null : file?.updated ?? null, pubsOf: (id) => pubs?.players?.[id] ?? null, pubDays: pubs?.days ?? 60 };
+  })().catch((e) => { console.warn(e); cached = null; return null; });
+  cached = { at: Date.now(), ready };
+  return ready;
+}
+
+const time = (s) => new Date(s * 1000).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+const clock = (s) => new Date(s * 1000).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+const played = (s) => s.home_score != null && s.away_score != null;
+// "Round 2 · about 10:15 PM" (rounds after the first are estimates).
+export const whenLabel = (s) => `${ROUND_NAMES[s.round - 1]} · ${s.round > 1 ? "about " : ""}${s.round > 1 ? clock(s.time) : time(s.time)}`;
+
+// One match as a line: both teams, the model's odds or the result.
+function matchLine(src, ctx, s, mark = null) {
+  const o = matchChance(ctx.strengths, s), n = ctx.name;
+  const side = (id, k) => {
+    const lost = played(s) && ((k === "home" && s.home_score < s.away_score) || (k === "away" && s.away_score < s.home_score));
+    return `<span class="ms-team ${k}${lost ? " lost" : ""}${id === mark ? " me" : ""}">${id != null ? teamLink(src, n[id], id) : "TBD"}</span>`;
+  };
+  const mid = played(s)
+    ? `<b class="ms-score" title="${s.from === "sheet" ? "Result from the admins' sheet" : "Result from the synced game"}">${s.home_score}–${s.away_score}</b>`
+    : o ? `<span class="ms-odds" title="Model: ${esc(n[s.home])} ${pct(o.home)} · ${esc(n[s.away])} ${pct(o.away)}">${pct(o.home)}<i>·</i>${pct(o.away)}</span>` : `<span class="ms-odds">vs</span>`;
+  return `<li class="ms-match${played(s) ? " done" : ""}"><span class="ms-round">${esc(ROUND_NAMES[s.round - 1])}</span>${side(s.home, "home")}${mid}${side(s.away, "away")}</li>`;
+}
+
+// One group: its table and its matches. `mark`: a team to pick out.
+function groupCard(src, ctx, g, mark = null) {
+  const series = ctx.stage.series.filter((s) => s.group === g.key);
+  const rows = groupTable(g, ctx.stage.series);
+  return `<article class="ms-group${rows.some((r) => r.id === mark) ? " mine" : ""}">
+    <h3>Group ${esc(g.key)}</h3>
+    <table class="ms-table"><tbody>${rows.map((r, i) => `<tr class="${r.id === mark ? "me" : ""}${i === 1 ? " line" : ""}">
+      <td class="ms-place">${i + 1}</td><td class="l">${r.id != null ? teamLink(src, ctx.name[r.id], r.id) : esc(g.names[r.seed - 1])}</td>
+      <td class="ms-rec"><b>${r.w}</b>–${r.l}</td><td class="ms-mmr" title="Model strength: the roster's MMR and league form, in its best seating">${ctx.strengths.get(r.id) ?? "—"}</td></tr>`).join("")}</tbody></table>
+    <ul class="ms-matches">${series.map((s) => matchLine(src, ctx, s, mark)).join("")}${series.some((s) => s.round > 1) ? "" : `<li class="ms-match tbd"><span class="ms-round">Round 2</span><span class="muted">The 1–0 teams, and the 0–1 teams, after round 1</span></li>`}</ul>
+  </article>`;
+}
+
+const sourceNote = (ctx) => ctx.live ? "Groups and results from the admins' info sheet, read just now."
+  : `Groups from the admins' info sheet${ctx.updated ? `, as of ${time(Date.parse(ctx.updated) / 1000)}` : ""} (the live sheet didn't answer).`;
+const modelNote = `Odds: each team's strength (its players' MMR plus their AD2L form, in their best seating; the number beside each team) turned into a Bo1 chance. Replayed over the four past minis, roster strength called only 54% of games, so the odds stay close to even.`;
+
+// Every group, for the mini's Teams tab and Predict. `mark`: a team to pick out.
+export function groupsHtml(src, ctx, { mark = null, title = true } = {}) {
+  if (!ctx) return "";
+  return `${title ? `<h2 id="groups">Groups</h2>` : ""}
+    <p class="table-note keep">Groups of 4, every game a Bo1 on ${esc(new Date(`${NEXT_MINI.nights[0]}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }))} from 9 PM Eastern: 1 v 4 and 2 v 3, then the 1–0 teams and the 0–1 teams, then a decider between the 1–1 teams. The 2–0 and 2–1 teams go to the playoffs. <a href="${src.root}/predict">Call the matches on Predict →</a></p>
+    <div class="ms-groups">${ctx.stage.groups.map((g) => groupCard(src, ctx, g, mark)).join("")}</div>
+    <p class="table-note">${sourceNote(ctx)} ${modelNote}</p>`;
+}
+
+// The matches still to play, as fixture cards (Content's Up next). `team`: only that team's.
+export function upcomingHtml(src, ctx, { team = null, limit = 12 } = {}) {
+  if (!ctx) return "";
+  const n = ctx.name;
+  const list = ctx.stage.series.filter((s) => !played(s) && s.home != null && s.away != null && (team == null || s.home === team || s.away === team))
+    .sort((a, b) => a.time - b.time || a.id - b.id).slice(0, limit);
+  if (!list.length) return "";
+  return `<div class="fixtures reveal">${list.map((s, i) => {
+    const o = matchChance(ctx.strengths, s);
+    const bar = o ? `<div class="st-odds" title="Model: ${esc(n[s.home])} ${pct(o.home)} · ${esc(n[s.away])} ${pct(o.away)}">${[["home", "h"], ["away", "a"]].map(([k, c]) => `<span class="${c}" style="flex:${o[k].toFixed(3)}">${pct(o[k])}</span>`).join("")}</div>
+      <div class="meta">Model leans ${esc(n[s[modelPick(o)]])} · <a href="${src.root}/predict">call it on Predict</a></div>` : `<div class="n" style="font-size:22px">VS</div>`;
+    return `<div class="fixture st-next" style="--i:${i}">
+      <div class="fx-team a">${teamLink(src, n[s.home], s.home)}<small>Group ${esc(s.group)}</small></div>
+      <div class="fx-score"><div class="meta">${esc(whenLabel(s))} · Bo1</div>${bar}</div>
+      <div class="fx-team b">${teamLink(src, n[s.away], s.away)}<small>Group ${esc(s.group)}</small></div>
+    </div>`;
+  }).join("")}</div>
+    <p class="table-note keep">Round 1 starts at 9 PM Eastern; later rounds' times are estimates. ${modelNote}</p>`;
+}
+
+// A team's pub heroes as portraits with games (and the players who play them).
+const heroChips = (src, list) => `<span class="ms-heroes">${list.map((h) => `<a href="${heroHref(src, h.hero)}" title="${esc(h.hero)}: ${h.games} pub games, ${Math.round((100 * h.wins) / Math.max(1, h.games))}% won${h.players ? ` (${h.players.map((p) => `${p.name} ${p.games}`).join(", ")})` : ""}">${portrait(h.hero)}<b>${h.games}</b></a>`).join("")}</span>`;
+const banList = (src, list) => list.length ? `<ol class="ms-bans">${list.map((b) => `<li><a href="${heroHref(src, b.hero)}">${portrait(b.hero)}</a><span><b>${esc(b.hero)}</b> ${playerLink(src, { key: String(b.account_id), account_id: b.account_id, name: b.name })} · ${b.games} games, ${Math.round((100 * b.wins) / b.games)}% won · ${Math.round(b.share * 100)}% of their pubs</span></li>`).join("")}</ol>`
+  : `<p class="muted">Not enough pubs to read.</p>`;
+
+// A team page's group-stage section: its group, its matches, its scouting and the next opponent's.
+export function teamGroupHtml(src, ctx, teamId) {
+  if (!ctx) return "";
+  const g = ctx.stage.groups.find((x) => x.teams.includes(teamId));
+  if (!g) return "";
+  const n = ctx.name, d = ctx.d, team = d.teams.find((t) => t.id === teamId);
+  const mine = ctx.stage.series.filter((s) => s.home === teamId || s.away === teamId);
+  const next = mine.filter((s) => !played(s)).sort((a, b) => a.time - b.time)[0] ?? null;
+  const oppId = next ? (next.home === teamId ? next.away : next.home) : null, opp = d.teams.find((t) => t.id === oppId);
+  const o = next && matchChance(ctx.strengths, next), myChance = o ? (next.home === teamId ? o.home : o.away) : null;
+  const pool = (t) => teamHeroPool(t.players, ctx.pubsOf).slice(0, 10);
+  const scoutCol = (t, title, banTitle) => `<div class="ms-scout-col">
+      <h4>${title}</h4>
+      <p class="ms-sub">Most-played pub heroes across the five (last ${ctx.pubDays} days before the draft)</p>
+      ${heroChips(src, pool(t))}
+      <h4>${banTitle}</h4>
+      ${banList(src, banTargets(t.players, ctx.pubsOf, 5))}
+    </div>`;
+  return `<h2 id="group-stage">Group ${esc(g.key)}</h2>
+    ${next ? `<div class="ms-next">
+      <div><span class="ms-kicker">Next match</span><b>${esc(whenLabel(next))}</b> v ${teamLink(src, n[oppId], oppId)}</div>
+      ${myChance != null ? `<div class="ms-chance"><span class="ms-kicker">Model</span><b>${pct(myChance)}</b> to win · strength ${ctx.strengths.get(teamId) ?? "—"} v ${ctx.strengths.get(oppId) ?? "—"}</div>` : ""}
+      <a class="week-btn" href="${src.root}/predict">Call it on Predict</a>
+    </div>` : ""}
+    <div class="ms-groups one">${groupCard(src, ctx, g, teamId)}</div>
+    <h2 id="scouting">Scouting</h2>
+    <p class="table-note keep">From each player's pubs before the draft. Ban targets: heroes one player leans on and wins with, by games, win rate and their share of that player's pubs.</p>
+    <div class="ms-scout">
+      ${scoutCol(team, esc(team.name), "Heroes opponents will want to ban")}
+      ${opp ? scoutCol(opp, `Next opponent: ${teamLink(src, opp.name, opp.id)}`, "Ban targets against them") : ""}
+    </div>
+    <h2 id="esports-league-history">League history: wards, drafts and bans</h2>
+    <p class="table-note keep">Each player's AD2L games: this season's divisions (recent), last season's and the past minis (historic).</p>
+    <div class="mini-esports" data-team="${teamId}" data-opp="${oppId ?? ""}"></div>
+    <p class="table-note">${sourceNote(ctx)}</p>`;
+}
+
+// After the team page draws: fill its league history (parts/mini-esports.js).
+export async function wireTeamGroup(root, src, ctx) {
+  const host = root.querySelector(".mini-esports");
+  if (!host || !ctx) return;
+  const team = ctx.d.teams.find((t) => t.id === Number(host.dataset.team)), opp = ctx.d.teams.find((t) => t.id === Number(host.dataset.opp)) ?? null;
+  if (!team) return;
+  const { mountMiniEsports } = await import("./mini-esports.js");
+  await mountMiniEsports(host, src, ctx, team, opp);
+}

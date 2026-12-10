@@ -415,8 +415,8 @@ const moreMenu = async (src) => ({ items: (await Promise.all(src.nav.slice(NAV_S
 ]))).flat() });
 const NAV_MENUS = { standings: teamMenu, meta: metaMenu, tools: toolsMenu, week: weekMenu,
   predict: pageMenu(PREDICT_TABS, "predict"), drafter: pageMenu(DRAFTER_MODES, "drafter"), gallery: galleryMenu, more: moreMenu };
-// Scrim Predict has no tabs, so no dropdown.
-const hasMenu = (key, src) => !!NAV_MENUS[key] && !(key === "predict" && !src.ad2l);
+// Scrim Predict and the mini's have no tabs, so no dropdown.
+const hasMenu = (key, src) => !!NAV_MENUS[key] && !(key === "predict" && (!src.ad2l || src.mini));
 let navSrc = null;
 const canHover = matchMedia("(hover: hover) and (pointer: fine)");
 const navItemOf = (el) => el?.closest?.(".nav-item");
@@ -668,7 +668,9 @@ export function route() {
     // A past mini's Draft tab: its player auction (pages/auction.js). Elsewhere /draft is the old Draft tab, now part of Heroes.
     else if (src.mini && /^\/draft\/?$/.test(h.slice(r.length))) { section = "auction"; page = async () => (await import("./pages/auction.js")).renderAuction(src); }
     // The current mini's Fantasy tab (lib/minis.js NEXT_MINI): Winter Fantasy, from your player cards.
-    else if (src.key === NEXT_MINI.key && /^\/fantasy\/?$/.test(h.slice(r.length))) { section = "predict"; page = miniFantasy; }
+    else if (src.key === NEXT_MINI.key && /^\/fantasy\/?$/.test(h.slice(r.length))) { section = "fantasy"; page = miniFantasy; }
+    // The current mini's Predict tab: its group matches from the admins' sheet (parts/mini-predict.js).
+    else if (src.key === NEXT_MINI.key && /^\/predict(\/|\?|$)/.test(h.slice(r.length))) { section = "predict"; page = async () => (await import("./parts/mini-predict.js")).renderMiniPredict(src); }
     else if (h.startsWith(`${r}/draft`) && !h.startsWith(`${r}/drafter`)) { section = "heroes"; tm = true; page = () => renderHeroes(t); } // old Draft tab: now part of Heroes
     // A past league is read-only: Predict, Upload and Free agents send you back to Teams.
     else if (src.past && /^\/(predict|upload|edit|free-agents)(\/|$)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }

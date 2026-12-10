@@ -6750,3 +6750,59 @@ tr.mr-row-avoid td:first-child { box-shadow: inset 3px 0 0 var(--loss, #e05a5a);
 .ts-player h3 { margin: 0; font-size: 18px; display: flex; align-items: center; gap: 8px; }
 .ts-player .sc-card { margin-top: 10px; }
 @media (max-width: 760px) { .ts-player .sc-card { grid-template-columns: 1fr; } }
+
+/* The current mini's group stage (parts/mini-schedule.js): group cards on Teams, team pages and Predict */
+.ms-groups { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; margin-bottom: 8px; }
+.ms-groups.one { grid-template-columns: minmax(0, 560px); }
+.ms-group { background: var(--stone); border: 1px solid var(--seam); padding: 12px 14px; }
+.ms-group.mine { border-color: var(--accent); }
+.ms-group h3 { margin: 0 0 8px; font: 800 16px/1 var(--display); letter-spacing: .06em; text-transform: uppercase; color: var(--accent); }
+.ms-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.ms-table td { padding: 5px 4px; border-bottom: 1px solid var(--seam); }
+.ms-table tr.line td { border-bottom: 2px dashed var(--accent); }
+.ms-table tr.me td { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+.ms-place { width: 1%; font: 600 12px var(--mono); color: var(--dim); }
+.ms-rec { width: 1%; white-space: nowrap; font: 13px var(--mono); text-align: right; }
+.ms-mmr { width: 1%; font: 12px var(--mono); color: var(--dim); text-align: right; }
+.ms-matches { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+.ms-match { display: grid; grid-template-columns: 64px 1fr auto 1fr; align-items: center; gap: 8px; font-size: 13px; }
+.ms-match.tbd { grid-template-columns: 64px 1fr; }
+.ms-round { font: 600 11px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.ms-team.away { text-align: right; }
+.ms-team.lost { opacity: .5; }
+.ms-team.me { font-weight: 700; }
+.ms-odds, .ms-score { font: 12px var(--mono); color: var(--dust); white-space: nowrap; text-align: center; }
+.ms-odds i { font-style: normal; color: var(--dim); margin: 0 4px; }
+.ms-score { font-weight: 700; color: var(--bone); }
+.ms-next { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 28px; background: var(--stone); border: 1px solid var(--seam); border-left: 3px solid var(--accent); padding: 12px 16px; margin-bottom: 12px; }
+.ms-next b { color: var(--bone); }
+.ms-kicker { display: block; font: 600 11px/1 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: var(--dim); margin-bottom: 4px; }
+.ms-chance b { font-size: 20px; }
+.ms-scout { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 14px; }
+.ms-scout-col { background: var(--stone); border: 1px solid var(--seam); padding: 12px 14px; }
+.ms-scout-col h4 { margin: 0 0 4px; font: 800 14px/1.2 var(--display); letter-spacing: .05em; text-transform: uppercase; }
+.ms-scout-col h4 + .ms-sub { margin-top: 0; }
+.ms-scout-col h4:not(:first-child) { margin-top: 14px; }
+.ms-sub { font-size: 12px; color: var(--dim); margin: 0 0 8px; }
+.ms-heroes { display: flex; flex-wrap: wrap; gap: 6px; }
+.ms-heroes a { position: relative; line-height: 0; }
+.ms-heroes b { position: absolute; right: 1px; bottom: 1px; font: 600 10px/1 var(--mono); background: var(--ink); color: var(--bone); padding: 1px 3px; }
+.ms-bans { margin: 6px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: ban; }
+.ms-bans li { display: flex; align-items: center; gap: 10px; font-size: 13px; color: var(--dust); }
+.ms-bans li b { color: var(--bone); margin-right: 4px; }
+@media (max-width: 760px) { .ms-match { grid-template-columns: 1fr auto 1fr; } .ms-match .ms-round { grid-column: 1 / -1; } .ms-match.tbd { grid-template-columns: 1fr; } }
+.ms-signin { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 0 0 12px; font-size: 14px; color: var(--dust); }
+.ms-signin b { color: var(--bone); }
+/* The mini's team pages: league history (parts/mini-esports.js) */
+.me-controls { display: flex; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 14px; }
+.me-table td { vertical-align: top; }
+.me-leagues { font-size: 13px; white-space: nowrap; }
+.me-h { margin: 22px 0 8px; font: 800 18px/1.1 var(--display); letter-spacing: .05em; text-transform: uppercase; }
+.me-styles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; }
+.me-card { background: var(--stone); border: 1px solid var(--seam); padding: 12px 14px; }
+.me-card h4 { margin: 0 0 4px; font: 800 14px/1.2 var(--display); letter-spacing: .05em; text-transform: uppercase; }
+.me-phases { margin: 8px 0 0; display: grid; gap: 10px; }
+.me-phases div { display: grid; grid-template-columns: 130px 1fr; gap: 10px; align-items: center; }
+.me-phases dt { font: 600 11px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.me-phases dd { margin: 0; }
+@media (max-width: 760px) { .me-phases div { grid-template-columns: 1fr; gap: 4px; } }

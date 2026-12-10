@@ -76,6 +76,27 @@ and change it: [maintaining.md](maintaining.md).
   the past ones (Teams, Draft, Content, Meta, Tools) plus a **Fantasy** tab (Winter Fantasy). Games show
   once AD2L tickets them to a Dota league. Its Draft tab shows no champion until the last night.
   Not in Wrapped until it's over. `/winter-mini/` forwards to `/winter26/`.
+  - **Group stage** (`lib/mini-schedule.js`, `parts/mini-schedule.js`): the six groups and their matches
+    come from the admins' info sheet (Groups tab), read live in the browser, else the sync's copy
+    (`public/data/winter26-groups.json`, written by `scripts/sync/mini-signups.js`). Sheet names match the
+    captains' sign-up names. Results: a synced game between the two that night, else what the sheet's
+    records settle. Round 1 is 9 PM Eastern; round 2 and the decider show once the admins post them,
+    their times estimated (+75 and +150 minutes). The model: each roster's strength (MMR plus AD2L form in
+    its best seating, `lib/mini-draft.js` teamRating) as a Bo1 chance, scale 6000. Replayed over the
+    four past minis (133 games, bought players only), roster strength called 54%, so odds stay near even.
+    Shown as group cards above the Teams table, on **Content**'s Up next, and on each team page's Overview
+    (its group, next match, its pub hero pool, heroes opponents will want to ban, and the same for the next
+    opponent).
+  - **League history** (team pages, under Scouting; `parts/mini-esports.js`, `lib/mini-esports.js`, data
+    `public/data/mini-esports/<team id>.json` from `scripts/minis/mini-esports.js` in the sync): the five
+    players' AD2L games, for the team or its next opponent, All / Recent (S48) / Historic (S47 and past
+    minis). Per player: leagues, record, positions, heroes, how often their hero was an early or last pick,
+    wards per game. A ward map of every ward they placed (own side, opens on Heat). Draft style: the
+    mini captain's own drafts when they captained a league team, then every team the five played on:
+    first pick rate and record, first bans, later bans, first picks, last picks, bans against them.
+  - **Predict** (`/winter26/predict`, `parts/mini-predict.js`): call each group match's winner, Steam
+    sign-in, saved as Firestore `predictions` with league `winter26` (series id `lib/mini-schedule.js`
+    matchId). One point per right call, locked at the match's start; leaderboard with the model's row.
 - **The next mini's war room** (was `/winter26/` before the Dec 8 auction; no longer routed, the code
   stays in `pages/mini.js`, `parts/mini-room.js`, `parts/mini-practice.js` for the next mini). Tabs:
   - **How it works** (last tab): where the numbers come from, and links to the rules and info
@@ -1091,7 +1112,7 @@ What is live before then (`parts/pack-cards.js`, on your own profile beside each
   Each pack card names the mini team its player was drafted to ("Team Fav"), from the league file.
 - **Winter Mini Fantasy** (`#/winter26/fantasy`, `parts/mini-fantasy.js`; rules `lib/mini-fantasy.js`, scores
   `lib/mini-fantasy-score.js`). Tabs: Lineup, Your cards (the collection above), Leaderboard (`?tab=cards`,
-  `?tab=board`). One lineup per mini night (`NEXT_MINI.nights`), picks lock an hour after the 9 PM US Eastern
+  `?tab=board`). One lineup per mini night (`NEXT_MINI.nights`), picks lock at the 9 PM US Eastern
   start. The league Fantasy display case and deck, and the deck is every player you've pulled: your
   built card, else a default (`fantasyCards`: their rarest pulled card, its best found main, the two
   biggest subs you've rolled at any rarity), drawn at that rarity with the card's bonuses on its back; a bonus stat the slot's position doesn't

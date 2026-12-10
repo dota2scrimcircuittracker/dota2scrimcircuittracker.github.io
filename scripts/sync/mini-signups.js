@@ -13,25 +13,15 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DIVISIONS } from "../../public/lib/divisions.js";
 import { isRemovedAccount } from "../../public/lib/removed-accounts.js";
+import { parseCsv, parseGroups } from "../../public/lib/mini-schedule.js";
+import { NEXT_MINI } from "../../public/lib/minis.js";
 
-const SHEET = "1fC-PzoS76-TbTCVE-RdfSnp6SFxz55bN0L76qGx5vP4";
+const SHEET = NEXT_MINI.sheet;
 const data = fileURLToPath(new URL("../../public/data/", import.meta.url));
 const out = `${data}winter-mini-signups.json`;
 
-// RFC 4180 CSV: quoted fields may hold commas, quotes ("") and line breaks.
-export function parseCsv(s) {
-  const rows = []; let row = [], f = "", q = false;
-  for (let i = 0; i < s.length; i++) {
-    const c = s[i];
-    if (q) { if (c === '"') { if (s[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
-    else if (c === '"') q = true;
-    else if (c === ",") { row.push(f); f = ""; }
-    else if (c === "\n") { row.push(f); rows.push(row); row = []; f = ""; }
-    else if (c !== "\r") f += c;
-  }
-  if (f || row.length) { row.push(f); rows.push(row); }
-  return rows;
-}
+// RFC 4180 CSV parsing lives in lib/mini-schedule.js (the browser reads the Groups tab too).
+export { parseCsv };
 
 // The sheet's rows as sign-ups, by header name (the form's columns can move). A row without a
 // Dotabuff account id is skipped; a player who signed up twice keeps their latest row.
@@ -99,6 +89,17 @@ async function main() {
 
   const rows = signups.map(({ account_id, name, division, mmr, pos, captain, blurb, signed, named, budget }) => `    ${JSON.stringify({ account_id, name, division, mmr, pos, captain, blurb, signed, ...(named ? { named, budget } : {}) })}`);
   fs.writeFileSync(out, `{\n  "updated": ${JSON.stringify(new Date().toISOString())},\n  "players": [\n${rows.join(",\n")}\n  ]\n}\n`);
+  // The group stage (lib/mini-schedule.js parseGroups): the pages read the sheet live and fall back to
+  // this copy. Its own try, so a moved tab doesn't stop the sign-ups.
+  try {
+    const groups = parseGroups(await tab("Groups"));
+    if (!groups.groups.length) throw new Error("no groups read (layout changed?)");
+    const g = `${data}${NEXT_MINI.key}-groups.json`;
+    const body = (x) => JSON.stringify({ groups: x.groups, matches: x.matches });
+    const was = fs.existsSync(g) ? JSON.parse(fs.readFileSync(g, "utf8")) : null;
+    if (!was || body(was) !== body(groups)) fs.writeFileSync(g, `${JSON.stringify({ updated: new Date().toISOString(), ...groups }, null, 1)}\n`);
+    console.log(`${NEXT_MINI.key}-groups.json: ${groups.groups.length} groups, ${groups.matches.length} matches`);
+  } catch (e) { console.log(`::warning::Groups tab not read: ${e.message}`); }
   console.log(`winter-mini-signups.json: ${signups.length} sign-ups (${captains.length} captains, ${captains.filter((c) => c.budget == null).length} without draft money), ${signups.filter((s) => !s.name).length} without a name`);
 }
 

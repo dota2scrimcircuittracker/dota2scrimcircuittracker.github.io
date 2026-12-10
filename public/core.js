@@ -367,8 +367,8 @@ for (const [key, dv] of Object.entries(PAST)) {
     empty: `No ${dv.name} games found.`,
     // A mini also has its player auction: the Draft tab (pages/auction.js). Tools lists only what
     // works on a finished league (pages/tools.js toolList); the Gallery is the site-wide one.
-    // The current mini (lib/minis.js NEXT_MINI) also has Winter Fantasy, where AD2L divisions have theirs.
-    nav: [[`${root}/`, "standings", "Teams"], ...(dv.mini ? [[`${root}/draft`, "auction", "Draft"]] : []), [`${root}/content`, "week", "Content"], [`${root}/players`, "meta", "Meta"], ...(key === NEXT_MINI.key ? [[`${root}/fantasy`, "predict", "Fantasy"]] : []), [`${root}/tools`, "tools", "Tools"], ["#/gallery", "gallery", "Gallery", "nav-cta"]],
+    // The current mini (lib/minis.js NEXT_MINI) also has Predict (its group matches) and Winter Fantasy.
+    nav: [[`${root}/`, "standings", "Teams"], ...(dv.mini ? [[`${root}/draft`, "auction", "Draft"]] : []), [`${root}/content`, "week", "Content"], [`${root}/players`, "meta", "Meta"], ...(key === NEXT_MINI.key ? [[`${root}/predict`, "predict", "Predict"], [`${root}/fantasy`, "fantasy", "Fantasy"]] : []), [`${root}/tools`, "tools", "Tools"], ["#/gallery", "gallery", "Gallery", "nav-cta"]],
   };
 }
 for (const [key, dv] of Object.entries(DIVISIONS)) {

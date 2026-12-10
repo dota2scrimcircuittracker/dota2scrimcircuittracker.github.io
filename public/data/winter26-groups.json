@@ -1,0 +1,181 @@
+{
+ "updated": "2026-12-10T17:22:46.308Z",
+ "groups": [
+  {
+   "key": "A",
+   "teams": [
+    "bm1149",
+    "dank_smokah",
+    "chilidog",
+    "angrysun"
+   ],
+   "records": {
+    "bm1149": "0-0",
+    "dank_smokah": "0-0",
+    "chilidog": "0-0",
+    "angrysun": "0-0"
+   }
+  },
+  {
+   "key": "B",
+   "teams": [
+    "fav",
+    "phoenixy",
+    "finley",
+    "moozy"
+   ],
+   "records": {
+    "fav": "0-0",
+    "phoenixy": "0-0",
+    "finley": "0-0",
+    "moozy": "0-0"
+   }
+  },
+  {
+   "key": "C",
+   "teams": [
+    "sleepiest",
+    "spike",
+    "merktality",
+    "wolf"
+   ],
+   "records": {
+    "sleepiest": "0-0",
+    "spike": "0-0",
+    "merktality": "0-0",
+    "wolf": "0-0"
+   }
+  },
+  {
+   "key": "D",
+   "teams": [
+    "a1tron",
+    "benzheming",
+    "foreigner",
+    "rhino"
+   ],
+   "records": {
+    "a1tron": "0-0",
+    "benzheming": "0-0",
+    "foreigner": "0-0",
+    "rhino": "0-0"
+   }
+  },
+  {
+   "key": "E",
+   "teams": [
+    "prevost",
+    "kii",
+    "cloudy",
+    "rufio"
+   ],
+   "records": {
+    "prevost": "0-0",
+    "kii": "0-0",
+    "cloudy": "0-0",
+    "rufio": "0-0"
+   }
+  },
+  {
+   "key": "F",
+   "teams": [
+    "ipa",
+    "kyle",
+    "pitchblack",
+    "furious"
+   ],
+   "records": {
+    "ipa": "0-0",
+    "kyle": "0-0",
+    "pitchblack": "0-0",
+    "furious": "0-0"
+   }
+  }
+ ],
+ "matches": [
+  {
+   "group": "A",
+   "n": 0,
+   "round": 1,
+   "a": "bm1149",
+   "b": "angrysun"
+  },
+  {
+   "group": "A",
+   "n": 1,
+   "round": 1,
+   "a": "dank_smokah",
+   "b": "chilidog"
+  },
+  {
+   "group": "B",
+   "n": 0,
+   "round": 1,
+   "a": "fav",
+   "b": "moozy"
+  },
+  {
+   "group": "B",
+   "n": 1,
+   "round": 1,
+   "a": "phoenixy",
+   "b": "finley"
+  },
+  {
+   "group": "C",
+   "n": 0,
+   "round": 1,
+   "a": "sleepiest",
+   "b": "wolf"
+  },
+  {
+   "group": "C",
+   "n": 1,
+   "round": 1,
+   "a": "spike",
+   "b": "merktality"
+  },
+  {
+   "group": "D",
+   "n": 0,
+   "round": 1,
+   "a": "a1tron",
+   "b": "rhino"
+  },
+  {
+   "group": "D",
+   "n": 1,
+   "round": 1,
+   "a": "benzheming",
+   "b": "foreigner"
+  },
+  {
+   "group": "E",
+   "n": 0,
+   "round": 1,
+   "a": "prevost",
+   "b": "rufio"
+  },
+  {
+   "group": "E",
+   "n": 1,
+   "round": 1,
+   "a": "kii",
+   "b": "cloudy"
+  },
+  {
+   "group": "F",
+   "n": 0,
+   "round": 1,
+   "a": "ipa",
+   "b": "furious"
+  },
+  {
+   "group": "F",
+   "n": 1,
+   "round": 1,
+   "a": "kyle",
+   "b": "pitchblack"
+  }
+ ]
+}

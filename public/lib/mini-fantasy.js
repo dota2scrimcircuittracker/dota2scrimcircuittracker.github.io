@@ -1,7 +1,7 @@
 // Winter Mini Fantasy (#/winter26/fantasy, parts/mini-fantasy.js): one lineup per mini night, five picks
 // (Pos 1-5), each one a player you've built a card for (lib/player-collection.js makeBuild). Saving copies
 // each card's main and two subs into the lineup, so rebuilding a card later changes later nights only.
-// Picks lock an hour after the night starts (9 PM US Eastern; 10 PM lock), like league Fantasy.
+// Picks lock when the night starts, 9 PM US Eastern (Fav, Dec 10: not an hour later as league Fantasy does).
 // The Worker (workers/steam-auth cosmetics.js, action mini-lineup) checks every lineup with checkLineup,
 // so this file has no page code and nothing the Worker can't import. Scoring: lib/mini-fantasy-score.js.
 import { NEXT_MINI } from "./minis.js";
@@ -10,11 +10,11 @@ export const MINI_SLOTS = [1, 2, 3, 4, 5];
 const HOUR = 3600e3;
 
 // The mini's nights, oldest first: { key (the night's US date), n (1, 2, ...), start, lock, end } in ms.
-// A night starts 9 PM US Eastern (02:00 UTC the next day in winter), locks an hour later and its games are
+// A night starts 9 PM US Eastern (02:00 UTC the next day in winter), locks then and its games are
 // done 12 hours after the start (lib/minis.js miniStatus reads nights the same way).
 export const miniNights = (m = NEXT_MINI) => (m?.nights ?? []).map((key, i) => {
   const start = Date.parse(`${key}T02:00:00Z`) + 24 * HOUR;
-  return { key, n: i + 1, start, lock: start + HOUR, end: start + 12 * HOUR };
+  return { key, n: i + 1, start, lock: start, end: start + 12 * HOUR };
 });
 // The night open for picks at `now` (ms): the first not locked yet. null once the last one locks.
 export const openNight = (nights, now) => nights.find((x) => x.lock > now) ?? null;
