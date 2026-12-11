@@ -1121,6 +1121,8 @@ What is live before then (`parts/pack-cards.js`, on your own profile beside each
   copies each card's main and subs into the lineup, so a later rebuild changes nothing until you save
   again. `GET /cosmetics/mini-fantasy` lists every lineup, picks hidden until that night locks; your own
   come from action `mini-mine`. Scoring: league Fantasy's (`pickPoints`, best 2 games that night) plus
-  each card's bonuses on the counted games (`card-bonus.js` `bonusPoints`); the captain doubles base
-  points, not the bonus. A night's games are the league file's games from 6 hours before its start to
+  each card's bonuses on the counted games (`card-bonus.js` `bonusPoints`). Base points are scaled by
+  draft value (`mini-fantasy.js` `rankMults`, Fav Dec 10): x1.2 for the cheapest auction price to x0.9 for
+  the dearest, straight line by price percentile; captains by MMR percentile. The bonus isn't scaled. The
+  captain doubles base points, not the bonus. A night's games are the league file's games from 6 hours before its start to
   12 hours after. `?testShop=1` keeps lineups in the browser; `?fantasy_now=<ms>` moves the clock locally.

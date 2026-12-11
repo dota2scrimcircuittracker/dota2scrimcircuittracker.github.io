@@ -829,3 +829,10 @@ dialog.pc-dialog{--tc:#eac47e;width:min(760px,94vw)}
 .mf-bonus{font-size:12px;color:#d8cfdb}
 .mf-warn{font-size:12px;color:#f0a35e}
 .mf-page .wp-error{color:#f08a8a}
+/* Winter Mini draft value on the card front (parts/player-card.js dvBadge), under the position pill. */
+.ft-dv{position:absolute;z-index:4;top:calc(9px + clamp(20px,9cqi,26px));right:calc(var(--turn) + 15px);padding:4px 8px;border-radius:99px;font:700 clamp(8px,3.8cqi,11px)/1 var(--mono);letter-spacing:.06em;color:#f3ede3;background:rgba(12,11,10,.62);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(4px)}
+.ft-dv.up{color:#9be8a4;border-color:#9be8a466}
+.ft-dv.down{color:#f0a08c;border-color:#f0a08c66}
+/* A name shown though the design hid it for its signature (parts/player-card.js alwaysName): small, above the record. */
+.ft-card .ft-name.ft-name-forced{font-size:clamp(11px,6.5cqi,16px);letter-spacing:.04em}
+.ft-card .ft-plate:has(> .ft-name-forced){z-index:8}

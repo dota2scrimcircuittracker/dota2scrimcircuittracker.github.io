@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { miniNights, openNight, checkLineup, MINI_SLOTS } from "../public/lib/mini-fantasy.js";
+import { miniNights, openNight, checkLineup, MINI_SLOTS, rankMults, multAt } from "../public/lib/mini-fantasy.js";
 import { scoreMiniEntry, miniBoard, nightGames } from "../public/lib/mini-fantasy-score.js";
 import { pickPoints } from "../public/lib/fantasy.js";
 import { statsFor } from "../public/lib/card-bonus.js";
@@ -133,4 +133,39 @@ test("Worker: a pulled player with no built card plays with their default card",
   assert.equal(r.entry.picks[0].rarity, "rare");
   assert.equal(r.entry.picks[0].main.stat, "gpm");
   assert.equal(r.entry.picks[0].subs.length, 2);
+});
+
+test("draft value: x1.2 for the cheapest to x0.9 for the dearest, in a straight line; captains by MMR", () => {
+  assert.equal(multAt(0), 1.2);
+  assert.equal(multAt(50), 1.05);
+  assert.equal(multAt(100), 0.9);
+  const teams = [{ players: [{ account_id: 1, captain: true }, { account_id: 2, price: 0 }, { account_id: 3, price: 100 }] },
+    { players: [{ account_id: 4, captain: true }, { account_id: 5, price: 50 }, { account_id: 6, price: 300 }] }];
+  const mmr = { 1: 6000, 2: 1000, 3: 3000, 4: 2000, 5: 4000, 6: 5000 };
+  const m = rankMults(teams, (a) => mmr[a]);
+  assert.equal(m.get(2), 1.2, "cheapest");
+  assert.equal(m.get(6), 0.9, "dearest");
+  assert.ok(m.get(5) > m.get(3), "cheaper scores more");
+  assert.equal(m.get(1), 0.9, "top-MMR captain");
+  assert.equal(m.get(4), multAt(20), "captain at the 20th MMR percentile");
+  // The real draft: every player placed, within the range.
+  const L = JSON.parse(fs.readFileSync(new URL("../public/data/winter26.json", import.meta.url)));
+  const S = JSON.parse(fs.readFileSync(new URL("../public/data/winter-mini-signups.json", import.meta.url)));
+  const sm = new Map(S.players.map((p) => [p.account_id, p.mmr]));
+  const real = rankMults(L.teams, (a) => sm.get(a) ?? null);
+  assert.equal(real.size, L.teams.flatMap((t) => t.players).length);
+  assert.ok([...real.values()].every((x) => x >= 0.9 && x <= 1.2));
+});
+
+test("scoring with draft value: base = game points x multiplier, then captain x2, bonus unscaled", () => {
+  const entry = { picks: players.map((a) => card(a, "gpm", 50)), captain: players[0] };
+  const mults = new Map(players.map((a, i) => [a, i % 2 ? 1.2 : 0.9]));
+  const s = scoreMiniEntry(entry, night, matches, mults), plain = scoreMiniEntry(entry, night, matches);
+  for (const [i, p] of s.picks.entries()) {
+    assert.equal(p.raw, plain.picks[i].base);
+    assert.equal(p.mult, mults.get(p.account));
+    assert.equal(p.base, Math.round(p.raw * p.mult * 10) / 10);
+    assert.equal(p.bonus, plain.picks[i].bonus, "the card bonus isn't scaled");
+    assert.equal(p.points, Math.round((p.base * (p.captain ? 2 : 1) + p.bonus) * 10) / 10);
+  }
 });

@@ -68,7 +68,7 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
   const builds = fantasyCards(v.pool?.players, inv?.cards ?? [], inv?.builds ?? {});
   const open = openNight(nights, now);
 
-  if (tab === "board") { body.innerHTML = boardHtml(entries, nights, matches, now, nameOfEntry, account, list == null && !local); return; }
+  if (tab === "board") { body.innerHTML = boardHtml(entries, nights, matches, now, nameOfEntry, account, list == null && !local, v.mults); return; }
 
   // ---- Lineup ----
   const designs = [];
@@ -222,14 +222,15 @@ const howHtml = () => `<details class="mf-how"><summary>ⓘ How Winter Fantasy s
     <li>Any player you've pulled can play. Without a built card they use a default: their rarest card, its best main and the two biggest subs you've rolled. Build your own on the Your cards tab.</li>
     <li>Each pick scores like league Fantasy: every game that night read as the slot's position, best ${GAMES_COUNTED} added.</li>
     <li>The card adds its bonuses on those games: a +10% GPM main gives 10% more GPM points. A stat the slot's position doesn't score adds nothing.</li>
-    <li>Your captain's base points count double. Card bonuses aren't doubled.</li>
+    <li>Draft value: base points are scaled by what the player went for in the auction, from ×1.2 for the cheapest to ×0.9 for the dearest, in a straight line. Captains are placed by MMR.</li>
+    <li>Your captain's base points count double. Card bonuses aren't doubled or scaled.</li>
     <li>Saving copies each card's bonuses into the lineup. Rebuilt a card? Save again to use it that night.</li>
   </ul></details>`;
 
 // One pick in a scored lineup: name, card, base and bonus.
 const pickRow = (p, v) => `<tr><td>Pos ${p.pos}</td><td>${esc(v.nameOf(p.account))}${p.captain ? ' <span class="ft-pick-captain">C · 2×</span>' : ""}</td>
   <td><span class="mf-rarity" style="color:${RARITY_COLOR[p.card.rarity]}">${label(p.card.rarity)}</span> ${esc(bonusLine(p.card.main))}</td>
-  <td class="num">${p.base.toFixed(1)}${p.captain ? " ×2" : ""}</td><td class="num">+${p.bonus.toFixed(1)}</td><td class="num"><b>${p.points.toFixed(1)}</b></td></tr>`;
+  <td class="num"><span title="${p.raw.toFixed(1)} game points × ${p.mult.toFixed(2)} draft value">${p.base.toFixed(1)}</span> <small class="mf-mult">×${p.mult.toFixed(2)}</small>${p.captain ? " ×2" : ""}</td><td class="num">+${p.bonus.toFixed(1)}</td><td class="num"><b>${p.points.toFixed(1)}</b></td></tr>`;
 
 function lineupsHtml(entries, nights, matches, now, v, nameOfEntry, me, failed) {
   if (failed) return `<div class="panel empty">Couldn't load lineups.</div>`;
@@ -239,16 +240,16 @@ function lineupsHtml(entries, nights, matches, now, v, nameOfEntry, me, failed) 
     const here = entries.filter((e) => e.night === n.key).sort((a, b) => nameOfEntry(a).localeCompare(nameOfEntry(b)));
     if (n.lock > now) return `<details class="ft-saved-week"${i ? "" : " open"}><summary>${esc(nightName(n))} · ${here.length} entered</summary><p class="ft-note">Lineups show when picks lock, ${esc(at(n.lock))}.</p></details>`;
     return `<details class="ft-saved-week"${i ? "" : " open"}><summary>${esc(nightName(n))}</summary><div class="ft-saved-entries">${here.map((e) => {
-      const s = scoreMiniEntry(e, n, matches);
+      const s = scoreMiniEntry(e, n, matches, v.mults);
       return `<details class="ft-entry"><summary>${esc(nameOfEntry(e))}${Number(e.account) === Number(me) ? " · You" : ""}<span class="ft-total">${s.points.toFixed(1)} fantasy points</span></summary>
         <div class="table-wrap"><table class="ft-table"><thead><tr><th>Slot</th><th>Player</th><th>Card</th><th class="num">Base</th><th class="num">Card bonus</th><th class="num">Points</th></tr></thead><tbody>${s.picks.map((p) => pickRow(p, v)).join("")}</tbody></table></div></details>`;
     }).join("")}</div></details>`;
   }).join("");
 }
 
-function boardHtml(entries, nights, matches, now, nameOfEntry, me, failed) {
+function boardHtml(entries, nights, matches, now, nameOfEntry, me, failed, mults) {
   if (failed) return `<div class="panel empty">Couldn't load the leaderboard.</div>`;
-  const board = miniBoard(entries, nights, matches, now, nameOfEntry);
+  const board = miniBoard(entries, nights, matches, now, nameOfEntry, mults);
   if (!board.length) return `<div class="panel empty"><strong>No scores yet</strong>The board fills in once the first night locks.</div>`;
   const row = (r, i, pts, extra = "") => `<tr${r.account === Number(me) ? ' class="ft-me"' : ""}><td>${i + 1}</td><td>${esc(r.name)}</td>${extra}<td class="num"><b>${pts.toFixed(1)}</b></td></tr>`;
   const nightBoards = [...nights].reverse().filter((n) => n.lock <= now).map((n) => {

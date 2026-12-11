@@ -9,6 +9,7 @@
 // no league games. Also loadPackView for the local review page (lib/mini-cards.js).
 import { esc, SOURCES } from "../core.js";
 import { NEXT_MINI } from "../lib/minis.js";
+import { rankMults } from "../lib/mini-fantasy.js";
 import { createPlayerCards, PAINT_FILTER, fitDesignCards, wirePlayerCards } from "./player-card.js";
 import { applyEquipment, COLLECTION_API } from "../lib/cosmetics.js";
 import { pubCardStats } from "../lib/pub-card-stats.js";
@@ -43,10 +44,13 @@ export function loadPackView() {
     const cardHtml = (account, rarity, pos, entry = null) => {
       const p = players.get(Number(account)), c = p?.cards.find((x) => x.rarity === rarity && (!entry || x.entry === entry)) ?? null;
       const design = c?.design ?? null, stats = statsOf(Number(account));
-      const html = renderer.card({ account: Number(account), name: nameOf(account), team: teamOf.get(Number(account)) ?? "Winter Mini", ...(stats ? { stats } : {}) }, pos ?? p?.pos, design ? { own: true, equipmentOverride: design } : { own: true });
+      const html = renderer.card({ account: Number(account), name: nameOf(account), team: teamOf.get(Number(account)) ?? "Winter Mini", ...(stats ? { stats } : {}) }, pos ?? p?.pos, { own: true, alwaysName: true, dv: mults.get(Number(account)) ?? null, ...(design ? { equipmentOverride: design } : {}) });
       return { html, design: design && !(rarity === "common" && !c.made) ? design : null, card: c };
     };
-    return { pool, players, nameOf, renderer, cardHtml, updated: pool?.updated ?? null };
+    // Fantasy's draft value multiplier per player (lib/mini-fantasy.js rankMults).
+    const mmr = new Map((signups?.players ?? []).map((p) => [Number(p.account_id), p.mmr]));
+    const mults = rankMults(league?.teams, (a) => mmr.get(a) ?? null);
+    return { pool, players, nameOf, renderer, cardHtml, mults, updated: pool?.updated ?? null };
   });
   return view;
 }

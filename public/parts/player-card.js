@@ -97,6 +97,11 @@ export function cardStats(matches) {
 
 const MEDALS = ["Herald", "Guardian", "Crusader", "Archon", "Legend", "Ancient", "Divine", "Immortal"];
 const medal = (t) => (!t ? "—" : t >= 80 ? "Immortal" : `${MEDALS[Math.floor(t / 10) - 1] ?? "—"} ${t % 10 || ""}`.trim());
+// A draft value multiplier as a % on the front: x1.12 -> +12%, x0.9 -> -10%.
+const dvBadge = (m) => {
+  const pct = Math.round((m - 1) * 100);
+  return `<span class="ft-dv${pct > 0 ? " up" : pct < 0 ? " down" : ""}" title="Draft value: base Fantasy points ×${m.toFixed(2)}">${pct > 0 ? "+" : pct < 0 ? "−" : "±"}${Math.abs(pct)}%</span>`;
+};
 const kShort = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.round(n)));
 
 // `tiers`: account id -> { tier, rating }, from divisionTiers() or tierMap() in parts/tiers.js (the
@@ -112,7 +117,9 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
     const front = face(p, slot, opts);
     return twin ? twinHtml(front, face(p, slot, { ...opts, equipmentOverride: twin.design }), twin.turn) : front;
   };
-  const face = (p, slot, { own = false, pickButtons = !own, ov = cards.get(p.account), tier = null, nameHtml = null, equipmentOverride = null } = {}) => {
+  // alwaysName: show the name on the front even where the design hides it (a signature standing in for it).
+  // dv: a Winter Mini draft value multiplier (lib/mini-fantasy.js rankMults), shown on the front as a %.
+  const face = (p, slot, { own = false, pickButtons = !own, ov = cards.get(p.account), tier = null, nameHtml = null, equipmentOverride = null, alwaysName = false, dv = null } = {}) => {
     const equipment=equipmentOverride??playerEquipment(p.account,ov?.cosmetics);
     if(equipment?.baseCard)ov={...ov,...equipment.baseCard};
     // p.stats: stats of the caller's own in cardStats' shape, e.g. from pubs (lib/pub-card-stats.js) for a player with no league games.
@@ -137,6 +144,8 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
     const nameShown = layout?.name != null ? esc(layout.name) : nick != null ? esc(nick) : nameHtml ?? esc(p.name);
     const part = (key, cls, html, tag = "span", extra = "") => {
       const s = partState(layout, key);
+      // A name the design hid (its signature stands in) comes back small, so the signature stays the lettering.
+      if (key === "name" && alwaysName && !s.show) { s.show = true; s.placed = false; s.style = ""; cls += " ft-name-forced"; }
       return `<${tag} class="${cls}${s.placed ? " ft-placed" : ""}" data-part="${key}"${s.show ? "" : " hidden"}${s.style ? ` style="${s.style}"` : ""}${extra}>${html}</${tag}>`;
     };
     const hero = (h) => `<span class="ft-hrow"><span class="ft-h">${heroImg(h.hero) ? `<img src="${esc(heroImg(h.hero))}" alt="" loading="lazy">` : ""}<b>${h.games}</b>${plusSlot(p.account, h.hero)}</span><span class="ft-hname">${esc(h.hero)}</span><span class="ft-hrec">${h.games}g · ${Math.round((100 * h.wins) / h.games)}%</span></span>`;
@@ -163,14 +172,17 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
       ["team", part("team", "ft-tm", `${teamMark}<span class="ft-team-name" data-tag="${esc(tagOf(p.team))}">${esc(p.team)}</span>`)],
       ["hero", face ? part("hero", "ft-sig", `${esc(face)}${faceRec ? ` · ${faceRec.games} game${faceRec.games === 1 ? "" : "s"}` : ""}`) : ""],
     ];
-    const onPlate = plateParts.filter(([k]) => !partState(layout, k).placed).map(([, h]) => h).join("");
-    const offPlate = plateParts.filter(([k]) => partState(layout, k).placed).map(([, h]) => h).join("");
-    return `<div class="ft-card${t ? ` t-${t.tier}` : ""}${ha ? ` ${ha.cls}` : ""}${own ? " own" : ""}${ha?.crop ? " ft-custom-crop" : ""}${layout?.back?.positions === false ? " ft-no-posbars" : ""}${layout?.back?.heroes === false ? " ft-no-heroes" : ""}${partState(layout, "plus").show ? " ft-plus-on" : ""}${backPartShown(layout, "plus") ? " ft-back-plus-on" : ""}${backPartShown(layout, "tier") ? "" : " ft-back-no-tier"}${backPartShown(layout, "team") ? "" : " ft-back-no-team"}"${appearance} data-role="${role ?? 0}"${layout?.name != null ? ' data-renamed="1"' : ""}${ha ? ` data-style="${ha.style}"` : ""} data-pick="${p.account}" data-player-name="${esc(p.name)}" data-auto-hero="${HERO_META.find(([,name])=>name===top[0]?.hero)?.[0]??0}" data-card-hero="${ov?.hero??0}" data-card-art="${esc(ov?.art??'')}" data-card-style="${esc(ov?.style??'')}" data-card-pos="${ov?.pos??0}" data-card-crop="${esc(JSON.stringify(ov?.crop??null))}">
+    // A forced name (alwaysName) stays on the plate wherever the design placed it.
+    const placedPart = (k) => partState(layout, k).placed && !(k === "name" && alwaysName && !partState(layout, k).show);
+    const onPlate = plateParts.filter(([k]) => !placedPart(k)).map(([, h]) => h).join("");
+    const offPlate = plateParts.filter(([k]) => placedPart(k)).map(([, h]) => h).join("");
+    return `<div class="ft-card${alwaysName ? " ft-always-name" : ""}${t ? ` t-${t.tier}` : ""}${ha ? ` ${ha.cls}` : ""}${own ? " own" : ""}${ha?.crop ? " ft-custom-crop" : ""}${layout?.back?.positions === false ? " ft-no-posbars" : ""}${layout?.back?.heroes === false ? " ft-no-heroes" : ""}${partState(layout, "plus").show ? " ft-plus-on" : ""}${backPartShown(layout, "plus") ? " ft-back-plus-on" : ""}${backPartShown(layout, "tier") ? "" : " ft-back-no-tier"}${backPartShown(layout, "team") ? "" : " ft-back-no-team"}"${appearance} data-role="${role ?? 0}"${layout?.name != null ? ' data-renamed="1"' : ""}${ha ? ` data-style="${ha.style}"` : ""} data-pick="${p.account}" data-player-name="${esc(p.name)}" data-auto-hero="${HERO_META.find(([,name])=>name===top[0]?.hero)?.[0]??0}" data-card-hero="${ov?.hero??0}" data-card-art="${esc(ov?.art??'')}" data-card-style="${esc(ov?.style??'')}" data-card-pos="${ov?.pos??0}" data-card-crop="${esc(JSON.stringify(ov?.crop??null))}">
       <div class="ft-tilt"><div class="ft-flip">
         <div class="ft-face ft-front" role="group" aria-label="${esc(p.name)}, ${esc(p.team)}${t ? `, tier ${t.tier}` : ""}${face ? `, ${esc(face)}` : ""}">
           <span class="ft-art" style="--grit:${gritAt(p.account)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy" data-wide="${esc(wide)}">` : ""}</span>
           ${part("tier", "ft-tier", t ? `${t.tier}<small>${t.rating}</small>` : "—")}
           ${pill}
+          ${dv != null ? dvBadge(dv) : ""}
           ${face ? part("plus", "ft-plus", plusSlot(p.account, face)) : ""}
           <span class="ft-plate">
             ${onPlate}

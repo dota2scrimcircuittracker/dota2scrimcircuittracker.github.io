@@ -16,15 +16,17 @@ export const nightGames = (matches, night) => matches.filter((m) => {
   return t >= night.start - 6 * 3600e3 && t < night.end;
 });
 
-// One saved lineup's night: { points, picks: [{ account, pos, captain, base, bonus, points, games }] }.
-// Each game has bonus: what the card added to it (0 for a dropped game).
-export function scoreMiniEntry(entry, night, matches) {
+// One saved lineup's night: { points, picks: [{ account, pos, captain, raw, mult, base, bonus, points, games }] }.
+// raw: the games' points; base: raw x the draft multiplier (mults, lib/mini-fantasy.js rankMults). Each game has bonus:
+// what the card added to it (0 for a dropped game).
+export function scoreMiniEntry(entry, night, matches, mults = null) {
   const games = nightGames(matches, night);
   const picks = (entry.picks ?? []).map((card, i) => {
     const pos = MINI_SLOTS[i], r = pickPoints(Number(card.account), pos, games, matches), captain = Number(card.account) === Number(entry.captain);
     for (const g of r.games) g.bonus = g.counted ? bonusPoints(g, card) : 0;
     const bonus = round1(r.games.reduce((t, g) => t + g.bonus, 0));
-    return { account: Number(card.account), pos, card, captain, base: r.points, bonus, points: round1(r.points * (captain ? 2 : 1) + bonus), games: r.games };
+    const mult = mults?.get(Number(card.account)) ?? 1, base = round1(r.points * mult);
+    return { account: Number(card.account), pos, card, captain, raw: r.points, mult, base, bonus, points: round1(base * (captain ? 2 : 1) + bonus), games: r.games };
   });
   return { points: round1(picks.reduce((t, p) => t + p.points, 0)), picks };
 }
@@ -32,12 +34,12 @@ export function scoreMiniEntry(entry, night, matches) {
 // The mini's standings over the nights locked at `now` (ms), best first:
 // [{ account, name, points, nights: [{ night, points, picks }] }] (newest night first).
 // entries: the Worker's /mini-fantasy list ({ account, night, picks, captain, nickname }).
-export function miniBoard(entries, nights, matches, now, nameOf = (e) => e.nickname ?? `#${e.account}`) {
+export function miniBoard(entries, nights, matches, now, nameOf = (e) => e.nickname ?? `#${e.account}`, mults = null) {
   const rows = new Map();
   for (const night of nights) {
     if (night.lock > now) continue;
     for (const e of entries.filter((x) => x.night === night.key && Array.isArray(x.picks))) {
-      const s = scoreMiniEntry(e, night, matches), a = Number(e.account);
+      const s = scoreMiniEntry(e, night, matches, mults), a = Number(e.account);
       const r = rows.get(a) ?? rows.set(a, { account: a, name: nameOf(e), points: 0, nights: [] }).get(a);
       r.points = round1(r.points + s.points);
       r.nights.unshift({ night: night.key, ...s });

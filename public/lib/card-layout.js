@@ -108,8 +108,12 @@ export function applyLayout(card, layout, playerName) {
   for (const [key] of FRONT_PARTS) {
     const el = front.querySelector(`[data-part="${key}"]`);
     if (!el) continue;
-    const s = partState(layout, key);
-    el.hidden = !s.show;
+    const s = { ...partState(layout, key) };
+    // A card drawn with alwaysName (parts/player-card.js) keeps its name whatever the layout says, on the plate.
+    const forced = key === 'name' && !s.show && card.classList.contains('ft-always-name');
+    if (forced) { s.placed = false; s.style = ''; }
+    el.hidden = !s.show && !forced;
+    if (key === 'name') el.classList.toggle('ft-name-forced', forced);
     el.classList.toggle('ft-placed', s.placed);
     el.style.left = ''; el.style.top = ''; el.style.removeProperty('--part-size'); el.style.removeProperty('--part-rot'); el.style.removeProperty('--part-z');
     if (s.style) el.style.cssText += s.style;

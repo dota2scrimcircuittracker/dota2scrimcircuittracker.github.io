@@ -4,7 +4,7 @@
 // Picks lock when the night starts, 9 PM US Eastern (Fav, Dec 10: not an hour later as league Fantasy does).
 // The Worker (workers/steam-auth cosmetics.js, action mini-lineup) checks every lineup with checkLineup,
 // so this file has no page code and nothing the Worker can't import. Scoring: lib/mini-fantasy-score.js.
-import { NEXT_MINI } from "./minis.js";
+import { NEXT_MINI, percentile } from "./minis.js";
 
 export const MINI_SLOTS = [1, 2, 3, 4, 5];
 const HOUR = 3600e3;
@@ -37,4 +37,24 @@ export function checkLineup(builds, want, nights, now) {
     night: night.key, captain,
     picks: picks.map((a) => { const b = builds[a]; return { account: a, rarity: b.rarity, entry: b.entry ?? null, main: b.main, subs: b.subs }; }),
   };
+}
+
+// Draft value multiplier (Fav, Dec 10): cheap players score more, stars less, scaled in a straight line
+// from x1.2 (the cheapest) to x0.9 (the dearest). A drafted player's place is their auction price against
+// every other price paid; a captain (never bought) is placed by MMR against every player in the mini.
+// Ties count half (lib/minis.js percentile). It scales base points before the captain's x2, never the card bonus.
+export const RANK_MULT = { bottom: 1.2, top: 0.9 };
+export const multAt = (pct) => Math.round((RANK_MULT.bottom + (RANK_MULT.top - RANK_MULT.bottom) * pct / 100) * 100) / 100;
+// teams: the mini's league file teams ({ players: [{ account_id, captain, price }] }); mmrOf: account -> MMR.
+// -> Map(account -> multiplier). A player it can't place isn't in the map (x1).
+export function rankMults(teams, mmrOf = () => null) {
+  const all = (teams ?? []).flatMap((t) => t.players ?? []);
+  const prices = all.filter((p) => !p.captain && p.price != null).map((p) => p.price);
+  const mmrs = all.map((p) => mmrOf(Number(p.account_id)));
+  const out = new Map();
+  for (const p of all) {
+    const pct = p.captain ? percentile(mmrOf(Number(p.account_id)), mmrs) : percentile(p.price, prices);
+    if (pct != null) out.set(Number(p.account_id), multAt(pct));
+  }
+  return out;
 }
