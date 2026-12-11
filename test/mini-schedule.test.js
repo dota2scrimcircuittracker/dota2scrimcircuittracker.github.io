@@ -130,3 +130,13 @@ test("groupStage: a rematch takes the later synced game, not the opener's", () =
   gs = groupStage(sheet, d, "2026-12-10");
   assert.deepEqual([gs.series[4].home_score, gs.series[4].away_score], [0, 1]);
 });
+
+test("swissBracket: a forfeited round 2 match takes its result from the Elimination match", () => {
+  const m = (n, round, home, away, hs = null, as = null) => ({ group: "C", n, round, home, away, home_score: hs, away_score: as });
+  // Group C, Dec 10: 3 and 4 lost their openers; 3 v 4 has no game, 3 played the Elimination match.
+  const b = swissBracket({ key: "C" }, [m(0, 1, 1, 4, 1, 0), m(1, 1, 2, 3, 1, 0), m(2, 2, 1, 2, 0, 1), m(3, 2, 3, 4), m(4, 3, 3, 1, 0, 1)]);
+  assert.equal(b.lm.home_score, 1); assert.equal(b.lm.from, "elimination");
+  assert.equal(b.places.fourth, 4);
+  // No Elimination match yet: nothing to go on.
+  assert.equal(swissBracket({ key: "C" }, [m(0, 1, 1, 4, 1, 0), m(1, 1, 2, 3, 1, 0), m(2, 2, 1, 2, 0, 1), m(3, 2, 3, 4)]).lm.home_score, null);
+});

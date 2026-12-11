@@ -132,7 +132,8 @@ export function resultsFromRecords(matches, records) {
 // The group stage in the site's series shape. `sheet`: parseGroups' result. `d`: the mini's data
 // (teams, series, games). `day`: the first night (Y-M-D).
 // -> { groups: [{ key, teams: [id], names: [sheet name], records }], series: [{ id, group, round, n,
-//      home, away, time, est, home_score, away_score, best_of: 1, from }], unknown: [sheet names] }
+//      home, away, time, est, home_score, away_score, best_of: 1, from, game }], unknown: [sheet names] }
+// `game`: the synced game's match id when the result came from one, else null.
 // `from`: where a result came from: "games" (a synced game between the two), "sheet" (the records).
 export function groupStage(sheet, d, day) {
   const unknown = new Set();
@@ -152,17 +153,18 @@ export function groupStage(sheet, d, day) {
       // Each synced series counts once: an Elimination match that rematches an opener takes the later game.
       const synced = (d.series ?? []).filter((s) => pair(s.home, s.away) && near(s.time) && !used.has(s)).sort((a, b) => a.time - b.time)[0];
       if (synced) used.add(synced);
-      let home_score = null, away_score = null, from = null, time = est;
+      let home_score = null, away_score = null, from = null, time = est, game = null;
       if (synced && winnerOf(synced) != null) {
         const w = winnerOf(synced);
         [home_score, away_score] = w === home ? [1, 0] : [0, 1];
         from = "games";
         time = Math.min(est, synced.time);
+        game = synced.id; // its first game (a Bo1's only one): the game page
       } else if (fromSheet.has(i)) {
         [home_score, away_score] = fromSheet.get(i) === "a" ? [1, 0] : [0, 1];
         from = "sheet";
       }
-      series.push({ id: matchId(day, g.key, m.n), group: g.key, round: m.round, n: m.n, home, away, time, est, home_score, away_score, best_of: 1, from });
+      series.push({ id: matchId(day, g.key, m.n), group: g.key, round: m.round, n: m.n, home, away, time, est, home_score, away_score, best_of: 1, from, game });
     });
   }
   return { groups, series, unknown: [...unknown] };
@@ -264,7 +266,8 @@ export function banTargets(players, pubsOf, n = 5) {
 // else by who reached the Elimination match, else the sheet's order (Winners' first). An opening match
 // the sheet hasn't scored takes its result from round 2: its team in the Winners' match won
 // (`from: "round 2"`). Places fill in as matches are decided: first (2–0), second (2–1), third (1–2),
-// fourth (0–2). Missing slots are null.
+// fourth (0–2). A round 2 match the sheet hasn't scored, with no game (a forfeit), takes its result from
+// the Elimination match. Missing slots are null.
 export function swissBracket(group, series) {
   const mine = series.filter((s) => s.group === group.key);
   const round = (r) => mine.filter((s) => s.round === r).sort((a, b) => a.n - b.n);
@@ -287,6 +290,16 @@ export function swissBracket(group, series) {
     const won = has(wm, o.home) ? "home" : has(wm, o.away) ? "away" : has(lm, o.home) ? "away" : has(lm, o.away) ? "home" : null;
     return won ? { ...o, home_score: won === "home" ? 1 : 0, away_score: won === "home" ? 0 : 1, from: "round 2" } : o;
   };
+  // A round 2 match with no game (a forfeit) takes its result from the Elimination match: the
+  // Winners' match team in it lost, the Losers' match team in it won (`from: "elimination"`).
+  const fromEm = (s, inEmWon) => {
+    if (!settled || !s || played(s) || !em || s.home == null || s.away == null) return s;
+    const t = has(em, s.home) ? "home" : has(em, s.away) ? "away" : null;
+    if (!t) return s;
+    const won = inEmWon ? t : t === "home" ? "away" : "home";
+    return { ...s, home_score: won === "home" ? 1 : 0, away_score: won === "home" ? 0 : 1, from: "elimination" };
+  };
+  [wm, lm] = [fromEm(wm, false), fromEm(lm, true)];
   [o1, o2] = [inferred(o1), inferred(o2)];
   return {
     o1, o2, wm, lm, em,

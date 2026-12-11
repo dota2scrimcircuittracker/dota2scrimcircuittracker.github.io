@@ -54,7 +54,7 @@ function matchLine(src, ctx, s, mark = null) {
     return `<span class="ms-team ${k}${lost ? " lost" : ""}${id === mark ? " me" : ""}">${id != null ? teamLink(src, n[id], id) : `<span class="muted">TBD</span>`}</span>`;
   };
   const mid = played(s)
-    ? `<b class="ms-score" title="${s.from === "sheet" ? "Result from the admins' sheet" : "Result from the synced game"}">${s.home_score}–${s.away_score}</b>`
+    ? `<b class="ms-score" title="${s.from === "sheet" ? "Result from the admins' sheet" : s.from === "games" ? "Result from the synced game" : "No game found (likely a forfeit): result from the later matches"}">${s.home_score}–${s.away_score}</b>`
     : o ? `<span class="ms-odds" title="Model: ${esc(n[s.home])} ${pct(o.home)} · ${esc(n[s.away])} ${pct(o.away)}">${pct(o.home)}<i>·</i>${pct(o.away)}</span>` : `<span class="ms-odds">v</span>`;
   return `<li class="ms-match${played(s) ? " done" : ""}">${side(s.home, "home")}${mid}${side(s.away, "away")}</li>`;
 }
@@ -184,8 +184,12 @@ function bracketBox(src, ctx, s, key, caption, holders) {
     return `<div class="sb-row${done ? (won ? " won" : " lost") : ""}"><span class="sb-name">${id != null ? teamLink(src, n[id], id) : `<span class="muted">${esc(holders[i])}</span>`}</span>${score}</div>`;
   };
   const when = s?.time ? `${s.round > 1 && !done ? "about " : ""}${clock(s.time)}` : "";
-  return `<div class="sb-box" style="left:${X[key === "o1" || key === "o2" ? 0 : key === "em" ? 2 : 1]}px;top:${Y[key]}px">
-    <div class="sb-cap">${esc(caption)}${when ? ` · ${esc(when)}` : ""}</div>
+  // A match with a synced game opens it (the caption is the link; the team names link to the teams).
+  // One decided without a game (a forfeit) says so.
+  const href = s?.game != null ? src.link({ id: String(s.game) }) : null;
+  const cap = `${esc(caption)}${when ? ` · ${esc(when)}` : ""}`;
+  return `<div class="sb-box${href ? " has-game" : ""}" style="left:${X[key === "o1" || key === "o2" ? 0 : key === "em" ? 2 : 1]}px;top:${Y[key]}px">
+    <div class="sb-cap">${href ? `<a class="sb-game" href="${href}" title="Open the game">${cap} <span aria-hidden="true">›</span></a>` : done ? `${cap} <span class="sb-nogame" title="No game was found for this match: the result comes from the sheet or the later matches">· no game</span>` : cap}</div>
     ${row("home", 0)}${row("away", 1)}
   </div>`;
 }
