@@ -7,6 +7,7 @@ import { hasDetails } from "../lib/stats.js";
 import { tierModel, tierModels, METRICS, tierList, ratingOf, TIERS, VERSIONS, LIVE, perPosition, PODIUM_STATS } from "../lib/tiers.js";
 import { info, tierInfo } from "../lib/glossary.js";
 import { radarSvg, roleScores } from "./radar.js";
+import { teamFor } from "../lib/mini-schedule.js";
 import { leagueSrc, floorOf, pct, esc, teamLink, playerLink, allLeagues, leagueShort, DIVISIONS, SOURCES } from "../core.js";
 
 // ---------- Tier list ----------
@@ -20,6 +21,8 @@ let tierFind = ""; // the search box's text: players who don't match are dimmed,
 const tierVs = { roles: true, leagues: false };
 // Default to the live scoring model; older models remain available on the tier list.
 let tierVer = LIVE;
+// A mini with groups (public/data/<mini>-groups.json): the group shown, or "" for the whole mini.
+let tierGroup = "";
 const tierOpen = new Set(); // player keys whose card is expanded
 const tierTab = new Map(); // player key -> the position tab open in their breakdown (none = all games)
 let redrawTiers = null;
@@ -251,6 +254,14 @@ export function tierSection(src, matches, model) {
   // Worker, slow to connect on a cold phone) redraw them when they arrive, so the list never waits.
   const teams = src.ad2l ? src.data().then((d) => d.teams, () => []) : Promise.resolve([]);
   const kit = cardKit();
+  // A mini's groups, each as its teams' names, for the Group picker. Ratings stay the whole mini's:
+  // a group shows its players at the tier they have overall.
+  let groups = [];
+  if (src.mini) Promise.all([fetch(`data/${src.key}-groups.json`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)), teams])
+    .then(([g, ts]) => {
+      groups = (g?.groups ?? []).map((x) => ({ key: x.key, teams: new Set(x.teams.map((n) => teamFor(n, ts)?.name).filter(Boolean)) })).filter((x) => x.teams.size);
+      if (groups.length && redrawTiers === draw) draw();
+    }, () => {});
   let cardData = Promise.all([teams, kit]).then(([teams, kit]) => ({ kit, cards: new Map(), renderer: kit.createPlayerCards(matches, { teams, tiers: tierMap(full0) }) }));
   Promise.all([listCards(), teams, kit]).then(([cards, teams, kit]) => {
     cardData = Promise.resolve({ kit, cards, renderer: kit.createPlayerCards(matches, { cards, teams, tiers: tierMap(full0) }) });
@@ -287,8 +298,10 @@ export function tierSection(src, matches, model) {
       posLists[lk] = made;
     }
     // All: the all-roles list, the one on profiles; with every league, that field's model.
-    const list = n ? posLists[lk] : !wide ? full
+    const whole = n ? posLists[lk] : !wide ? full
       : (posLists[lk] ??= tierList(matches, { model: (wideAll[ver] ??= tierModel(everyGame, { minGames: floorOf(src), version: ver })), minGames: floorOf(src) }));
+    const group = groups.find((g) => g.key === tierGroup) ?? null;
+    const list = group ? only(whole, (p) => group.teams.has(p.team)) : whole;
     const { renderer:{card}, cards, kit: { PAINT_FILTER, wirePlayerCards, applyExpandedEquipment, playerEquipment } } = await cardData;
     const chip = (p, i, tier) => {
       const open = tierOpen.has(p.key);
@@ -309,6 +322,7 @@ export function tierSection(src, matches, model) {
       </div>`;
     }).join("");
     const tab = (k, label) => `<button type="button" class="seg${tierRole === k ? " on" : ""}" data-role="${k}">${label}</button>`;
+    const groupBtn = (k, label) => `<button type="button" class="seg${(group?.key ?? "") === k ? " on" : ""}" data-group="${esc(k)}" aria-pressed="${(group?.key ?? "") === k}">${esc(label)}</button>`;
     const verBtn = (k) => `<button type="button" class="seg${ver === k ? " on" : ""}" data-ver="${k}" aria-pressed="${ver === k}">${esc(VERSIONS[k].label)}</button>`;
     const vsBtn = (k, label) => `<button type="button" class="seg${tierVs[k] ? " on" : ""}" data-vs="${k}" aria-pressed="${tierVs[k]}">${label}</button>`;
     // All is always rated against every position, so only every league changes it.
@@ -318,15 +332,18 @@ export function tierSection(src, matches, model) {
     el.innerHTML = `
       <div class="tier-bar"><div class="row segs tier-pos">${tab("all", "All")}${[1, 2, 3, 4, 5].map((n) => tab(`pos${n}`, `Pos ${n}`)).join("")}</div>
         ${n || !src.all ? `<div class="tier-vs" role="group" aria-label="Rate against"><span class="tier-vs-l">Rate against</span>${n ? vsBtn("roles", "All roles") : ""}${src.all ? "" : vsBtn("leagues", "All leagues")}</div>` : ""}
+        ${groups.length ? `<div class="tier-vs tier-group" role="group" aria-label="Group"><span class="tier-vs-l">Group</span>${groupBtn("", "Overall")}${groups.map((g) => groupBtn(g.key, g.key)).join("")}</div>` : ""}
         <div class="tier-vs tier-ver" role="group" aria-label="Model"><span class="tier-vs-l">Model</span>${[LIVE, ...Object.keys(VERSIONS).filter((k) => k !== LIVE)].map(verBtn).join("")}</div></div>
       <div class="tier-find"><input type="search" class="tier-find-q" value="${esc(tierFind)}" placeholder="Find a player or team" aria-label="Find a player or team in the tier list" autocomplete="off"><span class="tier-find-n" aria-live="polite"></span></div>
       ${ver !== LIVE ? `<p class="table-note keep tier-vs-note">Viewing the ${esc(VERSIONS[ver].label.toLowerCase())} model. Player, team and game pages use the ${esc(VERSIONS[LIVE].label.toLowerCase())} model.</p>` : ""}
       ${n ? `<p class="table-note">Players whose main position is ${n}. Every game they played counts, each compared with the position they played in it; open a breakdown to see the score at each position.</p>` : `<p class="table-note">Every player at every position, at the tier on their profile.</p>`}
       ${against ? `<p class="table-note keep tier-vs-note">${against}</p>` : ""}
+      ${group ? `<p class="table-note keep tier-vs-note">Group ${esc(group.key)} only: ${[...group.teams].map((t) => teamLink(src, t)).join(", ")}. Tiers and ratings are the same as in the overall list.</p>` : ""}
       ${PAINT_FILTER}<div class="tier-board">${bands}</div>
       ${list.unranked.length ? `<p class="table-note keep">Not ranked yet (needs ${floorOf(src)}+ games): ${list.unranked.map((p) => `${playerLink(src, p)} (${p.games})`).join(", ")}.</p>` : ""}`;
     el.querySelectorAll(".tier-pos .seg").forEach((b) => (b.onclick = () => { tierRole = b.dataset.role; draw(); }));
     el.querySelectorAll(".tier-vs .seg[data-vs]").forEach((b) => (b.onclick = () => { tierVs[b.dataset.vs] = !tierVs[b.dataset.vs]; draw(); }));
+    el.querySelectorAll(".tier-group .seg").forEach((b) => (b.onclick = () => { tierGroup = b.dataset.group; draw(); }));
     el.querySelectorAll(".tier-ver .seg").forEach((b) => (b.onclick = () => { tierVer = b.dataset.ver; draw(); }));
     // Search: dim the cards that don't match the name or team, so the tiers stay in place.
     const box = el.querySelector(".tier-find-q");
