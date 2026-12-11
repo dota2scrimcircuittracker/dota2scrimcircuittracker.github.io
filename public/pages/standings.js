@@ -1,6 +1,6 @@
 // AD2L Teams tab: standings, Matches (series by week) and Crosstable.
 import { teamTags, teamInitials } from "../lib/team-tags.js";
-import { miniGroupStage, groupsHtml, upcomingHtml } from "../parts/mini-schedule.js";
+import { miniGroupStage, groupsHtml, upcomingHtml, groupBracketsHtml } from "../parts/mini-schedule.js";
 import { lineChart, wireCharts } from "../lib/charts.js";
 import { isPlayed, matchOdds, matchPostOdds, tune, fitRatings } from "../lib/predict.js";
 import { withDraft, draftData, draftDataFor, draftAt } from "../parts/cmdraft.js";
@@ -325,7 +325,8 @@ export async function renderStandings(src) {
         : `Sorted by game wins; official standings and tiebreakers live on
         <a href="https://dota.playon.gg/seasons/${d.playon_season_id}" target="_blank" rel="noopener">PlayOn</a>.`}</p>
       ${cards.length ? `<div class="cards reveal st-cards">${cards.map(cardHtml).join("")}</div>` : ""}`],
-    ["matches", matchesHtml(src, d, ratings)],
+    // The current mini: each group as its bracket (the admins' format picture).
+    ["matches", mstage ? groupBracketsHtml(src, mstage) : matchesHtml(src, d, ratings)],
     ["cross", crossTableHtml(src, d, [...rows].sort((a, b) => b.gw - a.gw || a.gl - b.gl).map((r) => r.id))],
     ["race", raceHtml],
     ["bracket", bracketHtml],

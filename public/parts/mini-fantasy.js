@@ -8,6 +8,8 @@
 // - Leaderboard: the mini's standings and each night's.
 import { esc, SOURCES, sortableTable } from "../core.js";
 import { teamFor } from "../lib/mini-schedule.js";
+import { commonName, readableName } from "../lib/nicknames.js";
+import { strangerNames } from "../lib/scout.js";
 import { NEXT_MINI } from "../lib/minis.js";
 import { COLLECTION_API } from "../lib/cosmetics.js";
 import { METRICS } from "../lib/tiers.js";
@@ -65,7 +67,13 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
   const matches = league?.games ?? [];
   // Every lineup: the Worker's list (picks only for locked nights), or the local test's own.
   const entries = local ? (mineRes?.entries ?? []).map((e) => ({ ...e, nickname: localName })) : (list?.entries ?? []);
-  const nameOfEntry = (e) => (Number(e.account) === Number(account) && localName) || e.nickname || `Player ${e.account}`;
+  // Names as the Feed and Arcana Cup show them: league name, site nickname, a roster (the mini's, then
+  // AD2L's), then Steam. Most players never set a site nickname.
+  const allTeams = await SOURCES.all.data().then((d) => d.teams).catch(() => []);
+  const roster = new Map([...allTeams, ...(league?.teams ?? [])].flatMap((t) => (t.players ?? []).map((p) => [String(p.account_id), p.name])).filter(([, n]) => n));
+  const strangers = await strangerNames([...new Set(entries.map((e) => String(e.account)))].filter((a) => !roster.has(a) && !commonName(a))).catch(() => new Map());
+  if (!host.isConnected) return;
+  const nameOfEntry = (e) => (Number(e.account) === Number(account) && localName) || commonName(e.account) || readableName(e.nickname) || roster.get(String(e.account)) || strangers.get(String(e.account)) || `Player ${e.account}`;
   // Every player you've pulled: your build, else their default card (lib/player-collection.js fantasyCards).
   const builds = fantasyCards(v.pool?.players, inv?.cards ?? [], inv?.builds ?? {});
   const open = openNight(nights, now);

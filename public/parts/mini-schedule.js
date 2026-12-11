@@ -1,10 +1,10 @@
 // The current mini's group stage on the page (lib/mini-schedule.js): the group tables, the matches
 // with the model's odds, and a team's scouting. Read by the mini's Teams tab (pages/standings.js),
-// team pages (pages/teams.js), Content (pages/week.js) and Predict (parts/mini-predict.js).
+// team pages (pages/teams.js), Content (pages/week.js).
 // The groups come from the admins' sheet, read live (it allows the browser to), else the sync's copy
 // (public/data/<mini>-groups.json).
 import { NEXT_MINI } from "../lib/minis.js";
-import { parseCsv, parseGroups, groupStage, groupTable, teamStrengths, matchChance, modelPick, ROUND_NAMES, banTargets, teamHeroPool } from "../lib/mini-schedule.js";
+import { parseCsv, parseGroups, groupStage, groupTable, teamStrengths, matchChance, modelPick, ROUND_NAMES, banTargets, teamHeroPool, swissBracket } from "../lib/mini-schedule.js";
 import { esc, pct, teamLink, playerLink, portrait, heroHref } from "../core.js";
 
 const get = (f) => fetch(`data/${f}`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
@@ -90,11 +90,11 @@ const sourceNote = (ctx) => ctx.live ? "Groups and results from the admins' info
   : `Groups from the admins' info sheet${ctx.updated ? `, as of ${time(Date.parse(ctx.updated) / 1000)}` : ""} (the live sheet didn't answer).`;
 const modelNote = `Odds: each team's strength (its players' MMR plus their AD2L form, in their best seating; the number beside each team) turned into a Bo1 chance. Replayed over the four past minis, roster strength called only 54% of games, so the odds stay close to even.`;
 
-// Every group, for the mini's Teams tab and Predict. `mark`: a team to pick out.
+// Every group, for the mini's Teams tab. `mark`: a team to pick out.
 export function groupsHtml(src, ctx, { mark = null, title = true } = {}) {
   if (!ctx) return "";
   return `${title ? `<h2 id="groups">Groups</h2>` : ""}
-    <p class="table-note keep">${esc(new Date(`${NEXT_MINI.nights[0]}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }))}, 9 PM Eastern. Every game a Bo1: 1 v 4 and 2 v 3, then winners and losers meet, then a decider for the 1–1 teams. The top two in each group (above the dashed line) go to the playoffs. <a href="${src.root}/predict">Call the matches on Predict →</a></p>
+    <p class="table-note keep">${esc(new Date(`${NEXT_MINI.nights[0]}T12:00:00`).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" }))}, 9 PM Eastern. Every game a Bo1: 1 v 4 and 2 v 3, then winners and losers meet, then a decider for the 1–1 teams. The top two in each group (above the dashed line) go to the playoffs.</p>
     <div class="ms-groups">${((at) => ctx.stage.groups.map((g) => groupCard(src, ctx, g, mark, at)).join(""))(roundTimes(ctx))}</div>
     <p class="table-note">${sourceNote(ctx)} ${modelNote}</p>`;
 }
@@ -109,7 +109,7 @@ export function upcomingHtml(src, ctx, { team = null, limit = 12 } = {}) {
   return `<div class="fixtures reveal">${list.map((s, i) => {
     const o = matchChance(ctx.strengths, s);
     const bar = o ? `<div class="st-odds" title="Model: ${esc(n[s.home])} ${pct(o.home)} · ${esc(n[s.away])} ${pct(o.away)}">${[["home", "h"], ["away", "a"]].map(([k, c]) => `<span class="${c}" style="flex:${o[k].toFixed(3)}">${pct(o[k])}</span>`).join("")}</div>
-      <div class="meta">Model leans ${esc(n[s[modelPick(o)]])} · <a href="${src.root}/predict">call it on Predict</a></div>` : `<div class="n" style="font-size:22px">VS</div>`;
+      <div class="meta">Model leans ${esc(n[s[modelPick(o)]])}</div>` : `<div class="n" style="font-size:22px">VS</div>`;
     return `<div class="fixture st-next" style="--i:${i}">
       <div class="fx-team a">${teamLink(src, n[s.home], s.home)}<small>Group ${esc(s.group)}</small></div>
       <div class="fx-score"><div class="meta">${esc(whenLabel(s))} · Bo1</div>${bar}</div>
@@ -146,7 +146,6 @@ export function teamGroupHtml(src, ctx, teamId) {
     ${next ? `<div class="ms-next">
       <div><span class="ms-kicker">Next match</span><b>${esc(whenLabel(next))}</b> v ${teamLink(src, n[oppId], oppId)}</div>
       ${myChance != null ? `<div class="ms-chance"><span class="ms-kicker">Model</span><b>${pct(myChance)}</b> to win · strength ${ctx.strengths.get(teamId) ?? "—"} v ${ctx.strengths.get(oppId) ?? "—"}</div>` : ""}
-      <a class="week-btn" href="${src.root}/predict">Call it on Predict</a>
     </div>` : ""}
     <div class="ms-groups one">${groupCard(src, ctx, g, teamId)}</div>
     <h2 id="scouting">Scouting</h2>
@@ -169,4 +168,70 @@ export async function wireTeamGroup(root, src, ctx) {
   if (!team) return;
   const { mountMiniEsports } = await import("./mini-esports.js");
   await mountMiniEsports(host, src, ctx, team, opp);
+}
+
+// ---------- the Matches tab: each group as the admins' format picture ----------
+
+// Box and column positions (px) in one group's drawing; the SVG lines use the same numbers.
+const BW = 170, X = [0, 200, 400, 600], Y = { o1: 24, o2: 144, wm: 84, lm: 224, em: 154 };
+
+// One match box: a caption, then the two teams (a placeholder until a team is known) and the result.
+function bracketBox(src, ctx, s, key, caption, holders) {
+  const n = ctx.name, done = s && played(s), o = s && !done ? matchChance(ctx.strengths, s) : null;
+  const row = (k, i) => {
+    const id = s?.[k], won = done && ((k === "home" && s.home_score > s.away_score) || (k === "away" && s.away_score > s.home_score));
+    const score = done ? `<b>${s[`${k}_score`]}</b>` : o ? `<small class="sb-odds" title="Model's chance">${pct(o[k])}</small>` : "";
+    return `<div class="sb-row${done ? (won ? " won" : " lost") : ""}"><span class="sb-name">${id != null ? teamLink(src, n[id], id) : `<span class="muted">${esc(holders[i])}</span>`}</span>${score}</div>`;
+  };
+  const when = s?.time ? `${s.round > 1 && !done ? "about " : ""}${clock(s.time)}` : "";
+  return `<div class="sb-box" style="left:${X[key === "o1" || key === "o2" ? 0 : key === "em" ? 2 : 1]}px;top:${Y[key]}px">
+    <div class="sb-cap">${esc(caption)}${when ? ` · ${esc(when)}` : ""}</div>
+    ${row("home", 0)}${row("away", 1)}
+  </div>`;
+}
+
+// Where a group's teams finish: the label and, once decided, the team.
+function bracketPlace(src, ctx, id, x, y, title, sub, out) {
+  return `<div class="sb-place${out ? " out" : ""}" style="left:${x}px;top:${y}px"><b>${esc(title)}</b><small>${esc(sub)}</small>${id != null ? `<span>${teamLink(src, ctx.name[id], id)}</span>` : ""}</div>`;
+}
+
+// The lines: winners' paths gold, losers' paths red, as in the format picture.
+function bracketLines() {
+  const A = (y) => y + 34, B = (y) => y + 62, M = (y) => y + 48; // first row, second row, between them
+  const p = (cls, pts) => `<polyline class="${cls}" points="${pts.map((q) => q.join(",")).join(" ")}"/>`;
+  const r1 = X[0] + BW, r2 = X[1] + BW, r3 = X[2] + BW, c1 = X[1] - 18, c1b = X[1] - 9, c2 = X[2] - 18, c2b = X[2] - 9, c3 = X[3] - 15;
+  return `<svg class="sb-lines" width="${X[3] + 170}" height="330" aria-hidden="true">
+    ${p("lose", [[r1, B(Y.o1)], [c1b, B(Y.o1)], [c1b, M(Y.lm)], [X[1], M(Y.lm)]])}
+    ${p("lose", [[r1, B(Y.o2)], [c1b, B(Y.o2)]])}
+    ${p("win", [[r1, A(Y.o1)], [c1, A(Y.o1)], [c1, M(Y.wm)], [X[1], M(Y.wm)]])}
+    ${p("win", [[r1, A(Y.o2)], [c1, A(Y.o2)], [c1, M(Y.wm)]])}
+    ${p("win", [[r2, A(Y.wm)], [c2, A(Y.wm)], [c2, 30], [X[2], 30]])}
+    ${p("lose", [[r2, B(Y.wm)], [c2b, B(Y.wm)], [c2b, M(Y.em)], [X[2], M(Y.em)]])}
+    ${p("win", [[r2, A(Y.lm)], [c2b, A(Y.lm)], [c2b, M(Y.em)]])}
+    ${p("lose", [[r2, B(Y.lm)], [X[2], B(Y.lm)]])}
+    ${p("win", [[r3, A(Y.em)], [c3, A(Y.em)], [c3, 110], [X[3], 110]])}
+    ${p("lose", [[r3, B(Y.em)], [c3, B(Y.em)], [c3, 236], [X[3], 236]])}
+  </svg>`;
+}
+
+// Every group as a bracket, for the mini's Matches tab.
+export function groupBracketsHtml(src, ctx) {
+  if (!ctx) return `<p class="table-note">The groups aren't posted yet.</p>`;
+  return `<p class="table-note keep">Every game a Bo1. Round 1: seed 1 v 4 and 2 v 3. Round 2: the two 1–0 teams meet in the Winners' match (its winner advances 2–0) and the two 0–1 teams in the Losers' match (its loser is out 0–2). Then the Elimination match: the Winners' loser v the Losers' winner for the last playoff spot.</p>
+    ${ctx.stage.groups.map((g) => {
+      const b = swissBracket(g, ctx.stage.series), pl = b.places;
+      return `<section class="sb-group"><h3>Group ${esc(g.key)}</h3><div class="sb-scroll"><div class="sb-draw">
+        ${bracketLines()}
+        ${bracketBox(src, ctx, b.o1, "o1", "Opening match 1", ["Seed 1", "Seed 4"])}
+        ${bracketBox(src, ctx, b.o2, "o2", "Opening match 2", ["Seed 2", "Seed 3"])}
+        ${bracketBox(src, ctx, b.wm, "wm", "Winners' match", ["Winner of opening 1", "Winner of opening 2"])}
+        ${bracketBox(src, ctx, b.lm, "lm", "Losers' match", ["Loser of opening 1", "Loser of opening 2"])}
+        ${bracketBox(src, ctx, b.em, "em", "Elimination match", ["Loser of Winners'", "Winner of Losers'"])}
+        ${bracketPlace(src, ctx, pl.first, X[2], 6, "Advance", "Group winner (2–0)", false)}
+        ${bracketPlace(src, ctx, pl.fourth, X[2], 262, "Eliminated", "4th place (0–2)", true)}
+        ${bracketPlace(src, ctx, pl.second, X[3], 86, "Advance", "Runner-up (2–1)", false)}
+        ${bracketPlace(src, ctx, pl.third, X[3], 212, "Eliminated", "3rd place (1–2)", true)}
+      </div></div></section>`;
+    }).join("")}
+    <p class="table-note">${sourceNote(ctx)} ${modelNote}</p>`;
 }

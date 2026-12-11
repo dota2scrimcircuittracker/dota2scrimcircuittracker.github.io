@@ -92,6 +92,7 @@ export const nightStart = (day) => Date.parse(`${day}T02:00:00Z`) / 1000 + 86400
 // 2026-12-10, group A (1), row 0 -> 2026121010.
 export const matchId = (day, group, n) => Number(day.replace(/-/g, "")) * 100 + (group.charCodeAt(0) - 64) * 10 + n;
 
+const played = (s) => s.home_score != null && s.away_score != null;
 const winnerOf = (s) => (s.home_score == null || s.away_score == null || s.home_score === s.away_score ? null : s.home_score > s.away_score ? s.home : s.away);
 
 // Results the records give: every way the posted matches could have gone (each won by one side or
@@ -138,7 +139,7 @@ export function groupStage(sheet, d, day) {
   const idOf = (name) => { const t = teamFor(name, d.teams); if (!t) unknown.add(name); return t?.id ?? null; };
   const groups = sheet.groups.map((g) => ({ key: g.key, teams: g.teams.map(idOf), names: g.teams, records: g.records }));
   const start = nightStart(day);
-  const series = [];
+  const series = [], used = new Set();
   for (const g of sheet.groups) {
     const ms = sheet.matches.filter((m) => m.group === g.key);
     const fromSheet = resultsFromRecords(ms, g.records);
@@ -148,7 +149,9 @@ export function groupStage(sheet, d, day) {
       // A synced game or series between the two on the night (the sync makes mini series from games).
       const pair = (x, y) => (x === home && y === away) || (x === away && y === home);
       const near = (t) => t && t >= start - 3 * 3600 && t < start + 12 * 3600;
-      const synced = (d.series ?? []).filter((s) => pair(s.home, s.away) && near(s.time)).sort((a, b) => a.time - b.time)[0];
+      // Each synced series counts once: an Elimination match that rematches an opener takes the later game.
+      const synced = (d.series ?? []).filter((s) => pair(s.home, s.away) && near(s.time) && !used.has(s)).sort((a, b) => a.time - b.time)[0];
+      if (synced) used.add(synced);
       let home_score = null, away_score = null, from = null, time = est;
       if (synced && winnerOf(synced) != null) {
         const w = winnerOf(synced);
@@ -253,4 +256,40 @@ export function banTargets(players, pubsOf, n = 5) {
   }
   const seen = new Set();
   return out.sort((a, b) => b.score - a.score).filter((x) => !seen.has(x.hero) && seen.add(x.hero)).slice(0, n).map(({ score, ...x }) => x);
+}
+
+// A group's matches in their bracket slots (the admins' format picture): the two opening matches,
+// the Winners' match (the 1–0 teams), the Losers' match (the 0–1 teams) and the Elimination match
+// (the Winners' loser v the Losers' winner). Round 2's two rows are told apart by who won round 1,
+// else by who reached the Elimination match, else the sheet's order (Winners' first). An opening match
+// the sheet hasn't scored takes its result from round 2: its team in the Winners' match won
+// (`from: "round 2"`). Places fill in as matches are decided: first (2–0), second (2–1), third (1–2),
+// fourth (0–2). Missing slots are null.
+export function swissBracket(group, series) {
+  const mine = series.filter((s) => s.group === group.key);
+  const round = (r) => mine.filter((s) => s.round === r).sort((a, b) => a.n - b.n);
+  let [o1 = null, o2 = null] = round(1);
+  let [wm = null, lm = null] = round(2);
+  const em = round(3)[0] ?? null;
+  const has = (s, t) => s && t != null && (s.home === t || s.away === t);
+  const loserOf = (s) => (s && winnerOf(s) != null ? (winnerOf(s) === s.home ? s.away : s.home) : null);
+  const r1Winners = [o1, o2].map((s) => s && winnerOf(s)).filter((x) => x != null);
+  const isWinners = (s) => {
+    if (!s || (s.home == null && s.away == null)) return null;
+    if (r1Winners.length) return r1Winners.some((t) => has(s, t));
+    if (em && loserOf(s) != null) return has(em, loserOf(s)) ? true : has(em, winnerOf(s)) ? false : null;
+    return null;
+  };
+  if (isWinners(lm) === true || isWinners(wm) === false) [wm, lm] = [lm, wm];
+  const settled = isWinners(wm) === true || isWinners(lm) === false;
+  const inferred = (o) => {
+    if (!settled || !o || played(o) || o.home == null || o.away == null) return o;
+    const won = has(wm, o.home) ? "home" : has(wm, o.away) ? "away" : has(lm, o.home) ? "away" : has(lm, o.away) ? "home" : null;
+    return won ? { ...o, home_score: won === "home" ? 1 : 0, away_score: won === "home" ? 0 : 1, from: "round 2" } : o;
+  };
+  [o1, o2] = [inferred(o1), inferred(o2)];
+  return {
+    o1, o2, wm, lm, em,
+    places: { first: wm && winnerOf(wm), second: em && winnerOf(em), third: loserOf(em), fourth: loserOf(lm) },
+  };
 }

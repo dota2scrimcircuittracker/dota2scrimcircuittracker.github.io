@@ -669,8 +669,8 @@ export function route() {
     else if (src.mini && /^\/draft\/?$/.test(h.slice(r.length))) { section = "auction"; page = async () => (await import("./pages/auction.js")).renderAuction(src); }
     // The current mini's Fantasy tab (lib/minis.js NEXT_MINI): Winter Fantasy, from your player cards.
     else if (src.key === NEXT_MINI.key && /^\/fantasy\/?$/.test(h.slice(r.length))) { section = "fantasy"; page = miniFantasy; }
-    // The current mini's Predict tab: its group matches from the admins' sheet (parts/mini-predict.js).
-    else if (src.key === NEXT_MINI.key && /^\/predict(\/|\?|$)/.test(h.slice(r.length))) { section = "predict"; page = async () => (await import("./parts/mini-predict.js")).renderMiniPredict(src); }
+    // The current mini has no Predict: old /predict links land on Teams.
+    else if (src.key === NEXT_MINI.key && /^\/predict(\/|\?|$)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
     else if (h.startsWith(`${r}/draft`) && !h.startsWith(`${r}/drafter`)) { section = "heroes"; tm = true; page = () => renderHeroes(t); } // old Draft tab: now part of Heroes
     // A past league is read-only: Predict, Upload and Free agents send you back to Teams.
     else if (src.past && /^\/(predict|upload|edit|free-agents)(\/|$)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }

@@ -6814,3 +6814,28 @@ tr.mr-row-avoid td:first-child { box-shadow: inset 3px 0 0 var(--loss, #e05a5a);
 .me-phases dt { font: 600 11px/1.2 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
 .me-phases dd { margin: 0; }
 @media (max-width: 760px) { .me-phases div { grid-template-columns: 1fr; gap: 4px; } }
+
+/* The mini's Matches tab: each group as the admins' format picture (parts/mini-schedule.js groupBracketsHtml). */
+.sb-group { margin: 18px 0 8px; }
+.sb-group h3 { margin: 0 0 6px; }
+.sb-scroll { overflow-x: auto; padding-bottom: 6px; }
+.sb-draw { position: relative; width: 770px; height: 330px; }
+.sb-lines { position: absolute; inset: 0; pointer-events: none; }
+.sb-lines polyline { fill: none; stroke-width: 2.5; }
+.sb-lines .win { stroke: var(--gold); }
+.sb-lines .lose { stroke: var(--ember); opacity: .8; }
+.sb-box { position: absolute; width: 170px; }
+.sb-cap { height: 20px; display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--dim); font-style: italic; white-space: nowrap; }
+.sb-odds { font-family: var(--mono); font-size: 10px; color: var(--dim); }
+.sb-row { height: 28px; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 0 8px; background: var(--stone); border: 1px solid var(--seam-2); font-size: 13px; }
+.sb-row + .sb-row { border-top: 0; }
+.sb-row .sb-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.sb-row .sb-name .team-link { display: inline; }
+.sb-row b { font-family: var(--mono); }
+.sb-row.won { box-shadow: inset 3px 0 0 var(--gold); font-weight: 700; }
+.sb-row.lost { opacity: .55; }
+.sb-place { position: absolute; width: 170px; display: flex; flex-direction: column; line-height: 1.15; }
+.sb-place b { font-family: var(--display); font-size: 20px; letter-spacing: .02em; color: var(--jade); }
+.sb-place.out b { color: var(--ember); }
+.sb-place small { font-size: 11px; color: var(--dim); }
+.sb-place span { font-size: 13px; font-weight: 700; margin-top: 2px; }

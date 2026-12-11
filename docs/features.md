@@ -94,9 +94,11 @@ and change it: [maintaining.md](maintaining.md).
     wards per game. A ward map of every ward they placed (own side, opens on Heat). Draft style: the
     mini captain's own drafts when they captained a league team, then every team the five played on:
     first pick rate and record, first bans, later bans, first picks, last picks, bans against them.
-  - **Predict** (`/winter26/predict`, `parts/mini-predict.js`): call each group match's winner, Steam
-    sign-in, saved as Firestore `predictions` with league `winter26` (series id `lib/mini-schedule.js`
-    matchId). One point per right call, locked at the match's start; leaderboard with the model's row.
+  - No Predict tab: `/winter26/predict` opens Teams.
+  - **Matches** (Teams tab, `parts/mini-schedule.js` groupBracketsHtml, `lib/mini-schedule.js` swissBracket):
+    each group drawn as the admins' format picture: two opening matches, Winners' and Losers' matches,
+    the Elimination match, and who advances (2–0, 2–1) or goes out (1–2, 0–2). An opener the sheet
+    hasn't scored takes its result from who reached the Winners' match.
 - **The next mini's war room** (was `/winter26/` before the Dec 8 auction; no longer routed, the code
   stays in `pages/mini.js`, `parts/mini-room.js`, `parts/mini-practice.js` for the next mini). Tabs:
   - **How it works** (last tab): where the numbers come from, and links to the rules and info

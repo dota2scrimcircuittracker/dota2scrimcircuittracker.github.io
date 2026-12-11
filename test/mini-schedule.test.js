@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCsv, parseGroups, teamFor, groupStage, groupTable, resultsFromRecords, matchId, nightStart, bo1Chance, teamStrengths, matchChance, banTargets, teamHeroPool } from "../public/lib/mini-schedule.js";
+import { parseCsv, parseGroups, teamFor, groupStage, groupTable, resultsFromRecords, matchId, nightStart, bo1Chance, teamStrengths, matchChance, banTargets, teamHeroPool, swissBracket } from "../public/lib/mini-schedule.js";
 
 // The Groups tab as the sheet had it on Dec 10, 2026 (two of the six groups), before round 1.
 const CSV = `"","","Standings","","","Standings",""
@@ -83,4 +83,50 @@ test("hero pools and ban targets from pubs", () => {
   assert.equal(bans[0].hero, "Pudge");
   assert.equal(bans[0].name, "one");
   assert.ok(!bans.some((b) => b.hero === "Axe")); // under 3 games
+});
+
+test("swissBracket: slots and places follow the results", () => {
+  const g = { key: "A" };
+  const m = (n, round, home, away, hs = null, as = null) => ({ group: "A", n, round, home, away, home_score: hs, away_score: as });
+  // Nothing played: the sheet's order, no places.
+  let b = swissBracket(g, [m(0, 1, 1, 4), m(1, 1, 2, 3), m(2, 2, null, null), m(3, 2, null, null), m(4, 3, null, null)]);
+  assert.equal(b.o1.home, 1); assert.equal(b.o2.home, 2); assert.equal(b.wm.n, 2); assert.equal(b.lm.n, 3);
+  assert.deepEqual(b.places, { first: null, second: null, third: null, fourth: null });
+  // The sheet listed the 0–1 teams first: the Winners' match is the one with the round 1 winners.
+  b = swissBracket(g, [m(0, 1, 1, 4, 1, 0), m(1, 1, 2, 3, 0, 1), m(2, 2, 4, 2, 1, 0), m(3, 2, 1, 3, 0, 1), m(4, 3, 1, 4, 1, 0)]);
+  assert.equal(b.wm.n, 3); assert.equal(b.lm.n, 2);
+  assert.deepEqual(b.places, { first: 3, second: 1, third: 4, fourth: 2 });
+});
+
+test("swissBracket: an unscored opener takes its result from round 2", () => {
+  const m = (n, round, home, away, hs = null, as = null) => ({ group: "A", n, round, home, away, home_score: hs, away_score: as });
+  const b = swissBracket({ key: "A" }, [m(0, 1, 1, 4), m(1, 1, 2, 3, 1, 0), m(2, 2, 4, 2, 0, 1), m(3, 2, 1, 3, 0, 1), m(4, 3, null, null)]);
+  assert.equal(b.o1.away_score, 1); assert.equal(b.o1.from, "round 2");
+  assert.equal(b.wm.n, 2); assert.equal(b.places.first, 2);
+  // Neither opener scored: nothing to go by.
+  assert.equal(swissBracket({ key: "A" }, [m(0, 1, 1, 4), m(1, 1, 2, 3), m(2, 2, 4, 2), m(3, 2, 1, 3)]).o1.home_score, null);
+});
+
+test("swissBracket: no opener scored, the Elimination match tells the rounds apart", () => {
+  const m = (n, round, home, away, hs = null, as = null) => ({ group: "A", n, round, home, away, home_score: hs, away_score: as });
+  // Openers 1 v 4 and 2 v 3 unscored; the sheet lists the 0–1 match first; 1 lost the Winners' match to 2.
+  const b = swissBracket({ key: "A" }, [m(0, 1, 1, 4), m(1, 1, 2, 3), m(2, 2, 4, 3, 0, 1), m(3, 2, 1, 2, 0, 1), m(4, 3, 3, 1)]);
+  assert.equal(b.wm.n, 3);
+  assert.deepEqual([b.o1.home_score, b.o2.home_score], [1, 1]);
+  assert.deepEqual(b.places, { first: 2, second: null, third: null, fourth: 4 });
+});
+
+test("groupStage: a rematch takes the later synced game, not the opener's", () => {
+  const sheet = { groups: [{ key: "A", teams: ["a", "b", "c", "d"], records: {} }], matches: [
+    { group: "A", n: 0, round: 1, a: "a", b: "d" }, { group: "A", n: 1, round: 1, a: "b", b: "c" },
+    { group: "A", n: 2, round: 2, a: "a", b: "b" }, { group: "A", n: 3, round: 2, a: "d", b: "c" }, { group: "A", n: 4, round: 3, a: "b", b: "c" }] };
+  const teams = ["a", "b", "c", "d"].map((x, i) => ({ id: i + 1, name: `Team ${x}`, players: [] }));
+  const t0 = nightStart("2026-12-10");
+  const d = { teams, series: [{ home: 2, away: 3, time: t0 + 60, home_score: 1, away_score: 0 }] };
+  let gs = groupStage(sheet, d, "2026-12-10");
+  assert.equal(gs.series[1].home_score, 1);
+  assert.equal(gs.series[4].home_score, null); // the rematch isn't played yet
+  d.series.push({ home: 3, away: 2, time: t0 + 9000, home_score: 1, away_score: 0 });
+  gs = groupStage(sheet, d, "2026-12-10");
+  assert.deepEqual([gs.series[4].home_score, gs.series[4].away_score], [0, 1]);
 });
