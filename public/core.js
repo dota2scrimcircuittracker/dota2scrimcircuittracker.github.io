@@ -361,7 +361,9 @@ export const bySlug = Object.fromEntries([...Object.entries(DIVISIONS).map(([key
 for (const [key, dv] of Object.entries(PAST)) {
   const root = `#/${key}`;
   SOURCES[key] = {
-    key, ad2l: true, past: true, ...(dv.mini && { mini: true }), root, data: () => divData(key), cache: () => divCache[key],
+    key, ad2l: true, past: true, ...(dv.mini && { mini: true }),
+    // The current mini ranks everyone from their first game (3 elsewhere): its nights are few.
+    ...(key === NEXT_MINI.key && { minGames: 1 }), root, data: () => divData(key), cache: () => divCache[key],
     division: dv.name, kicker: `AD2L · ${dv.name}`, load: () => divGames(SOURCES[key]),
     link: (m) => `${root}/game/${m.id}`, base: `${root}/content`,
     empty: `No ${dv.name} games found.`,
@@ -1071,7 +1073,7 @@ export function timeSrc(src, sel = timeSel[src.key]) {
   if (!sel?.size) return src;
   const sig = [...sel].sort().join();
   return {
-    ...src, weeks: sel, minGames: Math.min(MIN_GAMES, sel.size),
+    ...src, weeks: sel, minGames: Math.min(src.minGames ?? MIN_GAMES, sel.size),
     data: async () => narrowDiv(await src.data(), sel, sig),
     cache: () => { const d = src.cache(); return d && narrowDiv(d, sel, sig); },
     load: async () => {
