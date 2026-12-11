@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { buildSearchIndex, searchIndex, fold } from "../public/lib/search.js";
+import { buildSearchIndex, searchIndex, fold, mergePlayers } from "../public/lib/search.js";
 
 const champ = {
   teams: [
@@ -76,4 +76,64 @@ test("scrim players and teams", () => {
 
 test("fold ignores case and accents", () => {
   assert.equal(fold("  ÉLAN "), "elan");
+});
+
+test("a player in several leagues is one result: rostered AD2L profile, every league listed", () => {
+  const lgs = [
+    { key: "ad2l", label: "Champion", root: "#/champion", data: champ },
+    { key: "warrior", label: "Warrior", root: "#/warrior", data: { teams: [{ id: 3, name: "Late Bloomers", players: [] }], games: [
+      { start_time: 50, team_a_id: 3, team_b_id: 4, team_a: "Late Bloomers", team_b: "X", players: [{ team: "a", name: "Hex Sub", player_key: "11" }] }] } },
+  ];
+  const sc = { label: "Scrims", matches: [{ createdAt: 9, team_a: "Pub Stars", team_b: "Y", players: [{ team: "a", name: "Hex", player_key: "11" }] }] };
+  const all = buildSearchIndex(lgs, sc);
+  const raw = searchIndex(all, "hex").filter((r) => r.kind === "player" && r.account === "11");
+  assert.equal(raw.length, 3);
+  const merged = mergePlayers(searchIndex(all, "hex")).filter((r) => r.kind === "player" && r.account === "11");
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].href, "#/champion/player/11");
+  assert.deepEqual(merged[0].leagues.map((l) => l.league), ["ad2l", "warrior", "scrim"]);
+  assert.ok(merged[0].terms.includes("Hex Sub"));
+  // Stand-ins only: the AD2L stand-in profile wins over scrims.
+  const sub = mergePlayers(buildSearchIndex([lgs[1]], sc).filter((e) => e.account === "11"));
+  assert.equal(sub.length, 1);
+  assert.equal(sub[0].href, "#/warrior/player/11");
+});
+
+test("short tags; a merged player shows the team they last played for, the mini included", () => {
+  const mini = { teams: [{ id: 50, name: "Team Hex", players: [{ name: "Hex", account_id: 11, captain: true }] }], games: [
+    { start_time: 500, team_a_id: 50, team_b_id: 51, team_a: "Team Hex", team_b: "Z", players: [{ team: "a", name: "Hex", player_key: "11" }] }] };
+  const lgs = [
+    { key: "ad2l", label: "Champion", root: "#/champion", data: champ },
+    { key: "heroic", label: "Heroic/Aegis", root: "#/heroic", data: heroic, views: ["a", "b"] },
+    { key: "winter26", label: "Winter Mini 2026", root: "#/winter26", data: mini, mini: true, tag: "Mini" },
+  ];
+  const all = buildSearchIndex(lgs);
+  assert.equal(all.find((e) => e.name === "Hexley").tag, "Heroic B");
+  const [hex] = mergePlayers(all).filter((e) => e.account === "11");
+  assert.equal(hex.href, "#/champion/player/11"); // the S48 profile, which combines the mini
+  assert.equal(hex.team, "Team Hex");
+  assert.equal(hex.captain, true);
+  assert.equal(hex.standin, false);
+  assert.deepEqual(hex.leagues.map((l) => l.tag), ["Mini", "Champ"]);
+});
+
+test("a rostered player who last subbed for another team shows that team as a stand-in", () => {
+  const d = { teams: [{ id: 1, name: "Home", players: [{ name: "Sub", account_id: 8 }] }, { id: 2, name: "Away", players: [] }],
+    games: [{ start_time: 9, team_a_id: 1, team_b_id: 2, players: [{ team: "b", name: "Sub", player_key: "8" }] }] };
+  const [e] = buildSearchIndex([{ key: "warrior", label: "Warrior", root: "#/warrior", data: d }]).filter((x) => x.kind === "player");
+  assert.equal(e.team, "Away");
+  assert.equal(e.standin, true);
+  assert.equal(e.rostered, true);
+  assert.equal(e.href, "#/warrior/player/8");
+});
+
+test("a bye week's roster is no team: real leagues win, and a player on nothing else shows no team", () => {
+  const bye = { teams: [{ id: 9, name: "Warrior Bye Week", players: [{ name: "Hex", account_id: 11 }, { name: "Admin", account_id: 77 }] }], games: [] };
+  const all = buildSearchIndex([
+    { key: "warrior", label: "Warrior", root: "#/warrior", data: bye },
+    { key: "ad2l", label: "Champion", root: "#/champion", data: champ },
+  ]);
+  const of = (a) => mergePlayers(all).filter((e) => e.account === a);
+  assert.deepEqual(of("11").map((e) => [e.href, e.team]), [["#/champion/player/11", "Void Walkers"]]);
+  assert.deepEqual(of("77").map((e) => [e.href, e.team]), [["#/warrior/player/77", null]]);
 });

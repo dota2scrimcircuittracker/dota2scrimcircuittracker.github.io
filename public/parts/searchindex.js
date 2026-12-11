@@ -1,7 +1,8 @@
-// The search index over every league: each division's trimmed file, the saved scrims and the
-// Steam players on no roster, loaded once (the pages reuse the files). A division that can't load
+// The search index over every league: each division's trimmed file, the mini being played (its
+// players' latest team can be a mini team), the saved scrims and the Steam players on no roster, loaded once (the pages reuse the files). A division that can't load
 // is left out rather than failing the search. The header pop-up and the results page share it.
-import { DIVISIONS, SOURCES, divLite, allMatches } from "../core.js";
+import { DIVISIONS, PAST, SOURCES, divLite, allMatches } from "../core.js";
+import { NEXT_MINI } from "../lib/minis.js";
 import { buildSearchIndex } from "../lib/search.js";
 import { loadNicknames, steamAccountIds } from "../lib/nicknames.js";
 import { steamPlayers, strangerNames } from "../lib/scout.js";
@@ -10,8 +11,8 @@ let ready = null;
 addEventListener('player-names-change', () => { ready = null; });
 export function loadSearch() {
   ready ??= Promise.all([
-    Promise.all(Object.entries(DIVISIONS).map(async ([key, dv]) => {
-      try { return { key, label: dv.short, root: SOURCES[key].root, views: dv.views, data: await divLite(key) }; }
+    Promise.all([...Object.entries(DIVISIONS), ...(PAST[NEXT_MINI.key] ? [[NEXT_MINI.key, PAST[NEXT_MINI.key]]] : [])].map(async ([key, dv]) => {
+      try { return { key, label: dv.short, root: SOURCES[key].root, views: dv.views, ...(dv.mini && { mini: true, tag: "Mini" }), data: await divLite(key) }; }
       catch (e) { console.warn(`search: ${key} unavailable`, e); return null; }
     })),
     allMatches().catch((e) => { console.warn("search: scrims unavailable", e); return null; }),

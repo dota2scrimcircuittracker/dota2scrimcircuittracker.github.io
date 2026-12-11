@@ -160,7 +160,12 @@ and change it: [maintaining.md](maintaining.md).
 - **Search** (top bar, or press `/`) — as you type, any player or team in any league: every
   division's rosters, stand-ins seen in its games (by the team they last played for), and scrim
   players and teams, each with its league and, for players, their team and captain/stand-in
-  status; in-game names find the rostered player. Arrow to a suggestion and Enter opens it;
+  status; in-game names find the rostered player. The Winter Mini's players and teams are in it too. A
+  player in several leagues is one result (matched by account, `lib/search.js` mergePlayers) with a
+  short chip per league ("Conq", "Heroic B", "Mini") and the team they last played a game for
+  (the mini included), opening their combined profile: the S48 division they're rostered in, else
+  one they stood in for, else the mini, else scrims. PlayOn's "Bye Week" rosters don't count as a
+  team. Arrow to a suggestion and Enter opens it;
   Enter on its own (or "See all results") opens the **results page** (`<league>/search?q=…`):
   a name plus a stat ("No Immortals radiant") links straight to that section, which flashes; a
   stat with no name ("radiant win rate") gets a card to pick a league, team, player or hero;
@@ -422,8 +427,8 @@ breakdown), best games, stat ranks in the league and overall, hero pool (W–L p
 game they played (sortable).
 
 **All leagues** (AD2L profiles, the default): a player who also played in another S48 division
-(stand-in games) or a past mini gets those games on their profile too (`parts/combined.js`, matched
-by account). A switch under the team line picks **All leagues** or **<league> only**
+(stand-in games), a mini or saved scrims gets those games on their profile too (`parts/combined.js`,
+matched by account; scrim games count 0.5 in the tier). A switch under the team line picks **All leagues** or **<league> only**
 (`?leagues=this`); the note beside it names each league and its game count. Record, cards, best
 games, heroes, combat, laning, items, map and the Games list (with a League column; a game opens in
 its own league) use every game. The tier letter is one rating over every game against this

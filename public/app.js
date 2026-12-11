@@ -2,7 +2,7 @@ import { HEROES } from "./lib/heroes.js";
 import { listTeams } from "./lib/teams.js";
 import { info, wireInfo } from "./lib/glossary.js";
 import { countVisit } from "./lib/visits.js";
-import { searchIndex } from "./lib/search.js";
+import { searchIndex, mergePlayers } from "./lib/search.js";
 import { loadSearch } from "./parts/searchindex.js";
 import { DIVISIONS as DIVISION_LIST, slugOf, divisionCss, SEASON, NEXT_SEASON, playoffs } from "./lib/divisions.js";
 import { MINIS, NEXT_MINI, miniShort, miniStatus } from "./lib/minis.js";
@@ -282,9 +282,9 @@ async function showSearch() {
     try { searchIdx = await loadSearch(); } catch { searchPop.innerHTML = `<div class="search-note">Search couldn't load. Try again.</div>`; return; }
     if (searchIn.value !== q) return showSearch();
   }
-  searchHits = searchIndex(searchIdx, q);
+  searchHits = mergePlayers(searchIndex(searchIdx, q, 24)).slice(0, 12);
   searchAt = -1;
-  const lg = (r) => `<span class="lg-chip" data-lg="${r.league}">${esc(r.leagueLabel)}</span>`;
+  const lg = (r) => `<span class="sh-chips">${(r.leagues ?? [r]).map((l) => `<span class="lg-chip" data-lg="${l.league}" title="${esc(l.leagueLabel)}">${esc(l.tag ?? l.leagueLabel)}</span>`).join("")}</span>`;
   const all = `<a class="search-all" href="${resultsHref(q)}">See all results for “${esc(q.trim())}” →</a>`;
   searchPop.innerHTML = (searchHits.length ? searchHits.map((r, i) => {
     const sub = r.kind === "team"

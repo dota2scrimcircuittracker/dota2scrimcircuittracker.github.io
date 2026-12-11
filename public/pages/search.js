@@ -6,7 +6,7 @@
 import { app, esc, setTitle, setRoutedAt, SOURCES, DIVISIONS, heroHref, navigate } from "../core.js";
 import { HEROES } from "../lib/heroes.js";
 import { INFO } from "../lib/glossary.js";
-import { fold, searchIndex } from "../lib/search.js";
+import { fold, searchIndex, mergePlayers } from "../lib/search.js";
 import { siteSearch, sitelinks, leagueHref, withAt } from "../lib/sitesearch.js";
 import { STANDINGS_TABS, SCRIM_TEAMS_TABS, PLAYERS_PAGE_TABS, HEROES_PAGE_TABS, PREDICT_TABS, DRAFTER_MODES, tabList } from "../lib/pagetabs.js";
 import { loadSearch } from "../parts/searchindex.js";
@@ -24,7 +24,9 @@ const LEAGUES = [...Object.keys(DIVISIONS), "scrim"];
 const rootOf = (k) => SOURCES[k].root;
 const leagueName = (k) => (k === "scrim" ? "Scrims" : DIVISIONS[k]?.short ?? k);
 const snippet = (t) => INFO[t.key] ?? t.text ?? "";
-const lgChip = (e) => (e.league && e.leagueLabel ? `<span class="lg-chip" data-lg="${e.league}">${esc(e.leagueLabel)}</span>` : "");
+const chip = (e) => (e.league && e.leagueLabel ? `<span class="lg-chip" data-lg="${e.league}" title="${esc(e.leagueLabel)}">${esc(e.tag ?? e.leagueLabel)}</span>` : "");
+// A merged player (lib/search.js mergePlayers) shows a chip for every league they played in.
+const lgChip = (e) => (e.leagues ?? [e]).map(chip).join("");
 
 export async function renderSearch(src) {
   const p = new URLSearchParams(location.search);
@@ -123,7 +125,7 @@ export async function renderSearch(src) {
       list = (f ? HEROES.filter((h) => fold(h).includes(f)) : []).slice(0, 8).map((h) => ({ name: h, href: heroHref(src, h) }));
     } else {
       const pool = index.filter((e) => e.kind === kind && inLg(e));
-      list = v.trim() ? searchIndex(pool, v, 8) : kind === "team" ? pool.filter((e) => e.league === (st.league !== "all" ? st.league : here)).slice(0, 12) : [];
+      list = v.trim() ? mergePlayers(searchIndex(pool, v, 16)).slice(0, 8) : kind === "team" ? pool.filter((e) => e.league === (st.league !== "all" ? st.league : here)).slice(0, 12) : [];
     }
     if (!list.length) return `<span class="muted">${v.trim() ? "No match." : `Type a ${kind} name.`}</span>`;
     return list.map((e) => `<a class="sr-opt" href="${withAt(e.href, t[kind])}">${esc(e.name)}${e.leagueLabel ? ` <small>${esc(e.leagueLabel)}</small>` : ""}</a>`).join("");
@@ -154,9 +156,12 @@ export async function renderSearch(src) {
       return after();
     }
     const kindOk = (k) => st.type === "all" || st.type === k;
-    const direct = res.direct.filter((d) => inLg(d.entity) && kindOk(d.entity.kind));
+    // One row per player: a player in several leagues is merged into their combined profile.
+    const directIn = res.direct.filter((d) => inLg(d.entity) && kindOk(d.entity.kind));
+    const primary = new Set(mergePlayers(directIn.map((d) => d.entity)).map((e) => e.href));
+    const direct = directIn.filter((d) => primary.has(d.entity.href));
     const cards = st.type === "pages" ? [] : res.cards;
-    const names = res.names.filter((e) => inLg(e) && kindOk(e.kind));
+    const names = mergePlayers(res.names.filter((e) => inLg(e) && kindOk(e.kind)));
     const pages = st.type === "all" || st.type === "pages" ? res.pages.filter((pg) => !pg.ad2l || src.ad2l) : [];
     const did = res.corrected ? `<p class="sr-did">Showing results for <b>${esc(res.corrected)}</b>. <a href="${link({ q, exact: 1 })}">Search instead for “${esc(q)}”</a></p>` : "";
     const filters = `<div class="sr-filters">

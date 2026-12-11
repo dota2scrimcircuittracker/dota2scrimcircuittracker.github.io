@@ -396,6 +396,8 @@ body.touring header.top:has(.nav-drop:not([hidden]), #search-pop:not([hidden]), 
   color: var(--lc); border: 1px solid var(--lc); border-radius: 2px; padding: 4px 6px;
 }
 .lg-chip[data-lg="scrim"] { --lc: var(--jade); }
+/* A player in several leagues: one chip each, wrapping on the right of the pop-up row. */
+.sh-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 150px; }
 /* Phones: three tight rows instead of a sticky block a third of the screen tall. Brand and the
    tool buttons share the top row, search gets its own, and the tabs scroll sideways in one
    line. The header scrolls away with the page here. */

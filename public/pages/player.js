@@ -50,8 +50,8 @@ export async function renderPlayer(src, key) {
   app.innerHTML = loading(src.kicker, "Player");
   let matches;
   try { matches = await src.load(); if (src.ad2l) await src.data(); } catch (e) { app.innerHTML = `${pageHead(src.kicker, "Player")}${errorBox(e)}`; return; }
-  // All leagues (the default on an AD2L profile): their games in the other S48 divisions and the
-  // past minis join this league's (parts/combined.js). ?leagues=this shows this league only.
+  // All leagues (the default on an AD2L profile): their games in the other S48 divisions, the
+  // minis and the saved scrims join this league's (parts/combined.js). ?leagues=this shows this league only.
   // `matches` stays this league's: ranks, the tier list and comparisons are against its field.
   const other = src.ad2l && !src.all && /^\d+$/.test(key) ? await otherLeagueGames(src.key, key).catch(() => null) : null;
   const leagueOnly = new URLSearchParams(location.search).get("leagues") === "this";
@@ -253,7 +253,7 @@ export async function renderPlayer(src, key) {
     ["link", "", (v) => `<a href="${v}" title="Open game">→</a>`],
   ], h.games.map((g, gi) => ({
     ...tagCells(gameTags(g.m, tagContext(mine), g.p.team)),
-    lg: g.m.league ?? null, league: g.m.league ? SOURCES[g.m.league].division : src.division,
+    lg: g.m.league ?? null, league: g.m.league ? SOURCES[g.m.league].division ?? "Scrims" : src.division,
     gi, obs: g.p.obs_placed ?? null, sen: g.p.sen_placed ?? null, stacks: g.p.camps_stacked ?? null, fb: fbRole(g.m, g.p),
     dewards: g.p.obs_killed == null ? null : g.p.obs_killed + g.p.sen_killed,
     date: g.m.createdAt ? +g.m.createdAt : 0, hero: g.p.hero, acct: g.p.account_id, at: g.m.start_time, won: g.won ? 1 : 0, vs: vsOf(g).name, vs_id: vsOf(g).id ?? null,
