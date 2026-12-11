@@ -122,9 +122,10 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
         <div class="ft-lineup" role="tablist" aria-label="Your lineup">${MINI_SLOTS.map((s) => `<div class="ft-slot" data-slot="${s}"><div class="ft-stage"></div><button type="button" class="ft-plinth" role="tab" aria-selected="false"><span class="ft-slot-pos">Pos ${s}</span><span class="ft-slot-role">${POS_SHORT[s]}</span></button><button type="button" class="ft-captain" data-captain-slot="${s}" disabled>Make captain</button><button type="button" class="mf-adjust" data-adjust-slot="${s}" disabled>Adjust stats</button></div>`).join("")}</div>
       </div>
       ${MINI_SLOTS.map(deck).join("")}
-      <div class="ft-save"><button type="button" class="primary" id="mf-save">${mine ? "Update picks" : "Save picks"}</button>
-        <span class="ft-msg" id="mf-msg" role="status">${mine ? `Saved ${esc(at(mine.at))}. Rebuilding a card after saving changes it here only if you save again.` : ""}</span></div>
-      <p class="ft-note">Every player you've pulled can play. Their card is the one you built, else a default: their rarest card with its best main and the two biggest subs you've rolled. Save again after rebuilding a card to use the new bonuses tonight.</p>
+      <div class="ft-save mf-savebar" data-state="idle"><span class="mf-save-dot" aria-hidden="true"></span>
+        <span class="ft-msg" id="mf-msg" role="status" aria-live="polite"></span>
+        <button type="button" class="primary" id="mf-save" disabled>Save now</button></div>
+      <p class="ft-note">Picks save on their own once all five slots and a captain are set. Every player you've pulled can play. Their card is the one you built, else a default: their rarest card with its best main and the two biggest subs you've rolled. Rebuilt a card after saving? Tap Save again to use the new bonuses tonight.</p>
     </section>`;
   }
 
@@ -189,7 +190,7 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
   // Cards turn over when clicked (paintCards wires it): the back leads with the card's bonuses.
   for (const b of body.querySelectorAll(".ft-slot")) b.addEventListener("click", (e) => {
     if (e.target.closest(".ft-card")) return;
-    if (e.target.closest("[data-captain-slot]")) { captain = picks[Number(b.dataset.slot) - 1]; sync(); return; }
+    if (e.target.closest("[data-captain-slot]")) { captain = picks[Number(b.dataset.slot) - 1]; sync(); queueSave(); return; }
     // Adjust stats: that player's page on Your cards, where you build their card's bonuses.
     if (e.target.closest("[data-adjust-slot]")) { openPlayerBuild(picks[Number(b.dataset.slot) - 1]); host.querySelector('[data-mf-tab="cards"]').click(); return; }
     activeSlot = Number(b.dataset.slot); sync();
@@ -198,13 +199,16 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
     const ch = ev.target.closest(".ft-choice[data-pick]"), btn = ev.target.closest("[data-act=pick]");
     if (!ch || !btn) return;
     const a = Number(ch.dataset.pick), s = Number(dk.dataset.deck);
-    if (picks[s - 1] === a) { picks[s - 1] = null; sync(); return; }
+    if (picks[s - 1] === a) { picks[s - 1] = null; sync(); queueSave(); return; }
     const was = picks.indexOf(a);
     if (was >= 0) picks[was] = null;
     picks[s - 1] = a;
     const slot = body.querySelector(`.ft-slot[data-slot="${s}"]`);
     slot?.classList.remove("pop"); void slot?.offsetWidth; slot?.classList.add("pop");
     sync();
+    queueSave();
+    // All five in but no captain: bring the captain buttons into view, since the lineup can't save without one.
+    if (!picks.includes(null) && captain == null) body.querySelector(".ft-lineup")?.scrollIntoView({ block: "nearest", behavior: reduceMotion() ? "instant" : "smooth" });
     const next = picks.findIndex((x, i) => x == null && i > s - 1), any = next >= 0 ? next : picks.indexOf(null);
     if (any >= 0) setTimeout(() => {
       if (picks[s - 1] !== a || activeSlot !== s) return;
@@ -212,15 +216,56 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
     }, reduceMotion() ? 0 : 600);
   }));
   body.addEventListener("animationend", (ev) => { if (ev.animationName === "ft-land") ev.target.closest(".ft-slot")?.classList.remove("pop"); });
-  body.querySelector("#mf-save").onclick = async () => {
-    const msg = body.querySelector("#mf-msg");
-    if (picks.includes(null)) { msg.textContent = "Pick a player for every position."; return; }
-    if (!picks.includes(captain)) { msg.textContent = "Choose a captain for double points."; return; }
-    msg.textContent = "Saving…";
-    const r = await run("mini-lineup", { night: open.key, picks, captain });
-    if (r?.entry) mountMiniFantasy(host, { account, run, signIn, inventory, builds: buildsReader, localName });
-    else msg.textContent = "Couldn't save. The reason is at the top of the page.";
+  // Autosave (ticket FB-TCG1RI: on a phone the Save button sat below the fold). Once all five slots and a
+  // captain are set, each change saves after a short pause. The bar under the decks sticks to the bottom of
+  // the screen and says what's saved, what's missing, or what went wrong. A lineup that's incomplete again
+  // isn't sent: the last saved one still counts, and the bar says so.
+  const bar = body.querySelector(".mf-savebar"), msg = body.querySelector("#mf-msg"), again = body.querySelector("#mf-save");
+  const keyOf = () => JSON.stringify([picks, captain]);
+  let savedKey = mine ? JSON.stringify([MINI_SLOTS.map((s) => Number(mine.picks?.[s - 1]?.account)), Number(mine.captain)]) : null;
+  let savedAt = mine?.at ?? null, timer = null, saving = false, failed = false;
+  // The button is always there: disabled while there's nothing it could save.
+  const show = (state, text, button = "Save now", enabled = false) => {
+    bar.dataset.state = state; msg.textContent = text;
+    again.textContent = button; again.disabled = !enabled;
   };
+  const status = () => {
+    if (saving) return show("saving", "Saving…", "Saving…");
+    const missing = MINI_SLOTS.filter((s) => picks[s - 1] == null);
+    const keep = savedKey ? " Your last saved lineup still counts." : "";
+    if (missing.length) return show("todo", `Not saved: pick ${missing.map((s) => `Pos ${s}`).join(", ")}.${keep}`);
+    if (!picks.includes(captain)) return show("todo", `Not saved: choose a captain with the button under one of your picks.${keep}`);
+    if (failed) return show("error", "Couldn't save. The reason is at the top of the page.", "Try again", true);
+    if (keyOf() === savedKey) return show("saved", `Saved ${at(savedAt)} · changes save on their own`, "Save again", true);
+    return show("saving", "Saving…", "Save now", true);
+  };
+  const save = async () => {
+    clearTimeout(timer); timer = null;
+    if (saving || picks.includes(null) || !picks.includes(captain)) return status();
+    const key = keyOf();
+    saving = true; failed = false; status();
+    const r = await run("mini-lineup", { night: open.key, picks: [...picks], captain });
+    saving = false;
+    if (!body.isConnected) return;
+    if (r?.entry) { savedKey = key; savedAt = r.entry.at ?? Date.now(); host.querySelector(".wp-error")?.remove(); }
+    else failed = true;
+    // Changed again while that save was in flight: save the newer lineup too.
+    if (!failed && keyOf() !== savedKey) return queueSave();
+    status();
+  };
+  function queueSave() {
+    clearTimeout(timer); timer = null; failed = false;
+    if (!picks.includes(null) && picks.includes(captain) && keyOf() !== savedKey) timer = setTimeout(save, 600);
+    status();
+  }
+  again.onclick = () => save();
+  // Leaving with a save still pending or failed: ask first.
+  const unsaved = (e) => {
+    if (!body.isConnected) return removeEventListener("beforeunload", unsaved);
+    if (timer || saving || failed) { e.preventDefault(); e.returnValue = ""; }
+  };
+  addEventListener("beforeunload", unsaved);
+  status();
   sync();
 }
 
