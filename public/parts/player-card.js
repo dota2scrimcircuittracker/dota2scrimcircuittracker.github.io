@@ -315,10 +315,20 @@ export function wirePlayerCards(host, { openOnCard = false } = {}) {
     if (c && ev.target.closest(".ft-expand")) { showBigCard(c); return; }
     if (!c || ev.target.closest("a, .ft-pickbtn, .card-autograph") || c.closest('[data-card-editor]')) return;
     if (openOnCard && !ev.target.closest(".ft-turn")) { showBigCard(c); return; }
-    // A Twin Card (lib/card-arcana.js) turns to its other design instead of its stats, and holds there.
+    // A Twin Card (lib/card-arcana.js): a click on the art turns to its other design and holds there.
     const twin = c.parentElement?.classList.contains("ft-twin") ? c.parentElement : null;
-    // Its turn plays once (card-arcana.css). The first click turns away from whichever design is up.
-    if (twin) { twin.dataset.held = (twin.dataset.held ?? twinShowing(twin)) === "b" ? "a" : "b"; return; }
+    if (twin) {
+      // Its ↻ button flips the design that's up to its stats (and bonuses), holding the twin still
+      // meanwhile (data-still, card-arcana.css). A click on a flipped card turns it back over.
+      if (c.classList.contains("flipped")) { flipPlayerCard(c, false); delete twin.dataset.still; return; }
+      if (ev.target.closest(".ft-turn")) {
+        const b = (twin.dataset.held ?? twinShowing(twin)) === "b", up = b ? twin.querySelector(":scope > .ft-twin-b") : twin.firstElementChild;
+        twin.dataset.still = b ? "b" : "a";
+        flipPlayerCard(up, true); return;
+      }
+      // Its turn plays once (card-arcana.css). The first click turns away from whichever design is up.
+      twin.dataset.held = (twin.dataset.held ?? twinShowing(twin)) === "b" ? "a" : "b"; return;
+    }
     flipPlayerCard(c, !c.classList.contains("flipped"));
   });
   host.addEventListener("error", (ev) => {

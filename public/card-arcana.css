@@ -250,3 +250,10 @@
 .visual-style-strip.twin-turn-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); overflow: visible; }
 .visual-style-strip.twin-turn-strip > button { width: 100%; }
 .editor-rarity-pills { margin: 0 0 8px; }
+
+/* A twin flipped to its stats (↻, parts/player-card.js): data-still names the design that flipped; the turn
+   stops and only that card shows until it's turned back. */
+.ft-twin[data-still] > .ft-card { animation: none !important; clip-path: none !important; opacity: 1; filter: none; }
+.ft-twin[data-still="a"] > .ft-twin-b, .ft-twin[data-still="b"] > .ft-card:first-child { visibility: hidden !important; }
+.ft-twin[data-still="a"] > .ft-card:first-child, .ft-twin[data-still="b"] > .ft-twin-b { visibility: visible !important; }
+.ft-twin[data-still]::after { display: none; }

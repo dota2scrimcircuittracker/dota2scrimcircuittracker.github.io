@@ -15,7 +15,7 @@ import { GAMES_COUNTED } from "../lib/fantasy.js";
 import { MINI_SLOTS, miniNights, openNight } from "../lib/mini-fantasy.js";
 import { scoreMiniEntry, miniBoard } from "../lib/mini-fantasy-score.js";
 import { fantasyCards } from "../lib/player-collection.js";
-import { loadPackView, paintCards, backBonus, bonusLine, RARITY_COLOR, mountPlayerCollection } from "./player-packs.js";
+import { loadPackView, paintCards, backBonus, bonusLine, RARITY_COLOR, mountPlayerCollection, openPlayerBuild } from "./player-packs.js";
 import { PAINT_FILTER, fitDesignCards } from "./player-card.js";
 
 const POS_SHORT = { 1: "Carry", 2: "Mid", 3: "Offlane", 4: "Soft support", 5: "Hard support" };
@@ -75,7 +75,7 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
   // A built card as the deck and the case show it: its rarity's design, bonuses on the back.
   const cardOf = (b, pos) => {
     let { html, design } = v.cardHtml(b.account, b.rarity, pos, b.entry);
-    html = html.replace('<span class="ft-stats">', `${backBonus(b)}$&`);
+    html = html.replaceAll('<span class="ft-stats">', `${backBonus(b)}$&`);
     designs.push(design ? { design, account: b.account } : null);
     return { html, i: designs.length - 1 };
   };
@@ -119,7 +119,7 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
       <h2>${esc(nightName(open))} <span class="ft-lock">Picks lock ${esc(at(open.lock))}</span></h2>
       <div class="ft-case">
         <div class="ft-case-title"><span>Your picks</span><span>Choose one captain for 2× points</span></div>
-        <div class="ft-lineup" role="tablist" aria-label="Your lineup">${MINI_SLOTS.map((s) => `<div class="ft-slot" data-slot="${s}"><div class="ft-stage"></div><button type="button" class="ft-plinth" role="tab" aria-selected="false"><span class="ft-slot-pos">Pos ${s}</span><span class="ft-slot-role">${POS_SHORT[s]}</span></button><button type="button" class="ft-captain" data-captain-slot="${s}" disabled>Make captain</button></div>`).join("")}</div>
+        <div class="ft-lineup" role="tablist" aria-label="Your lineup">${MINI_SLOTS.map((s) => `<div class="ft-slot" data-slot="${s}"><div class="ft-stage"></div><button type="button" class="ft-plinth" role="tab" aria-selected="false"><span class="ft-slot-pos">Pos ${s}</span><span class="ft-slot-role">${POS_SHORT[s]}</span></button><button type="button" class="ft-captain" data-captain-slot="${s}" disabled>Make captain</button><button type="button" class="mf-adjust" data-adjust-slot="${s}" disabled>Adjust stats</button></div>`).join("")}</div>
       </div>
       ${MINI_SLOTS.map(deck).join("")}
       <div class="ft-save"><button type="button" class="primary" id="mf-save">${mine ? "Update picks" : "Save picks"}</button>
@@ -136,14 +136,19 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
 
   const nameOf = (a) => v.nameOf(a);
   // The case shows each pick face up on its pedestal: a copy of its deck card (pages/fantasy.js does the same).
+  // A Twin Card copies its wrapper and both designs, so the staged card turns to its other design like the deck's.
   const copy = (c) => {
-    const m = c.cloneNode(true);
-    m.classList.remove("picked", "flipped", "pickup");
-    m.classList.add("ft-mini");
-    m.removeAttribute("data-taken");
-    m.querySelector(".ft-turn")?.setAttribute("aria-expanded", "false");
-    m.querySelector(".ft-front")?.removeAttribute("aria-hidden");
-    m.querySelector(".ft-back")?.setAttribute("aria-hidden", "true");
+    const twin = c.parentElement?.classList.contains("ft-twin") ? c.parentElement : null;
+    const m = (twin ?? c).cloneNode(true);
+    if (twin) { delete m.dataset.held; delete m.dataset.still; }
+    for (const k of twin ? m.querySelectorAll(":scope > .ft-card") : [m]) {
+      k.classList.remove("picked", "flipped", "pickup");
+      k.classList.add("ft-mini");
+      k.removeAttribute("data-taken");
+      k.querySelector(".ft-turn")?.setAttribute("aria-expanded", "false");
+      k.querySelector(".ft-front")?.removeAttribute("aria-hidden");
+      k.querySelector(".ft-back")?.setAttribute("aria-hidden", "true");
+    }
     return m.outerHTML;
   };
   const sync = () => {
@@ -154,6 +159,9 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
       cap.disabled = !c;
       cap.setAttribute("aria-pressed", String(a != null && a === captain));
       cap.textContent = a != null && a === captain ? "Captain · 2×" : "Make captain";
+      const adj = b.querySelector("[data-adjust-slot]");
+      adj.disabled = !c;
+      adj.setAttribute("aria-label", c ? `Adjust stats: ${nameOf(a)}'s card` : `Pick a player in position ${s} to adjust their card`);
       b.querySelector(".ft-plinth").setAttribute("aria-selected", String(s === activeSlot));
       b.querySelector(".ft-plinth").setAttribute("aria-label", `Pos ${s}, ${POS_SHORT[s]}: ${c ? nameOf(a) : "empty"}`);
       b.classList.toggle("active", s === activeSlot);
@@ -182,6 +190,8 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
   for (const b of body.querySelectorAll(".ft-slot")) b.addEventListener("click", (e) => {
     if (e.target.closest(".ft-card")) return;
     if (e.target.closest("[data-captain-slot]")) { captain = picks[Number(b.dataset.slot) - 1]; sync(); return; }
+    // Adjust stats: that player's page on Your cards, where you build their card's bonuses.
+    if (e.target.closest("[data-adjust-slot]")) { openPlayerBuild(picks[Number(b.dataset.slot) - 1]); host.querySelector('[data-mf-tab="cards"]').click(); return; }
     activeSlot = Number(b.dataset.slot); sync();
   });
   body.querySelectorAll(".ft-deck").forEach((dk) => dk.addEventListener("click", (ev) => {

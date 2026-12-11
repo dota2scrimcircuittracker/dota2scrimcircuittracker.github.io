@@ -103,7 +103,7 @@ export async function mountPlayerPacks(host, { getState = () => null, run, accou
   const shown = (account, rarity, pos, entry, copy = null) => {
     let { html, design } = v.cardHtml(account, rarity, pos, entry);
     // The positions-played bars give way to them (collection.css .wp-front): the pack already says the copy's position.
-    if (copy) html = html.replace('<span class="ft-stats">', `${backBonus(copy)}$&`);
+    if (copy) html = html.replaceAll('<span class="ft-stats">', `${backBonus(copy)}$&`);
     designs.push(design ? { design, account } : null);
     return `<div class="wp-card" data-pp-card="${designs.length - 1}">${html}</div>`;
   };
@@ -245,3 +245,5 @@ export async function mountPlayerPacks(host, { getState = () => null, run, accou
 
 // The mini's Fantasy tab: your collection only (no packs). Same options as mountPlayerPacks.
 export const mountPlayerCollection = (host, opts) => mountPlayerPacks(host, { ...opts, show: "collection" });
+// The next collection draw opens this player's page (their stats and the card you build), e.g. the lineup's Adjust stats.
+export const openPlayerBuild = (account) => { openPlayer = Number(account); draft = null; };
