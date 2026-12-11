@@ -301,10 +301,13 @@ async function miniTeams() {
 
   // Candidates: each drafted player's practice lobbies in the 60 days from the auction that 3+
   // drafted players were in (a league game has close to 10). Past lists never change: cached for good.
-  // A mini still being played (its window not over) re-reads lists older than 6 hours. With no Dota
+  // A mini still being played (its window not over) re-reads lists older than 6 hours (20 minutes for the current one). With no Dota
   // league yet (league: null) none of its games can be told apart, so none are looked for.
   const from = Date.parse(`${MINI.drafted}T00:00:00Z`) / 1000 - 2 * 86400, to = from + 62 * 86400;
-  const fresh = (f) => to * 1000 < Date.now() || Date.now() - statSync(f).mtimeMs < 6 * 3600e3;
+  // The current mini (NEXT_MINI) re-reads them after 20 minutes, so a game played since the last run
+  // shows up on its night instead of hours later.
+  const keep = MINI.key === NEXT_MINI.key ? 20 * 60e3 : 6 * 3600e3;
+  const fresh = (f) => to * 1000 < Date.now() || Date.now() - statSync(f).mtimeMs < keep;
   const seen = new Map();
   for (const acct of MINI.league == null ? [] : teamOf.keys()) {
     const lf = path.join(CACHE, "minis", `lobbies_${acct}.json`);
@@ -347,15 +350,16 @@ async function miniTeams() {
     }
     const [acct, v] = [...votes].sort((a, b) => b[1].n - a[1].n)[0] ?? [];
     // Captain first in the roster. No account found: listed by name only, never matched in games.
-    if (acct && v.n >= Math.max(2, played / 2)) {
+    if (signedCaptain.has(t.budget)) {
+      // The current mini: the sign-up captain whose draft money is this team's (what's left plus
+      // what was spent). Each budget is one captain's. Ahead of the vote below, which a stand-in
+      // who played most of the team's games could win.
+      const c = signedCaptain.get(t.budget), id = Number(c.account_id);
+      t.players.unshift({ name: t.captainName, account_ids: [id], playon_id: null, captain: true, rank_tier: medal.get(id) ?? null, price: null });
+      teamOf.set(id, t.id);
+    } else if (acct && v.n >= Math.max(2, played / 2)) {
       t.players.unshift({ name: t.captainName, account_ids: [acct], playon_id: null, captain: true, rank_tier: v.rank, price: null });
       teamOf.set(acct, t.id);
-    } else if (signedCaptain.has(t.budget)) {
-      // The current mini, before its games: the sign-up captain whose draft money is this team's
-      // (what's left plus what was spent). Each budget is one captain's.
-      const c = signedCaptain.get(t.budget);
-      t.players.unshift({ name: t.captainName, account_ids: [Number(c.account_id)], playon_id: null, captain: true, rank_tier: null, price: null });
-      teamOf.set(Number(c.account_id), t.id);
     } else {
       console.log(`  ${t.name}: captain's account not found (${played} sides played)`);
       t.players.unshift({ name: t.captainName, account_ids: [0], playon_id: null, captain: true, rank_tier: null, price: null });
@@ -364,16 +368,21 @@ async function miniTeams() {
     delete t.captainName;
   }
 
-  // Series: games between the same two teams on the same US evening (Pacific day).
-  const dayOf = (t) => new Date((t - 8 * 3600) * 1000).toISOString().slice(0, 10);
-  const bySeries = new Map();
+  // Series: games between the same two teams, each within 2 hours of the one before (a Bo3's games).
+  // A rematch later the same night (a group decider) is a series of its own. A restarted lobby
+  // (every player 0/0/0) is no game, so it starts no series.
+  const bySeries = new Map(), all = [];
   for (const d of league.sort((a, b) => a.start_time - b.start_time)) {
+    if (d.players.every((p) => !p.kills && !p.deaths && !p.assists)) continue;
     const a = sideOf(d, true), b = sideOf(d, false);
     if (a == null || b == null || a === b) continue;
-    const k = `${Math.min(a, b)}-${Math.max(a, b)}-${dayOf(d.start_time)}`;
-    if (!bySeries.has(k)) bySeries.set(k, { id: d.match_id, time: d.start_time, home: a, away: b, home_score: null, away_score: null });
+    const k = `${Math.min(a, b)}-${Math.max(a, b)}`, open = bySeries.get(k);
+    if (open && d.start_time - open.last <= 2 * 3600) { open.last = d.start_time; continue; }
+    const s = { id: d.match_id, time: d.start_time, home: a, away: b, home_score: null, away_score: null, last: d.start_time };
+    bySeries.set(k, s);
+    all.push(s);
   }
-  miniGames.series = [...bySeries.values()];
+  miniGames.series = all.map(({ last, ...s }) => s);
   console.log(`  auction: ${teams.length} teams; ${seen.size} lobby games in the window, ${miniGames.candidates.size} with 3+ drafted players, ${league.length} in league ${LEAGUE_ID}, ${miniGames.series.length} series`);
 
   // The whole auction for the mini's Draft tab (pages/auction.js, lib/auction.js), in its own file
