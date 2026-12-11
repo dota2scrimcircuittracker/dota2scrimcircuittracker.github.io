@@ -12,6 +12,11 @@ on:
     # Friday 04:00 UTC (9pm PDT) and 05:00 UTC (9pm PST); the other one of the pair is a
     # harmless extra run an hour off.
     - cron: "0 4,5 * * 5"
+    # Winter Mini nights (Thu Dec 10, Dec 17, Jan 7; games 6 PM Pacific): every half hour from
+    # 6:45 to 10:45 PM PST = Friday 02:45-06:45 UTC. All three nights are PST (UTC-8).
+    # Remove after Jan 7.
+    - cron: "45 2-6 * * 5"
+    - cron: "15 3-6 * * 5"
   workflow_dispatch:
     inputs:
       totals_per_run:
