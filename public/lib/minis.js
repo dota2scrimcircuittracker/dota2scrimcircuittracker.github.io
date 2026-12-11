@@ -14,9 +14,9 @@ export const MINIS = [
   { key: "winter25", hero: "Lich", name: "Winter Mini 2025", auction: 42, league: 17641, drafted: "2025-01-08", color: "#7fd1e8", dark: "#3f8fa6", light: "#2f7a90" },
   { key: "summer25", hero: "Axe", name: "Summer Mini 2025", auction: 55, league: 18540, drafted: "2025-08-20", color: "#f2c46d", dark: "#b0862f", light: "#8a6514" },
   { key: "spring26", hero: "Rubick", name: "Spring Mini 2026", auction: 63, league: 19553, drafted: "2026-04-15", color: "#8fe0a8", dark: "#4a9e64", light: "#2f7a48" },
-  // Being played (NEXT_MINI below): drafted Dec 8. league: null until AD2L tickets its games to a Dota
-  // league; the sync then finds them. hero: a stand-in until its games show the most-picked one.
-  { key: "winter26", hero: "Crystal Maiden", name: "Winter Mini 2026", auction: 71, league: null, drafted: "2026-12-08", color: "#9cc8ff", dark: "#4a78b0", light: "#2f5f99" },
+  // Being played (NEXT_MINI below): drafted Dec 8. AD2L tickets its games to the Season 48 league (20077);
+  // the sync tells them from S48 games by the drafted players on each side. hero: a stand-in until its games show the most-picked one.
+  { key: "winter26", hero: "Crystal Maiden", name: "Winter Mini 2026", auction: 71, league: 20077, drafted: "2026-12-08", color: "#9cc8ff", dark: "#4a78b0", light: "#2f5f99" },
 ];
 export const mini = (key) => MINIS.find((m) => m.key === key) ?? null;
 
