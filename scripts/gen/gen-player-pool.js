@@ -1,8 +1,9 @@
 // public/data/player-pool.json: the Winter Mini's confirmed players (captains and players) with their
 // main position, for player packs and the pack-cards panel. { updated, players: [{ account, pos, team, division }] }
 // Who: the sign-ups in whole batches (lib/minis.js confirmedSignups), plus any captain the admins
-// confirmed (NEXT_MINI.captains) who isn't among them. Position: their main position in this season's
-// Winter division games, else the role they rated highest on the sign-up (lowest number on a tie).
+// confirmed (NEXT_MINI.captains) who isn't among them. Position: their main position in this mini's own
+// games (public/data/<NEXT_MINI.key>.json, stand-in rows skipped), else in this season's Winter division
+// games, else the role they rated highest on the sign-up (lowest number on a tie).
 // team/division: their season team, else no team and the division they signed up from.
 // Also public/data/player-pool-games.json: the pool players' games from every league file (every
 // season and past mini), only their own rows and only what a card needs (parts/player-card.js
@@ -31,6 +32,9 @@ for (const div of WINTER.divisions) {
   }
 }
 
+// Main positions in this mini's games, once it has started.
+const miniPos = new Map([...mainPositions(read(`${NEXT_MINI.key}.json`)?.games ?? [])].map(([a, pos]) => [Number(a), pos]));
+
 const signups = (read("winter-mini-signups.json")?.players ?? []).filter((p) => !isRemovedAccount(p.account_id));
 if (!signups.length) { console.error("player-pool: no sign-ups, pool left as it was"); process.exit(1); }
 const { list } = confirmedSignups(signups, NEXT_MINI.batch);
@@ -39,13 +43,13 @@ const extra = (NEXT_MINI.captains ?? []).filter((id) => !list.some((p) => String
 const players = [], missing = [];
 for (const p of [...list, ...extra]) {
   const account = Number(p.account_id), s = season.get(account), signedPos = mainRoles(p.pos)[0] ?? null;
-  const pos = s?.pos ?? signedPos;
+  const pos = miniPos.get(account) ?? s?.pos ?? signedPos;
   if (!pos) { missing.push(account); continue; }
   players.push({ account, pos, team: s?.team ?? null, division: s?.division ?? p.division ?? null });
 }
 const out = `{"updated":${JSON.stringify(new Date().toISOString())},\n"players":[\n${players.map((p) => JSON.stringify(p)).join(",\n")}\n]}\n`;
 fs.writeFileSync(new URL("../../public/data/player-pool.json", import.meta.url), out);
-console.log(`player-pool: ${players.length} players (${list.length} confirmed sign-ups, ${extra.length} extra captains)${missing.length ? `; no position for ${missing.join(", ")}` : ""}`);
+console.log(`player-pool: ${players.length} players (${list.length} confirmed sign-ups, ${extra.length} extra captains, ${players.filter((p) => miniPos.has(p.account)).length} placed by their mini games)${missing.length ? `; no position for ${missing.join(", ")}` : ""}`);
 
 // Their games, across every league file with games in it.
 const inPool = new Set(players.map((p) => p.account));
