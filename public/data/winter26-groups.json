@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11T00:19:43.569Z",
+ "updated": "2026-12-11T04:43:26.497Z",
  "groups": [
   {
    "key": "A",
@@ -11,9 +11,9 @@
    ],
    "records": {
     "bm1149": "0-0",
-    "dank_smokah": "0-0",
+    "dank_smokah": "2-0",
     "chilidog": "0-0",
-    "angrysun": "0-0"
+    "angrysun": "0-2"
    }
   },
   {
@@ -25,10 +25,10 @@
     "moozy"
    ],
    "records": {
-    "fav": "0-0",
+    "fav": "2-0",
     "phoenixy": "0-0",
     "finley": "0-0",
-    "moozy": "0-0"
+    "moozy": "0-2"
    }
   },
   {
@@ -56,8 +56,8 @@
    ],
    "records": {
     "a1tron": "0-0",
-    "benzheming": "0-0",
-    "foreigner": "0-0",
+    "benzheming": "0-2",
+    "foreigner": "2-0",
     "rhino": "0-0"
    }
   },
@@ -71,8 +71,8 @@
    ],
    "records": {
     "prevost": "0-0",
-    "kii": "0-0",
-    "cloudy": "0-0",
+    "kii": "2-0",
+    "cloudy": "0-2",
     "rufio": "0-0"
    }
   },
@@ -111,15 +111,22 @@
    "group": "A",
    "n": 2,
    "round": 2,
-   "a": "Winner R1",
-   "b": "Winner R1"
+   "a": "bm1149",
+   "b": "dank_smokah"
   },
   {
    "group": "A",
    "n": 3,
    "round": 2,
-   "a": "Loser R1",
-   "b": "Loser R1"
+   "a": "angrysun",
+   "b": "chilidog"
+  },
+  {
+   "group": "A",
+   "n": 4,
+   "round": 3,
+   "a": "chilidog",
+   "b": "bm1149"
   },
   {
    "group": "B",
@@ -132,6 +139,27 @@
    "group": "B",
    "n": 1,
    "round": 1,
+   "a": "phoenixy",
+   "b": "finley"
+  },
+  {
+   "group": "B",
+   "n": 2,
+   "round": 2,
+   "a": "phoenixy",
+   "b": "moozy"
+  },
+  {
+   "group": "B",
+   "n": 3,
+   "round": 2,
+   "a": "fav",
+   "b": "finley"
+  },
+  {
+   "group": "B",
+   "n": 4,
+   "round": 3,
    "a": "phoenixy",
    "b": "finley"
   },
@@ -150,6 +178,20 @@
    "b": "merktality"
   },
   {
+   "group": "C",
+   "n": 2,
+   "round": 2,
+   "a": "sleepiest",
+   "b": "spike"
+  },
+  {
+   "group": "C",
+   "n": 3,
+   "round": 2,
+   "a": "merktality",
+   "b": "wolf"
+  },
+  {
    "group": "D",
    "n": 0,
    "round": 1,
@@ -162,6 +204,27 @@
    "round": 1,
    "a": "benzheming",
    "b": "foreigner"
+  },
+  {
+   "group": "D",
+   "n": 2,
+   "round": 2,
+   "a": "a1tron",
+   "b": "foreigner"
+  },
+  {
+   "group": "D",
+   "n": 3,
+   "round": 2,
+   "a": "benzheming",
+   "b": "rhino"
+  },
+  {
+   "group": "D",
+   "n": 4,
+   "round": 3,
+   "a": "a1tron",
+   "b": "rhino"
   },
   {
    "group": "E",
@@ -178,6 +241,27 @@
    "b": "cloudy"
   },
   {
+   "group": "E",
+   "n": 2,
+   "round": 2,
+   "a": "prevost",
+   "b": "kii"
+  },
+  {
+   "group": "E",
+   "n": 3,
+   "round": 2,
+   "a": "rufio",
+   "b": "cloudy"
+  },
+  {
+   "group": "E",
+   "n": 4,
+   "round": 3,
+   "a": "prevost",
+   "b": "rufio"
+  },
+  {
    "group": "F",
    "n": 0,
    "round": 1,
@@ -190,6 +274,20 @@
    "round": 1,
    "a": "kyle",
    "b": "pitchblack"
+  },
+  {
+   "group": "F",
+   "n": 2,
+   "round": 2,
+   "a": "furious",
+   "b": "pitchblack"
+  },
+  {
+   "group": "F",
+   "n": 3,
+   "round": 2,
+   "a": "ipa",
+   "b": "kyle"
   }
  ]
 }
