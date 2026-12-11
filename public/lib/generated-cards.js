@@ -24,10 +24,13 @@ export function slideCards(cards, fill = ["common", "rare"]) {
   return out;
 }
 
+// Never on a generated card. Enso Ink's signature writes "ENSO" over the player's name (Fav, 2026-12-10).
+export const NOT_GENERATED = new Set(["autograph:enso-ink-sig"]);
+
 // The catalog items a generated card can wear: ones players can get (not drops:false one-offs).
 export const generatable = (catalog, personal = []) => {
   const personalKeys = new Set(personal.map((i) => i.key));
-  return catalog.filter((i) => i.drops !== false && !personalKeys.has(i.key));
+  return catalog.filter((i) => i.drops !== false && !personalKeys.has(i.key) && !NOT_GENERATED.has(i.key));
 };
 
 // A number from a string, the same every time (FNV-1a).
