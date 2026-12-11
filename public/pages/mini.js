@@ -11,6 +11,7 @@ import { app, esc, fmt, setTitle, sortableTable, SOURCES, playerTabs, wirePlayer
 import { MINIS, NEXT_MINI, miniShort, confirmedSignups } from "../lib/minis.js";
 import { isRemovedAccount } from "../lib/removed-accounts.js";
 import { info } from "../lib/glossary.js";
+import { rankLabel } from "../lib/tiers.js";
 import { scout, budgetCurve, budgetFor, estimateBudgets, readRoom, ROLES, ROLE_NAMES, SLOTS, FORM } from "../lib/mini-draft.js";
 import {
   money, signed, meter, posCells, tierTag, roleTag, scoutLink, getPlan, toggleList, setMaxBid, onChange, startRoom, currentRoom, roomSource,
@@ -33,6 +34,8 @@ function priceRank(e) {
 }
 const getJson = async (f) => { const r = await fetch(`data/${f}`, { cache: "no-cache" }); return r.ok ? r.json() : null; };
 const ordinal = (n) => `${n}${[, "st", "nd", "rd"][n % 100 >> 3 ^ 1 && n % 10] || "th"}`;
+// A medal label ("Ancient 3"), or a dash.
+const medal = (rt) => esc(rankLabel(rt) ?? "—");
 const edgeCls = (v) => (v > 3 ? "up" : v < -3 ? "down" : "");
 const TABS = [["scouting", "Scouting"], ["captains", "Captains"], ["plan", "My plan"], ["room", "War room"], ["practice", "Practice"], ["overview", "How it works"]];
 const until = (t, now = Date.now()) => {
@@ -52,7 +55,9 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
   const players = new Map(list.map((p) => {
     const id = String(p.account_id), hist = history?.players?.[id] ?? [], sc = scoutData?.players?.[id] ?? { leagues: [], captained: [] };
     const s = scout({ ...p, account_id: id, name: p.name ?? `Player ${id}` }, sc.leagues, hist);
-    return [id, { ...s, hist, leagues: sc.leagues, captained: sc.captained, pubs: pubData?.players?.[id] ?? null, pubDays: pubData?.days ?? 60, budgetSet: p.budget ?? null, willing: p.named || (mini.captains ?? []).includes(id) ? 3 : /^yes/i.test(p.captain ?? "") ? 2 : /^maybe/i.test(p.captain ?? "") ? 1 : 0 }];
+    // Medal: OpenDota's now (mini-pubs.json), else the newest AD2L roster's (mini-scout.json).
+    const rank_tier = pubData?.players?.[id]?.rank_tier ?? sc.rank_tier ?? null;
+    return [id, { ...s, rank_tier, hist, leagues: sc.leagues, captained: sc.captained, pubs: pubData?.players?.[id] ?? null, pubDays: pubData?.days ?? 60, budgetSet: p.budget ?? null, willing: p.named || (mini.captains ?? []).includes(id) ? 3 : /^yes/i.test(p.captain ?? "") ? 2 : /^maybe/i.test(p.captain ?? "") ? 1 : 0 }];
   }));
   const curve = budgetCurve(past?.captains ?? []);
   const avgBudget = past?.captains?.length ? Math.round(past.captains.reduce((t, c) => t + c.budget, 0) / past.captains.length) : 500;
@@ -117,6 +122,7 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
     sortableTable(box, [
       ["name", "Player", (v, r) => `<span class="mr-prow"><span class="mr-cell-name">${r.star === 2 ? `<i class="mr-star" title="Target">★</i>` : r.star === 0 ? `<i class="mr-x" title="Avoid">✕</i>` : ""}${scoutLink(r)}${r.isCap ? ` <span class="mr-cap" title="Captain">C</span>` : ""}${r.sold ? ` <span class="mr-sold">sold</span>` : ""}</span><span class="mr-lg">${r.lg ? `${tierTag(r.lg.tier)}<span>${esc(r.lg.season)} ${esc(r.lg.division)}${r.lg.games ? ` · ${r.lg.wins}–${r.lg.games - r.lg.wins}` : ""}</span>` : "No league games"}</span></span>`, "l"],
       ["mmr", "MMR", (v) => `<b>${fmt(v)}</b>`, "", "gold", "mr_mmr"],
+      ["rank_tier", "Rank", (v) => (v ? medal(v) : `<span class="mr-muted">—</span>`), "l"],
       ["bonus", "Form", (v, r) => (r.formWeight ? `<span class="${edgeCls(v)}">${signed(v)}</span>` : `<span class="mr-muted">—</span>`), "", null, "mr_form"],
       ["eff", "Eff. MMR", fmt, "", null, "mr_eff"],
       ["role", "Plays", (v, r) => posCells(r), "l", null, "mr_plays"],
@@ -138,9 +144,9 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
     const read = readRoom(currentRoom(), players), src = roomSource();
     const card = (t) => {
       const p = players.get(t.account_id);
-      return `<article class="mr-capcard"><header><div>${p ? scoutLink(p) : `<b>${esc(t.name)}</b>`}<small>${fmt(t.mmr)} MMR${p?.main?.length ? ` · plays ${p.main.map((r) => `Pos ${r}`).join("/")}` : ""}${p && p.leagues[0] ? ` · ${esc(p.leagues[0].season)} ${esc(p.leagues[0].division)} ${tierTag(p.leagues[0].tier)}` : ""}</small></div>
+      return `<article class="mr-capcard"><header><div>${p ? scoutLink(p) : `<b>${esc(t.name)}</b>`}<small>${fmt(t.mmr)} MMR${p?.rank_tier ? ` · ${medal(p.rank_tier)}` : ""}${p?.main?.length ? ` · plays ${p.main.map((r) => `Pos ${r}`).join("/")}` : ""}${p && p.leagues[0] ? ` · ${esc(p.leagues[0].season)} ${esc(p.leagues[0].division)} ${tierTag(p.leagues[0].tier)}` : ""}</small></div>
         <div class="mr-capmoney"><b>${money(t.purse)}</b><small>${src === "guess" ? (guessCaptains.find((g) => g.account_id === t.account_id)?.set ? "draft money" : `est. budget${info("mr_budget")}`) : t.left ? `left · ${t.left} to buy` : "done"}</small></div></header>${src === "guess" ? `<span class="mr-meter budget" title="Budget against the biggest"><i style="width:${((t.purse / Math.max(1, ...read.teams.map((x) => x.purse))) * 100).toFixed(1)}%"></i></span>` : meter(t.purse, (t.buys ?? []).reduce((x, b) => x + (b.price ?? 0), 0))}
-        ${src !== "guess" ? `<div class="mr-capstate">${t.buys.length ? `<ol>${t.buys.map((b) => `<li>${scoutLink(b)}<span>${money(b.price)}</span></li>`).join("")}</ol>` : ""}${t.left ? `<p class="mr-muted">Can bid up to ${money(t.maxBid)}, ${money(t.safeMax)} keeping enough for the rest · needs ${t.open.map((r) => roleTag(r)).join(" ") || "anyone"}</p>` : ""}</div>` : ""}
+        ${src !== "guess" ? `<div class="mr-capstate">${t.buys.length ? `<ol>${t.buys.map((b) => `<li>${scoutLink(b)}${players.get(String(b.account_id))?.rank_tier ? ` <small class="mr-muted">${medal(players.get(String(b.account_id)).rank_tier)}</small>` : ""}<span>${money(b.price)}</span></li>`).join("")}</ol>` : ""}${t.left ? `<p class="mr-muted">Can bid up to ${money(t.maxBid)}, ${money(t.safeMax)} keeping enough for the rest · needs ${t.open.map((r) => roleTag(r)).join(" ") || "anyone"}</p>` : ""}</div>` : ""}
         ${capHistory(p)}</article>`;
     };
     // Once every team has a named captain (the sheet's Captains tab), nobody else is in the running.
@@ -210,6 +216,7 @@ export async function renderMini(mini = NEXT_MINI, now = Date.now()) {
     return `<header class="mr-dlg-head"><div><small>${p.willing === 3 ? "Captain · " : p.willing === 2 ? "Wants to captain · " : p.willing === 1 ? "Might captain · " : ""}${p.leagues[0] ? `${esc(p.leagues[0].season)} ${esc(p.leagues[0].division)}` : "No league games"}</small><h3>${esc(p.name)}</h3></div><button type="button" class="mr-dlg-x" data-close aria-label="Close">✕</button></header>
       <div class="mr-dlg-stats">
         <div><small>MMR</small><b>${fmt(p.mmr)}</b></div>
+        <div><small>Rank</small><b>${medal(p.rank_tier)}</b></div>
         <div><small>League form</small><b class="${edgeCls(p.bonus)}">${p.formWeight ? signed(p.bonus) : "—"}</b></div>
         <div><small>Effective</small><b>${fmt(p.eff)}</b></div>
         <div><small>${sold ? "Sold for" : "Should go for"}</small><b>${sold ? money(sold.price) : m ? `~${money(m.price)}` : "—"}</b></div>

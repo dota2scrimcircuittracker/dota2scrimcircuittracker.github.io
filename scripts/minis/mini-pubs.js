@@ -1,6 +1,7 @@
 // public/data/mini-pubs.json: each Winter Mini sign-up's recent pubs from OpenDota, summed up by
 // lib/mini-pubs.js pubSummary (games, wins, the positions they play, their heroes, the last 10 games).
-// One OpenDota call per sign-up (80 or so: about a minute and a half at the free limit).
+// Two OpenDota calls per sign-up (matches, then the profile for their medal: rank_tier), about
+// two seconds a player at the free limit.
 // A private profile (OpenDota sees no games) shows as { n: 0 }. A failed call keeps last run's entry;
 // if every call fails, the file is left alone (exit 1).
 //   node scripts/minis/mini-pubs.js [days]       (default 60)
@@ -41,6 +42,10 @@ for (const s of signups) {
   try {
     const rows = await opendota(`/players/${id}/matches?date=${DAYS}${project}`);
     out[id] = pubSummary(rows, (h) => names.get(h));
+    // Their medal now (OpenDota rank_tier, 11 Herald 1 … 80 Immortal). A failed call just leaves it off.
+    const prof = await opendota(`/players/${id}`).catch(() => null);
+    if (prof?.rank_tier) out[id].rank_tier = prof.rank_tier;
+    else if (prev[id]?.rank_tier) out[id].rank_tier = prev[id].rank_tier;
   } catch (e) { failed++; if (prev[id]) out[id] = prev[id]; console.warn(`${id}: ${e.message}${prev[id] ? " (kept last run's)" : ""}`); }
   if (++i % 20 === 0) console.log(`  ${i}/${signups.length}`);
 }

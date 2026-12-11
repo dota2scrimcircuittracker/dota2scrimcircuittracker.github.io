@@ -4,6 +4,8 @@
 //              tier list (lib/tiers.js, against that division's field), games, wins, the position they
 //              played most and their most-played heroes.
 //   captained: each past mini they captained, with how they spent their budget (lib/auction.js readDraft).
+//   rank_tier: their medal on the newest AD2L roster that has one (league or past mini), for when
+//              OpenDota has none (mini-pubs.json rank_tier comes first).
 // Runs in sync.yml after the sign-ups (scripts/sync/mini-signups.js), so new sign-ups are scouted.
 //   node scripts/minis/mini-scout.js
 // { updated, players: { <account id>: { leagues: [...], captained: [...] } } }, one player per line.
@@ -73,8 +75,21 @@ for (const m of MINIS) {
   }
 }
 
+// Medal from rosters: the newest file wins (`updated`), across this season, last season and past minis.
+const rankAt = new Map();
+for (const key of [...leagues.map((l) => l.key), ...MINIS.map((m) => m.key)]) {
+  const d = read(`${key}.json`);
+  for (const t of d?.teams ?? []) for (const p of t.players ?? []) {
+    const id = String(p.account_id);
+    if (!players[id] || !p.rank_tier) continue;
+    const prev = rankAt.get(id);
+    if (!prev || (d.updated ?? "") > prev.at) rankAt.set(id, { rt: p.rank_tier, at: d.updated ?? "" });
+  }
+}
+for (const [id, r] of rankAt) players[id].rank_tier = r.rt;
+
 for (const p of Object.values(players)) p.leagues.sort((a, b) => a.age - b.age || b.games - a.games);
 const body = Object.entries(players).map(([id, p]) => `${JSON.stringify(id)}:${JSON.stringify(p)}`).join(",\n");
 fs.writeFileSync(new URL("mini-scout.json", dir), `{"updated":${JSON.stringify(new Date().toISOString())},\n"players":{\n${body}\n}}\n`);
 const n = Object.values(players);
-console.log(`mini-scout.json: ${n.length} sign-ups, ${n.filter((p) => p.leagues.some((l) => l.age === 0)).length} played this season, ${n.filter((p) => p.leagues.some((l) => l.rating != null)).length} rated in a league, ${n.filter((p) => p.captained.length).length} captained a mini`);
+console.log(`mini-scout.json: ${n.length} sign-ups, ${n.filter((p) => p.leagues.some((l) => l.age === 0)).length} played this season, ${n.filter((p) => p.leagues.some((l) => l.rating != null)).length} rated in a league, ${n.filter((p) => p.captained.length).length} captained a mini, ${n.filter((p) => p.rank_tier).length} with a roster medal`);
