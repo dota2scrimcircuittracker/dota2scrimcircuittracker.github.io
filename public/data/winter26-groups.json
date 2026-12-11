@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11T05:04:30.623Z",
+ "updated": "2026-12-11T19:24:01.505Z",
  "groups": [
   {
    "key": "A",
@@ -10,9 +10,9 @@
     "angrysun"
    ],
    "records": {
-    "bm1149": "0-0",
+    "bm1149": "2-1",
     "dank_smokah": "2-0",
-    "chilidog": "0-0",
+    "chilidog": "1-2",
     "angrysun": "0-2"
    }
   },
@@ -26,8 +26,8 @@
    ],
    "records": {
     "fav": "2-0",
-    "phoenixy": "0-0",
-    "finley": "0-0",
+    "phoenixy": "2-1",
+    "finley": "1-2",
     "moozy": "0-2"
    }
   },
@@ -40,9 +40,9 @@
     "wolf"
    ],
    "records": {
-    "sleepiest": "0-0",
+    "sleepiest": "2-1",
     "spike": "2-0",
-    "merktality": "0-0",
+    "merktality": "1-2",
     "wolf": "0-2"
    }
   },
@@ -55,10 +55,10 @@
     "rhino"
    ],
    "records": {
-    "a1tron": "0-0",
+    "a1tron": "2-1",
     "benzheming": "0-2",
     "foreigner": "2-0",
-    "rhino": "0-0"
+    "rhino": "1-2"
    }
   },
   {
@@ -70,10 +70,10 @@
     "rufio"
    ],
    "records": {
-    "prevost": "0-0",
+    "prevost": "2-1",
     "kii": "2-0",
     "cloudy": "0-2",
-    "rufio": "0-0"
+    "rufio": "1-2"
    }
   },
   {
@@ -85,10 +85,10 @@
     "furious"
    ],
    "records": {
-    "ipa": "0-0",
+    "ipa": "2-1",
     "kyle": "0-2",
     "pitchblack": "2-0",
-    "furious": "0-0"
+    "furious": "1-2"
    }
   }
  ],
