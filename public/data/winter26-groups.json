@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-10T17:22:46.308Z",
+ "updated": "2026-12-11T00:19:43.569Z",
  "groups": [
   {
    "key": "A",
@@ -106,6 +106,20 @@
    "round": 1,
    "a": "dank_smokah",
    "b": "chilidog"
+  },
+  {
+   "group": "A",
+   "n": 2,
+   "round": 2,
+   "a": "Winner R1",
+   "b": "Winner R1"
+  },
+  {
+   "group": "A",
+   "n": 3,
+   "round": 2,
+   "a": "Loser R1",
+   "b": "Loser R1"
   },
   {
    "group": "B",
