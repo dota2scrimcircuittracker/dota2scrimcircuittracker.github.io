@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11T04:43:26.497Z",
+ "updated": "2026-12-11T05:04:30.623Z",
  "groups": [
   {
    "key": "A",
@@ -41,9 +41,9 @@
    ],
    "records": {
     "sleepiest": "0-0",
-    "spike": "0-0",
+    "spike": "2-0",
     "merktality": "0-0",
-    "wolf": "0-0"
+    "wolf": "0-2"
    }
   },
   {
@@ -86,8 +86,8 @@
    ],
    "records": {
     "ipa": "0-0",
-    "kyle": "0-0",
-    "pitchblack": "0-0",
+    "kyle": "0-2",
+    "pitchblack": "2-0",
     "furious": "0-0"
    }
   }
@@ -192,6 +192,13 @@
    "b": "wolf"
   },
   {
+   "group": "C",
+   "n": 4,
+   "round": 3,
+   "a": "merktality",
+   "b": "sleepiest"
+  },
+  {
    "group": "D",
    "n": 0,
    "round": 1,
@@ -288,6 +295,13 @@
    "round": 2,
    "a": "ipa",
    "b": "kyle"
+  },
+  {
+   "group": "F",
+   "n": 4,
+   "round": 3,
+   "a": "furious",
+   "b": "ipa"
   }
  ]
 }
