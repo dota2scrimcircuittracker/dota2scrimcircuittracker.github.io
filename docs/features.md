@@ -1111,8 +1111,10 @@ What is live before then (`parts/pack-cards.js`, on your own profile beside each
   mini lineups on or off together (off, the Worker refuses both; pulls are still saved).
   Each pack card names the mini team its player was drafted to ("Team Fav"), from the league file.
 - **Winter Mini Fantasy** (`#/winter26/fantasy`, `parts/mini-fantasy.js`; rules `lib/mini-fantasy.js`, scores
-  `lib/mini-fantasy-score.js`). Tabs: Lineup, Your cards (the collection above), Leaderboard (`?tab=cards`,
-  `?tab=board`). One lineup per mini night (`NEXT_MINI.nights`), picks lock at the 9 PM US Eastern
+  `lib/mini-fantasy-score.js`). Tabs: Lineup, Your cards (the collection above), Player points, Leaderboard (`?tab=cards`,
+  `?tab=points`, `?tab=board`). Player points: every mini player's night before any lineup, scored at their
+  main position (best 2 games = game points) × draft value = base points, no card bonus or captain ×2.
+  Sortable, with Group (A-F, `<mini>-groups.json`) and Pos filters and a night picker. One lineup per mini night (`NEXT_MINI.nights`), picks lock at the 9 PM US Eastern
   start. The league Fantasy display case and deck, and the deck is every player you've pulled: your
   built card, else a default (`fantasyCards`: their rarest pulled card, its best found main, the two
   biggest subs you've rolled at any rarity), drawn at that rarity with the card's bonuses on its back; a bonus stat the slot's position doesn't

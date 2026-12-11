@@ -6,20 +6,22 @@
 //   card's bonuses into the lineup. Below: every night's lineups once it locks, with scores.
 // - Your cards: your collection and the card builder (parts/player-packs.js mountPlayerCollection).
 // - Leaderboard: the mini's standings and each night's.
-import { esc, SOURCES } from "../core.js";
+import { esc, SOURCES, sortableTable } from "../core.js";
+import { teamFor } from "../lib/mini-schedule.js";
 import { NEXT_MINI } from "../lib/minis.js";
 import { COLLECTION_API } from "../lib/cosmetics.js";
 import { METRICS } from "../lib/tiers.js";
 import { statsFor } from "../lib/card-bonus.js";
 import { GAMES_COUNTED } from "../lib/fantasy.js";
 import { MINI_SLOTS, miniNights, openNight } from "../lib/mini-fantasy.js";
-import { scoreMiniEntry, miniBoard } from "../lib/mini-fantasy-score.js";
+import { scoreMiniEntry, miniBoard, nightGames } from "../lib/mini-fantasy-score.js";
+import { pickPoints } from "../lib/fantasy.js";
 import { fantasyCards } from "../lib/player-collection.js";
 import { loadPackView, paintCards, backBonus, bonusLine, RARITY_COLOR, mountPlayerCollection, openPlayerBuild } from "./player-packs.js";
-import { PAINT_FILTER, fitDesignCards } from "./player-card.js";
+import { PAINT_FILTER, fitDesignCards, mainPositions } from "./player-card.js";
 
 const POS_SHORT = { 1: "Carry", 2: "Mid", 3: "Offlane", 4: "Soft support", 5: "Hard support" };
-const TABS = [["lineup", "Lineup"], ["cards", "Your cards"], ["board", "Leaderboard"]];
+const TABS = [["lineup", "Lineup"], ["cards", "Your cards"], ["points", "Player points"], ["board", "Leaderboard"]];
 const label = (r) => r[0].toUpperCase() + r.slice(1);
 const statName = (s) => METRICS[s]?.label ?? s;
 const at = (ms) => new Date(ms).toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -68,6 +70,7 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
   const builds = fantasyCards(v.pool?.players, inv?.cards ?? [], inv?.builds ?? {});
   const open = openNight(nights, now);
 
+  if (tab === "points") { mountPointsTab(body, league, matches, nights, now, v); return; }
   if (tab === "board") { body.innerHTML = boardHtml(entries, nights, matches, now, nameOfEntry, account, list == null && !local, v.mults); return; }
 
   // ---- Lineup ----
@@ -314,4 +317,68 @@ function boardHtml(entries, nights, matches, now, nameOfEntry, me, failed, mults
   return `<section class="ft-board-wrap"><h2>Winter Mini leaderboard</h2><div class="table-wrap"><table class="ft-table ft-board"><thead><tr><th>#</th><th>Name</th><th class="num">Nights</th><th class="num">Fantasy points</th></tr></thead><tbody>
     ${board.map((r, i) => row(r, i, r.points, `<td class="num">${r.nights.length}</td>`)).join("")}</tbody></table></div></section>
     <section class="ft-board-wrap"><h2>Each night</h2>${nightBoards}</section>`;
+}
+
+// Player points: what every Winter Mini player scored on a night before any lineup touches it. Each is
+// scored at their main position (the pool's, as the decks sort them), best GAMES_COUNTED games added (raw),
+// then x their draft value (base). No card bonus, no captain x2: what a pick at their own position starts from.
+function pointsRows(league, matches, night, v) {
+  const games = nightGames(matches, night);
+  if (!games.length) return [];
+  const played = mainPositions(matches);
+  return (league?.teams ?? []).flatMap((t) => (t.players ?? []).map((p) => ({ account: Number(p.account_id), name: p.name, team: t.name }))).flatMap((p) => {
+    const pos = v.players.get(p.account)?.pos ?? played.get(p.account);
+    if (!pos) return [];
+    const r = pickPoints(p.account, pos, games, matches);
+    if (!r.games.length) return [];
+    const mult = v.mults?.get(p.account) ?? 1;
+    return [{ ...p, pos, raw: r.points, mult, base: Math.round(r.points * mult * 10) / 10, games: r.games }];
+  }).sort((a, b) => b.base - a.base || a.name.localeCompare(b.name));
+}
+
+// Filters and sort kept while the tab is redrawn: group key ("" = every group) and position (0 = every position).
+const pointsView = { group: "", pos: 0, key: "base", dir: "desc" };
+async function mountPointsTab(body, league, matches, nights, now, v) {
+  const started = nights.filter((n) => n.lock <= now || nightGames(matches, n).length);
+  if (!league) { body.innerHTML = `<div class="panel empty">Couldn't load the Winter Mini's games.</div>`; return; }
+  if (!started.length) { body.innerHTML = `<div class="panel empty"><strong>No games yet</strong>Players' points show once the first night's games are played.</div>`; return; }
+  // The mini's groups (public/data/<mini>-groups.json), each as its teams' names in the league file.
+  const g = await getJson(`data/${NEXT_MINI.key}-groups.json`);
+  if (!body.isConnected) return;
+  const groups = (g?.groups ?? []).map((x) => ({ key: x.key, teams: new Set(x.teams.map((n) => teamFor(n, league.teams)?.name).filter(Boolean)) })).filter((x) => x.teams.size);
+  const f1 = (x) => x.toFixed(1);
+  const game = (g) => `<span class="mf-pg${g.counted ? "" : " mf-pg-drop"}" title="${esc(at(g.time * 1000))}${g.counted ? "" : ": not counted, only the best " + GAMES_COUNTED + " games score"}${g.sub ? ` · ${esc(g.sub.name)} stood in` : ""}">${f1(g.score)}</span>`;
+  const columns = [
+    ["name", "Player", (x, r) => esc(x || v.nameOf(r.account)), "l", null, false],
+    ["team", "Team", esc, "l", null, false],
+    ["group", "Group", (x) => esc(x ?? "-"), "", null, false],
+    ["pos", "Pos", null, "", null, false],
+    ["top", "Games", (x, r) => r.games.map(game).join(" "), "mf-pgs", null, false],
+    ["raw", "Game points", f1, "", null, false],
+    ["mult", "Draft value", (x) => `×${x.toFixed(2)}`, "", null, false],
+    ["base", "Base points", (x) => `<b>${f1(x)}</b>`, "", null, false],
+  ].filter((c) => groups.length || c[0] !== "group");
+  let idx = started.length - 1;
+  const seg = (attr, k, label, on) => `<button type="button" class="seg${on ? " on" : ""}" data-${attr}="${k}" aria-pressed="${on}">${esc(label)}</button>`;
+  const draw = () => {
+    const night = started[idx];
+    const groupOf = (team) => groups.find((x) => x.teams.has(team))?.key ?? null;
+    const all = pointsRows(league, matches, night, v).map((r) => ({ ...r, group: groupOf(r.team), top: Math.max(...r.games.map((x) => x.score)) }));
+    const rows = all.filter((r) => (!pointsView.group || r.group === pointsView.group) && (!pointsView.pos || r.pos === pointsView.pos));
+    body.innerHTML = `<div class="mf-filters">
+        ${started.length > 1 ? `<label class="mf-night">Night <select>${started.map((n, i) => `<option value="${i}"${i === idx ? " selected" : ""}>${esc(nightName(n))}</option>`).join("")}</select></label>` : ""}
+        ${groups.length ? `<div class="tier-vs mf-group" role="group" aria-label="Group"><span class="tier-vs-l">Group</span>${seg("group", "", "All", !pointsView.group)}${groups.map((x) => seg("group", x.key, x.key, pointsView.group === x.key)).join("")}</div>` : ""}
+        <div class="tier-vs mf-pos" role="group" aria-label="Position"><span class="tier-vs-l">Pos</span>${seg("pos", 0, "All", !pointsView.pos)}${MINI_SLOTS.map((p) => seg("pos", p, String(p), pointsView.pos === p)).join("")}</div>
+      </div>
+      <h2>${esc(nightName(night))}</h2>
+      ${!all.length ? `<div class="panel empty"><strong>No games yet</strong>No Winter Mini player has a recorded game this night.</div>`
+        : rows.length ? `<div class="mf-points"></div>` : `<div class="panel empty">No players match these filters.</div>`}
+      ${all.length ? `<p class="ft-note">Each player is scored at their main position. Game points are their best ${GAMES_COUNTED} games that night added. Base points are game points × their draft value. They're what a pick at the player's own position scores before the card bonus and the captain's ×2. A game a player sat out is scored on the stand-in who took their place. Click a column to sort.</p>` : ""}`;
+    const t = body.querySelector(".mf-points");
+    if (t) sortableTable(t, columns, rows, pointsView.key, { dir: pointsView.dir, onSort: (k, d) => { pointsView.key = k; pointsView.dir = d; } });
+    body.querySelector(".mf-night select")?.addEventListener("change", (e) => { idx = Number(e.target.value); draw(); });
+    body.querySelectorAll("[data-group]").forEach((b) => (b.onclick = () => { pointsView.group = b.dataset.group; draw(); }));
+    body.querySelectorAll("[data-pos]").forEach((b) => (b.onclick = () => { pointsView.pos = Number(b.dataset.pos); draw(); }));
+  };
+  draw();
 }
