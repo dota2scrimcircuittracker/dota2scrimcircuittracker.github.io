@@ -480,6 +480,11 @@ export async function listFreeAgents() {
   const snap = await getDocs(query(freeAgents, orderBy("updatedAt", "desc"), limit(MAX_MATCHES)));
   return snap.docs.map((d) => ({ ...d.data(), updatedAt: d.data().updatedAt?.toDate?.() ?? null }));
 }
+// One account's listing, or null.
+export async function getFreeAgent(account) {
+  const d = await getDoc(doc(freeAgents, String(account)));
+  return d.exists() ? { ...d.data(), updatedAt: d.data().updatedAt?.toDate?.() ?? null } : null;
+}
 // l: a listing that passed listingProblem.
 export async function saveFreeAgent(l) {
   const account = await steamSigned();

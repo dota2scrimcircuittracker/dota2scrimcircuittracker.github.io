@@ -979,6 +979,8 @@ import("./lib/cup-notice.js").then((m) => m.initCupNotice({
   here,
   go: (h) => { history.pushState(null, "", addressOf(h)); window.dispatchEvent(new HashChangeEvent("hashchange")); },
 })).catch((e) => console.warn("cup notice unavailable", e));
+// Free agents: a card asking them to set or update their status on their profile.
+import("./parts/free-agent-status.js").then((m) => m.initFreeAgentCard()).catch((e) => console.warn("free agent card unavailable", e));
 // Winter player packs: a one-time "coming soon" / "packs are here" notice (waits for the Cup notice).
 import("./lib/winter-notice.js").then((m) => m.initWinterNotice({
   go: (h) => { history.pushState(null, "", addressOf(h)); window.dispatchEvent(new HashChangeEvent("hashchange")); },

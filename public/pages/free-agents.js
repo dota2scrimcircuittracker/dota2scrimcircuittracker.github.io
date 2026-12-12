@@ -4,6 +4,7 @@
 // come from data/free-agent-season.json. Logic: lib/free-agents.js. Loaded on demand.
 import { esc, app, pageHead, portrait, teamLink, playerHref, SOURCES, DIVISIONS, ALL_DIVS } from "../core.js";
 import { loading, errorBox } from "../parts/lanes.js";
+import { loadFreeAgentStyles } from "../parts/free-agent-status.js";
 import { info } from "../lib/glossary.js";
 import { rankLabel } from "../lib/tiers.js";
 import { steamAccount, steamLoginUrl, listFreeAgents, saveFreeAgent, deleteFreeAgent } from "../lib/store.js";
@@ -13,12 +14,6 @@ import {
 } from "../lib/free-agents.js";
 
 const FILTER_KEY = "fa-filters";
-const loadStyles = () => {
-  if (document.querySelector("link[data-fa-css]")) return;
-  const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href: "free-agents.css" });
-  link.dataset.faCss = "";
-  document.head.append(link);
-};
 let seasonReady = null;
 const loadSeason = () => (seasonReady ??= fetch("data/free-agent-season.json", { cache: "no-cache" })
   .then((r) => (r.ok ? r.json() : { players: {} })).catch(() => ({ players: {} })));
@@ -136,7 +131,7 @@ function formHtml(mine, last, divs) {
 // demo: { account, listings } in place of the sign-in and the database, for checking the page
 // in a browser without either (call it from the console).
 export async function renderFreeAgents(src, demo = null) {
-  loadStyles();
+  loadFreeAgentStyles();
   app.innerHTML = loading(src.kicker, "Free agents");
   let account, listings, seasonFile, loadErr = null;
   try {
@@ -234,6 +229,14 @@ export async function renderFreeAgents(src, demo = null) {
     formWrap.querySelector("input[name=name]").focus();
     formWrap.scrollIntoView({ block: "start", behavior: "smooth" });
   };
+  // ?post=<status>: from a status picked on your profile. Opens the form on it, once.
+  const want = new URLSearchParams(location.search).get("post");
+  if (want) {
+    const u = new URL(location.href);
+    u.searchParams.delete("post");
+    history.replaceState(history.state, "", u);
+    if (account != null && !loadErr && statusOf(want)) { openForm(); formWrap.querySelector(`[name=status][value="${want}"]`).click(); }
+  }
   app.querySelector("#fa-you-wrap").addEventListener("click", (e) => {
     const act = e.target.closest("[data-act]")?.dataset.act;
     if (act === "edit") openForm();

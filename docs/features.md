@@ -883,7 +883,18 @@ and up to 3 stats they scored 60+ on (gold chips). Filters: status (with counts)
 division, search (names, teams, heroes, notes); sort by newest, tier rating or team finish.
 Anyone can read; posting takes a Steam sign-in and writes `free_agents/<account>`, so nobody can
 list someone else. Edit, Still looking (moves it to the top) or Remove. Listings not updated in
-30 days drop off. The season file is made by hand when a season ends
+30 days drop off.
+
+**Status on profiles** (`parts/free-agent-status.js`): a current listing's status, positions and age
+show under the name on the player's profile, linked to the board. On your own profile a box asks
+about it. Signed in, on no S48 roster and not listed: "Are you looking for a team?" with the four
+statuses (opens the listing form on the one you pick) or **Not looking** (asks again in 30 days).
+Listed: your status, one tap to change it (to or from a stack opens the form), Edit listing, and
+Found a team (takes the listing down). After 14 days without an update it asks "Is your status still
+right?", and says so once the listing is hidden at 30. On other pages the same players get a corner
+card pointing at their profile, at most once a week per browser, never over the tour or another notice.
+
+The season file is made by hand when a season ends
 (`node scripts/gen/gen-free-agent-season.js`, ticketed games only) and stays as "last season"
 through the next one.
 

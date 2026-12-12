@@ -24,6 +24,7 @@ import { mountProfileCollection, mountProfileFeed } from '../parts/collection.js
 import { mountProfileAchievements } from '../parts/achievements.js';
 import { mountProfileTickets } from '../parts/profile-tickets.js';
 import { mountGiftPanel } from '../parts/pack-gifts.js';
+import { mountFreeAgentStatus } from '../parts/free-agent-status.js';
 import { plusSlot, startPlusLevels } from "../lib/hero-levels.js";
 
 // ---------- Player page ----------
@@ -208,6 +209,7 @@ export async function renderPlayer(src, key) {
   app.querySelectorAll("[data-scope-href]").forEach((b) => (b.onclick = () => navigate(b.dataset.scopeHref)));
   const inGameName=h.games[0]?.p.inGameName??roster?.inGameName??s.name;
   if(/^\d+$/.test(key)) mountProfileCollection(app,{account:Number(key),name:inGameName,matches,team:roster?.team?.name??s.team,tier:tierOf}).catch(()=>{});
+  if(/^\d+$/.test(key)) mountFreeAgentStatus(app,key).catch((e)=>console.warn("free agent status",e));
   if(/^\d+$/.test(key)) mountProfileTickets(app,key).catch(()=>{});
   if(/^\d+$/.test(key)) mountProfileFeed(app.querySelector(".profile-feed-box"),key).catch(()=>{});
   if(/^\d+$/.test(key)) mountProfileAchievements(app.querySelector(".profile-ach-box"),key).catch(()=>{});

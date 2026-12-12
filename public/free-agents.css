@@ -116,3 +116,15 @@ html.light .fa-chip-stat b { color: #8a600e; }
 .fa-field input:not([type=radio]), .fa-field textarea, #fa-q { box-sizing: border-box; width: 100%; min-height: 36px; padding: 7px 10px; border: 1px solid var(--seam-2); border-radius: 0; background: var(--ink); color: var(--bone); font: inherit; font-size: 16px; }
 .fa-field select, .fa-select select { min-height: 36px; padding: 6px 8px; border: 1px solid var(--seam-2); border-radius: 0; background: var(--ink); color: var(--bone); font: inherit; font-size: 15px; }
 .fa-field input:focus-visible, .fa-field textarea:focus-visible, #fa-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Status on profiles (parts/free-agent-status.js) */
+.pp-row .pp-fa { flex-basis: 100%; margin: -6px 0 14px; font-size: 13px; color: var(--dust); }
+.pp-fa a { color: var(--fa); font-weight: 700; margin-right: 6px; }
+.fa-ask { display: grid; gap: 10px; margin: 14px 0 4px; padding: 14px 18px; background: var(--stone); border: 1px solid var(--seam); }
+.fa-ask-due { border-color: var(--accent); }
+.fa-ask-text { font-size: 14px; color: var(--dust); }
+.fa-ask-text b { display: block; font-size: 16px; color: var(--bone); margin-bottom: 2px; }
+.fa-ask-pick, .fa-ask-acts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.fa-ask-acts { gap: 10px 16px; }
+.fa-ask-msg { margin: 0; color: var(--warn); font-size: 13px; }
+.fa-ask-msg:empty { display: none; }

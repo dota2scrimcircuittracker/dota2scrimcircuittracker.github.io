@@ -72,6 +72,19 @@ export function listingProblem(l, divs) {
 
 export const isStale = (l, now = Date.now()) => !l.updatedAt || +l.updatedAt < now - STALE_DAYS * 864e5;
 
+// Asking a player about their status (parts/free-agent-status.js): a listing this old is worth
+// confirming, and "Not looking" keeps it quiet this long.
+export const DUE_DAYS = 14;
+export const ASK_AGAIN_DAYS = 30;
+// What to ask: "new" (no listing, on no roster), "due" or "hidden" (a listing going or gone
+// stale), "listed" (a current one, nothing to ask), or null. onRoster: null when not known.
+export function statusPrompt({ listing, onRoster, quietUntil = 0 }, now = Date.now()) {
+  if (listing) return isStale(listing, now) ? "hidden" : +listing.updatedAt < now - DUE_DAYS * 864e5 ? "due" : "listed";
+  return onRoster === false && quietUntil <= now ? "new" : null;
+}
+// A stack's positions are the ones it needs, so changing to or from one takes the whole form.
+export const canSwitch = (from, to) => from !== "stack" && to !== "stack";
+
 // What the board shows: fresh listings narrowed by the filters, sorted.
 // f: { status, pos, div, q, sort: "recent" | "rating" | "place" }. season: the season file's players.
 export function boardRows(listings, season = {}, f = {}, now = Date.now()) {

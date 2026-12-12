@@ -13,6 +13,7 @@ import { pubSection, allTimeSection } from "./ranks.js";
 import { mountProfileCollection, mountProfileFeed } from "./collection.js";
 import { mountProfileTickets } from "./profile-tickets.js";
 import { mountGiftPanel } from "./pack-gifts.js";
+import { mountFreeAgentStatus } from "./free-agent-status.js";
 
 const HERO_NAMES = Object.fromEntries(HERO_META.map(([id, name]) => [id, name]));
 
@@ -52,6 +53,7 @@ export async function renderScoutedPlayer(src, key) {
     </section>` : `<p class="table-note keep">OpenDota didn't answer, so there's no match history to show right now. Try again in a minute.</p>`}
     <section class="scouted-feed"><h2>Feed</h2><div class="profile-feed-box"></div></section>`;
   mountProfileCollection(app, { account: Number(key), name, matches: [], team: null, tier: null }).catch(() => {});
+  mountFreeAgentStatus(app, key).catch((e) => console.warn("free agent status", e));
   mountProfileTickets(app, key).catch(() => {});
   mountProfileFeed(app.querySelector(".profile-feed-box"), key).catch(() => {});
   mountGiftPanel(app, key, name).catch(() => {});
