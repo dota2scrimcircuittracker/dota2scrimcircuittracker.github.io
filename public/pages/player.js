@@ -1,5 +1,5 @@
 // Player page.
-import { playerHistory, hasDetails, draftSlotRecord, playerLeaderboard } from "../lib/stats.js";
+import { playerHistory, hasDetails, draftSlotRecord, compareLines } from "../lib/stats.js";
 import { tierList, gameRatings, rankLabel, playerTier } from "../lib/tiers.js";
 import { otherLeagueGames } from "../parts/combined.js";
 import { byPlayer } from "../lib/timeline.js";
@@ -212,7 +212,11 @@ export async function renderPlayer(src, key) {
   wireWardMaps(app);
   wireDeathMaps(app);
   wireTowerMaps(app);
-  wireCompare(src, key, playerLeaderboard(detailed), new Map([...tl.tiers.flatMap(({ tier, players }) => players.map((p) => ({ ...p, tier }))), ...tl.unranked].map((p) => [p.key, p])), { matches: detailed, cuts: laneCuts_ });
+  // No games in this league (All leagues view): Compare lines up their games elsewhere.
+  const cmp = compareLines(detailed, mine.filter(hasDetails), key);
+  const cmpTiers = new Map([...tl.tiers.flatMap(({ tier, players }) => players.map((p) => ({ ...p, tier }))), ...tl.unranked].map((p) => [p.key, p]));
+  if (cmp.elsewhere && allTier) cmpTiers.set(key, allTier);
+  wireCompare(src, key, cmp.players, cmpTiers, { matches: detailed, own: cmp.elsewhere ? mine.filter(hasDetails) : null, cuts: laneCuts_ }, cmp.elsewhere);
   // Overall places fill in once every league has loaded (still this player's page?).
   if (src.ad2l) Promise.all([overallStats(src), overallHeroes(src)]).then(([os, oh]) => {
     const box = (id) => { const el = document.getElementById(id); return el?.dataset.key === key ? el : null; };

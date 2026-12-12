@@ -153,6 +153,15 @@ function perGameOf(played, field) {
   return g.length ? g.reduce((s, p) => s + p[field], 0) / g.length : null;
 }
 
+// The Compare tab's lines: everyone in the league's games, plus `key`'s own line from all their
+// games (`theirs`) when they have none in this league. `elsewhere` says that line was used.
+export function compareLines(league, theirs, key) {
+  const players = playerLeaderboard(league);
+  if (players.some((p) => p.key === key)) return { players, elsewhere: false };
+  const own = playerLeaderboard(theirs).find((p) => p.key === key);
+  return own ? { players: [...players, own], elsewhere: true } : { players, elsewhere: false };
+}
+
 export function playerLeaderboard(matches) {
   const rows = new Map();
   for (const m of matches) {

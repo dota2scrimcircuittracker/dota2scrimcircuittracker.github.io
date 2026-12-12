@@ -55,12 +55,14 @@ export function compareHtml(key) {
   return `<div id="cmp-box" data-key="${esc(key)}"></div>`;
 }
 
-// `play`: { matches (games with details), cuts (lane cut-offs) } for the sections drawn from
-// the games themselves (laning, minute by minute, wards, deaths).
-export function wireCompare(src, key, players, tier, play = null) {
+// `play`: { matches (games with details), own (the page's player's, when not those), cuts (lane cut-offs) } for the sections drawn from
+// the games themselves (laning, minute by minute, wards, deaths). `elsewhere`: the page's player has
+// no games in this league, so their column is their games in other leagues (lib/stats.js compareLines).
+export function wireCompare(src, key, players, tier, play = null, elsewhere = false) {
   const box = document.getElementById("cmp-box");
   if (!box || box.dataset.key !== key) return;
   const byKey = new Map(players.map((p) => [p.key, p]));
+  if (!byKey.has(key)) { box.innerHTML = `<div class="panel empty">No games with full stats to compare yet.</div>`; return; }
   // Picker options: "Name · Team", made unique when two players share both.
   const label = new Map(), seen = new Set();
   for (const p of [...players].sort((a, b) => a.name.localeCompare(b.name))) {
@@ -79,7 +81,7 @@ export function wireCompare(src, key, players, tier, play = null) {
   };
 
   const plays = new Map();
-  const exOf = (k) => (play ? plays.get(k) ?? plays.set(k, playOf(play.matches, k, play.cuts)).get(k) : null);
+  const exOf = (k) => (play ? plays.get(k) ?? plays.set(k, playOf((k === key && play.own) || play.matches, k, play.cuts)).get(k) : null);
   const draw = () => {
     const cols = [key, ...others].map((k) => ({ k, lb: byKey.get(k), tp: tier.get(k) ?? null, ex: exOf(k) }));
     const lead = cols.map(() => 0);
@@ -107,7 +109,7 @@ export function wireCompare(src, key, players, tier, play = null) {
     const body = SECTIONS.map(([t, rows]) => section(t, rows)).join("") + section("Laning", LANE_ROWS) + section("Tier stats, 0–100", statRows);
     const head = cols.map(({ k, lb, tp }, i) => `<th scope="col" class="cmp-p cmp-c${i + 1}">
         <div class="cmp-name">${i ? playerLink(src, lb) : `<b>${esc(lb.name)}</b>`}${i ? `<button type="button" class="cmp-x" data-drop="${esc(k)}" aria-label="Remove ${esc(lb.name)}" title="Remove">×</button>` : ""}</div>
-        <div class="cmp-team">${lb.team ? teamLink(src, lb.team) : "&nbsp;"}${lb.standin ? " · stand-in" : ""}</div>
+        <div class="cmp-team">${!lb.team ? "&nbsp;" : elsewhere && !i ? esc(lb.team) : teamLink(src, lb.team)}${lb.standin ? " · stand-in" : ""}</div>
         <div class="cmp-badge">${tp?.tier ? `<span class="rc-tier t-${tp.tier}">${tp.tier}</span>` : ""}${tp?.pos ? `<span>Pos ${tp.pos}</span>` : ""}<span>${lb.wins}–${lb.games - lb.wins}</span></div>
         <div class="cmp-heroes">${lb.hero_list.slice(0, 4).map((h) => portrait(h.hero, "cmp-hero")).join("")}</div>
         ${others.length && contested ? `<div class="cmp-lead" title="Rows where this player has the best number"><b>${lead[i]}</b> / ${contested} best</div>` : ""}</th>`).join("");
@@ -127,6 +129,7 @@ export function wireCompare(src, key, players, tier, play = null) {
         <datalist id="cmp-list">${[...label].filter(([, k]) => !others.includes(k)).map(([l]) => `<option value="${esc(l)}"></option>`).join("")}</datalist>
         ${others.length ? `<button type="button" class="cmp-clear">Clear all</button>` : `<span class="cmp-hint">Pick up to ${MAX_OTHERS} players to line up against ${esc(byKey.get(key).name)}.</span>`}
       </div>
+      ${elsewhere ? `<p class="muted">No ${esc(src.division)} games yet, so ${esc(byKey.get(key).name)}'s numbers come from their games in other leagues.</p>` : ""}
       ${chart}
       ${play ? overTimeHtml(cols) : ""}
       ${play ? wardsHtml(cols) + deathsHtml(cols) : ""}
