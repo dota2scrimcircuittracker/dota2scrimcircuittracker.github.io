@@ -197,6 +197,57 @@ const playerSchedCases = [
   ["team event: signed-out read", { auth: null, method: "get", path: EV_PATH, time: NOW }, "DENY"],
   ["team event: delete", { request: { auth: STEAM, method: "delete", path: EV_PATH, time: NOW }, resource: { data: tevent() } }, "ALLOW"],
 ];
+// Private teams: the team, its hours and its events. get is the stored team.
+const TM_PATH = "/databases/(default)/documents/scrimLeague/data/scrim_teams/1000000000005", ME = 173365627;
+const tm = (extra = {}) => ({ v: 1, name: "Next Up", div: "heroic", owner: ME, members: [ME, 200], names: { [ME]: "Me", 200: "Two" }, createdAt: NOW, updatedAt: NOW, ...extra });
+const TWO = { uid: "steam:200", token: { ...STEAM.token, steam: 200 } }, OUT = { uid: "steam:300", token: { ...STEAM.token, steam: 300 } };
+const tmReq = (method, auth, { path = TM_PATH, data, old, parent = tm(), limit } = {}) => ({
+  request: { auth, method, path, time: NOW, ...(data && { resource: { data } }), ...(limit && { query: { limit } }) },
+  ...(old && { resource: { data: old } }),
+  functionMocks: [mock("get", { data: parent })],
+});
+const TAV = `${TM_PATH}/availability/${ME}`, TEV = `${TM_PATH}/events/Sch3du1eEvt000000001`;
+const hours = (extra = {}) => ({ v: 1, account: ME, slots: "01".repeat(84), updatedAt: NOW, ...extra });
+const tev = (extra = {}) => ({ v: 1, title: "Practice", start: "2026-09-26T02:00:00Z", minutes: 120, account: ME, createdAt: NOW, ...extra });
+const left = tm({ members: [ME], names: { [ME]: "Me" } });
+const PT = 1000000000005;
+const teamCases = [
+  ["team: make", tmReq("create", STEAM, { data: tm() }), "ALLOW"],
+  ["team: make, anonymous", tmReq("create", { uid: "u1" }, { data: tm() }), "DENY"],
+  ["team: make for someone else", tmReq("create", OUT, { data: tm() }), "DENY"],
+  ["team: make without yourself on it", tmReq("create", STEAM, { data: tm({ members: [200], names: { 200: "Two" } }) }), "DENY"],
+  ["team: make, same player twice", tmReq("create", STEAM, { data: tm({ members: [ME, ME] }) }), "DENY"],
+  ["team: make with a roster team's id", tmReq("create", STEAM, { data: tm(), path: TM_PATH.replace("1000000000005", "15047") }), "DENY"],
+  ["team: make, extra field", tmReq("create", STEAM, { data: tm({ x: 1 }) }), "DENY"],
+  ["team: read, maker", tmReq("get", STEAM, { old: tm() }), "ALLOW"],
+  ["team: read, player on it", tmReq("get", TWO, { old: tm() }), "ALLOW"],
+  ["team: read, anyone else", tmReq("get", OUT, { old: tm() }), "DENY"],
+  ["team: read, signed out", tmReq("get", null, { old: tm() }), "DENY"],
+  ["team: list, player on it", tmReq("list", TWO, { old: tm(), limit: 50 }), "ALLOW"],
+  ["team: list, anyone else", tmReq("list", OUT, { old: tm(), limit: 50 }), "DENY"],
+  ["team: maker renames and drops a player", tmReq("update", STEAM, { old: tm(), data: { ...left, name: "New" } }), "ALLOW"],
+  ["team: maker changes division", tmReq("update", STEAM, { old: tm(), data: tm({ div: "ad2l" }) }), "DENY"],
+  ["team: maker hands it over", tmReq("update", STEAM, { old: tm(), data: tm({ owner: 200 }) }), "DENY"],
+  ["team: player leaves", tmReq("update", TWO, { old: tm(), data: left }), "ALLOW"],
+  ["team: player renames it", tmReq("update", TWO, { old: tm(), data: tm({ name: "Mine" }) }), "DENY"],
+  ["team: player adds someone", tmReq("update", TWO, { old: tm(), data: tm({ members: [ME, 200, 300], names: { [ME]: "Me", 200: "Two", 300: "X" } }) }), "DENY"],
+  ["team: outsider adds themself", tmReq("update", OUT, { old: tm(), data: tm({ members: [ME, 200, 300], names: { [ME]: "Me", 200: "Two", 300: "X" } }) }), "DENY"],
+  ["team: maker deletes", tmReq("delete", STEAM, { old: tm() }), "ALLOW"],
+  ["team: player deletes", tmReq("delete", TWO, { old: tm() }), "DENY"],
+  ["team hours: save own", tmReq("create", STEAM, { path: TAV, data: hours() }), "ALLOW"],
+  ["team hours: save someone else's", tmReq("create", TWO, { path: TAV, data: hours() }), "DENY"],
+  ["team hours: outsider", tmReq("create", OUT, { path: TAV.replace(String(ME), "300"), data: hours({ account: 300 }) }), "DENY"],
+  ["team hours: list, player", tmReq("list", TWO, { path: TAV, old: hours(), limit: 50 }), "ALLOW"],
+  ["team hours: list, outsider", tmReq("list", OUT, { path: TAV, old: hours(), limit: 50 }), "DENY"],
+  ["team hours: maker removes a player's", tmReq("delete", STEAM, { path: TAV.replace(String(ME), "200"), old: hours({ account: 200 }) }), "ALLOW"],
+  ["team hours: player removes the maker's", tmReq("delete", TWO, { path: TAV, old: hours() }), "DENY"],
+  ["team event: add", tmReq("create", STEAM, { path: TEV, data: tev() }), "ALLOW"],
+  ["team event: outsider adds", tmReq("create", OUT, { path: TEV, data: tev({ account: 300 }) }), "DENY"],
+  ["team event: outsider lists", tmReq("list", OUT, { path: TEV, old: tev(), limit: 500 }), "DENY"],
+  ["team event: player deletes", tmReq("delete", TWO, { path: TEV, old: tev() }), "ALLOW"],
+  ["sched request: as your private team", { request: sreqReq(sreq({ team: PT, div: "heroic" })), functionMocks: [mock("get", { data: tm() })] }, "ALLOW"],
+  ["sched request: as someone else's private team", { request: sreqReq(sreq({ team: PT, div: "heroic", account: 300 }), OUT), functionMocks: [mock("get", { data: tm() })] }, "DENY"],
+];
 const schedCases = [
   ["sched request: valid", sreqReq(sreq()), "ALLOW"],
   ["sched request: signed out", sreqReq(sreq(), null), "DENY"],
@@ -436,6 +487,7 @@ const cases = [
   ["prediction: heroic with a fixture id", { ...predReq(pred({ league: "heroic", series_id: FIX_ID })), path: SCRIM_PRED_PATH }, "DENY"],
   ...feedbackCases,
   ...schedCases,
+  ...teamCases,
   ...playerSchedCases,
 ];
 

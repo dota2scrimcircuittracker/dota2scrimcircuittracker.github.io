@@ -50,6 +50,8 @@ export function offerProblem(r, t, now = Date.now()) {
   if (!isOpen(r, now)) return "This request is closed.";
   if (same(posterOf(r), t)) return "That's your own request.";
   if (!r.open_to.includes(t.div)) return "Not open to your division.";
+  // The fixture it becomes can't have the same name on both sides (rules).
+  if (fixtureName(r.team_name).toLowerCase() === fixtureName(t.name).toLowerCase()) return "Their team has the same name as yours.";
   return null;
 }
 

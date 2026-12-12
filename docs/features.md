@@ -851,6 +851,17 @@ fixture, so it shows under Upcoming scrims. The asking team can cancel an
 open request. Requests and answers drop off a day after their time. Roster membership is checked
 on the site, not in the rules: every write records the Steam account that made it.
 
+**Private teams** (`lib/private-teams.js`, `parts/team-editor.js`): for players who aren't on an AD2L
+roster yet. Anyone signed in makes a team (**+ New team**): a name, the division closest to its
+level, and up to 10 players, found by name or added by friend ID or profile link (someone new to the
+site gets a typed name). It then shows under Acting for, next to their roster teams, for everyone on
+it, and does all a roster team does: asks for and answers scrims, player schedule, calendar. Its
+maker changes the name and players or deletes it (which closes its open requests and answers, and
+deletes its hours and events); anyone else on it can leave. The division is fixed once made. Five
+teams per maker. Only its players can read the team, its hours and its events, and only they can ask
+or answer as it: the rules enforce this (`scrim_teams` in `firebase/scrimleague.rules`). Other teams
+see just its name and division, with a "New team" tag instead of a team page link.
+
 Player schedule (the page's second tab, `?tab=players`, `lib/availability.js`): for the team you're
 acting for. You paint the hours you can usually play on a week grid (tap or drag, in your own time
 zone; saved as UTC hours, so after a clock change the grid shifts by an hour until re-saved). The

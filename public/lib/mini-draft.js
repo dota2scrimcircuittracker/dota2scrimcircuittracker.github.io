@@ -25,6 +25,8 @@
 //   (correlation 0.07, 90 repeat players). The one lean that held in three auctions out of three: a
 //   player who was on a team with one of the room's captains in a past mini went ~$15 dearer (50
 //   players). Too few to price on.
+import { accountOf } from "./steam-id.js";
+export { accountOf };
 
 // ---------- constants ----------
 
@@ -197,22 +199,6 @@ export function pickAuction(list, after = 0) {
 
 // The room's state from playerbase.fun's auction state (/api/auctions/<id>/state/). `signups`:
 // the sign-up list, to tie captains (named, with no account in the feed) to their account.
-// A Dota account id (32-bit, as a string) from whatever a feed holds: "133622220", 133622220, a
-// 64-bit SteamID ("76561198093887948"), "[U:1:133622220]", or a dotabuff / opendota / stratz /
-// steamcommunity link. "" when there's none.
-const STEAM64 = 76561197960265728n;
-export function accountOf(v) {
-  if (v == null || v === "") return "";
-  const s = String(v).trim();
-  const u = s.match(/\[?U:1:(\d+)\]?/i);
-  if (u) return u[1];
-  const link = s.match(/(?:players|player|profiles)\/(\d{3,20})/i);
-  const d = link ? link[1] : /^\d{1,20}$/.test(s) ? s : "";
-  if (!d) return "";
-  const n = BigInt(d);
-  return String(n >= STEAM64 ? n - STEAM64 : n);
-}
-
 // The account a lot is for. steam_id first (every playerbase auction so far uses it), then any other
 // attribute that looks like an account or profile link, then the description's links, then the
 // sign-up with the same name.

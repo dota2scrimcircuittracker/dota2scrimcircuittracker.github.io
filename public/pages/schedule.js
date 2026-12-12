@@ -1,12 +1,15 @@
 // Scrim scheduler (#/<league>/schedule, under Tools): teams ask for scrims, others answer, the asking team
-// confirms one, and confirmed scrims list as upcoming. Acting for a team takes a Steam sign-in on that team's AD2L roster. Loaded on demand.
+// confirms one, and confirmed scrims list as upcoming. Acting for a team takes a Steam sign-in on that team's AD2L roster,
+// or on a private team (parts/team-editor.js) for players who aren't on a roster yet. Loaded on demand.
 // Player schedule (?tab=players): your weekly availability, when your team is free, and the
 // team's calendar, for the teams whose roster has you.
 import { esc, app, pageHead, teamLink, SOURCES, DIVISIONS, ALL_DIVS, divLite, playerTabs, wirePlayerTabs } from "../core.js";
 import { loading, errorBox } from "../parts/lanes.js";
 import { SCHEDULE_TABS, pageTabs } from "../lib/pagetabs.js";
-import { steamAccount, steamLoginUrl, listFixtures, listScrimRequests, listScrimOffers, postScrimRequest, cancelScrimRequest, offerScrim, withdrawScrimOffer, confirmScrim, listAvailability, saveAvailability, listTeamEvents, addTeamEvent, deleteTeamEvent } from "../lib/store.js";
+import { steamAccount, steamLoginUrl, listFixtures, listScrimRequests, listScrimOffers, postScrimRequest, cancelScrimRequest, offerScrim, withdrawScrimOffer, confirmScrim, listAvailability, saveAvailability, listTeamEvents, addTeamEvent, deleteTeamEvent, listPrivateTeams, createPrivateTeam, updatePrivateTeam, leavePrivateTeam, deletePrivateTeam } from "../lib/store.js";
 import { rosterTeams, requestProblem, offerProblem, openRequests, myRequests, myOffers, upcomingScrims, fixtureName, NOTE_MAX } from "../lib/scheduler.js";
+import { isPrivateTeam, MAX_OWNED } from "../lib/private-teams.js";
+import { openTeamEditor } from "../parts/team-editor.js";
 import { zoneOffset, localGrid, fromGrid, overlap, bestHours, eventProblem, teamCalendar, EVENT_MINUTES, EVENT_TITLE_MAX } from "../lib/availability.js";
 
 const TEAM_KEY = "scrim-acting-team";
@@ -16,7 +19,8 @@ const localInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).to
 const fromInput = (v) => (v ? new Date(v) : null);
 const whenLabel = (d) => d.toLocaleString(undefined, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const divTag = (k) => `<span class="sch-div">${esc(DIVISIONS[k]?.short ?? k)}</span>`;
-const team = (div, id, name) => (SOURCES[div] ? teamLink(SOURCES[div], name, id) : esc(name));
+// A private team has no page: its name and a tag instead of a link.
+const team = (div, id, name) => (isPrivateTeam(id) ? `${esc(name)} <span class="sch-div sch-new" title="Not on an AD2L roster yet">New team</span>` : SOURCES[div] ? teamLink(SOURCES[div], name, id) : esc(name));
 const boOptions = (sel) => [1, 2, 3].map((n) => `<option value="${n}" ${n === sel ? "selected" : ""}>Best of ${n}</option>`).join("");
 
 function savedTeam(teams) {
@@ -27,31 +31,39 @@ function savedTeam(teams) {
 
 export async function renderSchedule(src) {
   app.innerHTML = loading(src.kicker, "Schedule");
-  let account, requests, offers, fixtures, leagues;
+  let account, requests, offers, fixtures, leagues, privates;
   try {
-    [account, requests, offers, fixtures, leagues] = await Promise.all([
+    [account, requests, offers, fixtures, leagues, privates] = await Promise.all([
       steamAccount(), listScrimRequests(), listScrimOffers(), listFixtures().catch(() => []),
       Promise.all(ALL_DIVS.map(async (key) => ({ key, data: await divLite(key).catch(() => null) }))),
+      listPrivateTeams().catch((e) => { console.warn(e); return null; }),
     ]);
   } catch (e) { app.innerHTML = `${pageHead(src.kicker, "Schedule")}${errorBox(e)}`; return; }
   const now = Date.now();
-  const teams = rosterTeams(account, leagues);
+  const teams = [...rosterTeams(account, leagues), ...(privates ?? []).sort((a, b) => a.name.localeCompare(b.name))];
   const me = savedTeam(teams);
   // Your team's schedule: only fetched for a team whose roster has you.
   let avail = null, events = null;
   if (me) [avail, events] = await Promise.all([listAvailability(me).catch((e) => { console.warn(e); return null; }), listTeamEvents(me).catch((e) => { console.warn(e); return null; })]);
-  const roster = leagues.find((l) => l.key === me?.div)?.data?.teams.find((t) => t.id === me.id)?.players ?? [];
+  const roster = me?.private ? me.players : leagues.find((l) => l.key === me?.div)?.data?.teams.find((t) => t.id === me.id)?.players ?? [];
   const mineReq = myRequests(requests, offers, teams, now);
   const mineOff = myOffers(requests, offers, teams, now);
   // Everyone else's open requests, less the ones your teams have answered (under Your answers).
   const others = openRequests(requests, now).filter((r) => !mineReq.some((m) => m.id === r.id) && !mineOff.some((o) => o.request === r.id));
   const upcoming = upcomingScrims(fixtures, now);
 
+  const owns = me?.private && Number(me.owner) === Number(account);
+  const label = (t) => `${t.name} (${DIVISIONS[t.div].short}${t.private ? ", new team" : ""})`;
+  const acting = !teams.length ? "" : teams.length === 1 ? `<span>Acting for ${team(me.div, me.id, me.name)} ${divTag(me.div)}</span>`
+    : `<label>Acting for <select id="sch-team">${teams.map((t) => `<option value="${t.div}:${t.id}" ${t === me ? "selected" : ""}>${esc(label(t))}</option>`).join("")}</select></label>`;
   const who = account == null
-    ? `<div class="notice">Anyone on an AD2L roster can ask for or answer a scrim for their team. <a href="${esc(steamLoginUrl())}">Sign in with Steam</a> to start.</div>`
-    : !teams.length ? `<div class="notice">Your Steam account isn't on an AD2L roster, so you can't ask for or answer scrims for a team. You can still see what's open.</div>`
-    : teams.length === 1 ? `<p class="sch-acting">Acting for ${team(me.div, me.id, me.name)} ${divTag(me.div)}</p>`
-    : `<label class="sch-acting">Acting for <select id="sch-team">${teams.map((t) => `<option value="${t.div}:${t.id}" ${t === me ? "selected" : ""}>${esc(t.name)} (${esc(DIVISIONS[t.div].short)})</option>`).join("")}</select></label>`;
+    ? `<div class="notice">Ask for or answer scrims for your AD2L team, or for a new team you put together here. <a href="${esc(steamLoginUrl())}">Sign in with Steam</a> to start.</div>`
+    : `${teams.length ? "" : `<div class="notice">Your Steam account isn't on an AD2L roster. Make a team and pick its players to ask for scrims and see when everyone's free.</div>`}
+      <div class="sch-acting">${acting}
+        ${me?.private ? `<button type="button" class="linkish" data-team-act="${owns ? "edit" : "leave"}">${owns ? "Edit team" : "Leave team"}</button>` : ""}
+        <button type="button" class="${teams.length ? "linkish" : "primary"}" data-team-act="new">+ New team</button></div>
+      ${privates ? "" : `<div class="notice err">Couldn't load the teams you've made or been added to.</div>`}
+      <div id="sch-editor"></div>`;
 
   const head = (r) => `<div class="sch-head">${team(r.div, r.team, r.team_name)} ${divTag(r.div)}</div>
     <div class="fx-meta"><b>${esc(whenLabel(r.start))}</b> · Bo${r.best_of} · open to ${r.open_to.map((k) => esc(DIVISIONS[k]?.short ?? k)).join(", ")}</div>
@@ -105,7 +117,7 @@ export async function renderSchedule(src) {
   const start = new Date(now + 864e5);
   start.setMinutes(0, 0, 0);
   const postHtml = me ? `<details class="fx-add" ${mineReq.length ? "" : "open"}>
-    <summary>+ Ask for a scrim as ${esc(me.name)}</summary>
+    <summary>+ Ask for a scrim as ${esc(me.name)}</summary>${me.private ? `<p class="muted">Everyone sees the team's name and division on a request. Its players stay private.</p>` : ""}
     <form id="sch-form" class="fx-form">
       <label>Starts (your time)<input name="start" type="datetime-local" required value="${localInput(start)}"></label>
       <label>Format<select name="bo">${boOptions(2)}</select></label>
@@ -123,8 +135,8 @@ export async function renderSchedule(src) {
   const off = zoneOffset();
   const ps = me ? playerSchedule({ me, account, roster, avail, events, requests, off, now }) : null;
   const playersHtml = account == null
-    ? `<p class="muted">Sign in with Steam to set when you can play and see your team's schedule.</p>`
-    : !me ? `<p class="muted">The player schedule is for players on an AD2L roster.</p>` : ps.html;
+    ? `<p class="muted">Sign in with Steam to set when you can play and see when your team is free.</p>`
+    : !me ? `<p class="muted">Make a team above to see when everyone on it is free.</p>` : ps.html;
   const tabs = playerTabs(pageTabs(SCHEDULE_TABS, src, [["scrims", scrimsHtml], ["players", playersHtml]]), { store: "scheduleTab", label: "Schedule sections" });
   app.innerHTML = `${pageHead(src.kicker, "Schedule", "Times show in your time zone.", tabs.bar)}
     ${who}
@@ -143,6 +155,33 @@ export async function renderSchedule(src) {
   });
 
   if (ps) ps.wire(run, say);
+
+  // Make, edit or leave a private team.
+  const actAs = (t) => { try { localStorage.setItem(TEAM_KEY, `${t.div}:${t.id}`); } catch { /* not remembered */ } };
+  const edit = (t) => openTeamEditor(app.querySelector("#sch-editor"), {
+    account, team: t, div: me?.div ?? (ALL_DIVS.includes(src.key) ? src.key : ALL_DIVS[0]),
+    save: async (d) => {
+      if (t) await updatePrivateTeam(t, d);
+      else actAs({ div: d.div, id: await createPrivateTeam(d) });
+      renderSchedule(src);
+    },
+    remove: async () => {
+      // Nobody could confirm or cancel these once the team is gone.
+      for (const r of mineReq) if (r.div === t.div && r.team === t.id) await cancelScrimRequest(r.id);
+      for (const o of mineOff) if (o.state === "waiting" && o.div === t.div && o.team === t.id) await withdrawScrimOffer(o.id);
+      await deletePrivateTeam(t);
+      renderSchedule(src);
+    },
+  });
+  app.querySelector(".sch-acting")?.addEventListener("click", (e) => {
+    const act = e.target.closest("[data-team-act]")?.dataset.teamAct;
+    if (act === "new") {
+      if ((privates ?? []).filter((t) => Number(t.owner) === Number(account)).length >= MAX_OWNED) { say("err", `You can make ${MAX_OWNED} teams. Delete one first.`); return; }
+      edit(null);
+    }
+    if (act === "edit") edit(me);
+    if (act === "leave" && confirm(`Leave ${me.name}? Only its maker can add you back.`)) run(() => leavePrivateTeam(me), "Couldn't leave it");
+  });
 
   app.querySelector("#sch-form")?.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -218,7 +257,7 @@ function playerSchedule({ me, account, roster, avail, events, requests, off, now
         <button type="submit" class="primary">Add</button>
       </form></details>`;
 
-  const html = `<p class="muted">Only players on the ${esc(me.name)} roster see this.</p>
+  const html = `<p class="muted">Only players on ${me.private ? esc(me.name) : `the ${esc(me.name)} roster`} see this.${me.private ? " Each of them signs in with Steam on this page to fill in their own hours." : ""}</p>
     <section class="sch-section"><h2>Your availability</h2>${mineHtml}</section>
     <section class="sch-section"><h2>When ${esc(me.name)} is free</h2>${teamHtml}</section>
     <section class="sch-section"><h2>Team calendar</h2>${calHtml}</section>`;
@@ -270,7 +309,7 @@ function playerSchedule({ me, account, roster, avail, events, requests, off, now
     });
     app.querySelector(".av-cal")?.addEventListener("click", (e) => {
       const b = e.target.closest("[data-act=del-event]");
-      if (b && confirm("Delete this event?")) run(() => deleteTeamEvent(b.closest("li").dataset.ev), "Couldn't delete it");
+      if (b && confirm("Delete this event?")) run(() => deleteTeamEvent(me, b.closest("li").dataset.ev), "Couldn't delete it");
     });
   }
   return { html, wire };

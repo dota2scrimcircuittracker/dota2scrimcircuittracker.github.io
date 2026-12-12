@@ -11,6 +11,7 @@ import { FIREBASE_CONFIG } from "../firebase-config.js";
 import { matchId } from "./stats.js";
 import { parseDuration } from "./validate.js";
 import { DIVISIONS, collectionOf } from "./divisions.js";
+import { isPrivateTeam, newTeamId, teamDoc, teamFromDoc } from "./private-teams.js";
 
 const app = initializeApp(FIREBASE_CONFIG, "scrim-league");
 const auth = getAuth(app);
@@ -400,31 +401,75 @@ export async function confirmScrim(req, offer, names) {
 // and the team's events. Steam session only; the site shows them to the team's roster.
 const availability = collection(fantasyDb, "scrimLeague", "data", "player_availability");
 const teamEvents = collection(fantasyDb, "scrimLeague", "data", "team_events");
+const privateTeams = collection(fantasyDb, "scrimLeague", "data", "scrim_teams");
 const ofTeam = (c, team) => query(c, where("div", "==", team.div), where("team", "==", team.id), limit(MAX_MATCHES));
+
+// A private team's are under the team itself, where the rules let only its players in.
+const ofPrivate = (team, name) => collection(privateTeams, String(team.id), name);
 
 export async function listAvailability(team) {
   await steamSigned();
-  return (await getDocs(ofTeam(availability, team))).docs.map((d) => ({ id: d.id, ...d.data() }));
+  return (await getDocs(isPrivateTeam(team.id) ? query(ofPrivate(team, "availability"), limit(50)) : ofTeam(availability, team))).docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 export async function saveAvailability(team, slots) {
   const account = await steamSigned();
+  if (isPrivateTeam(team.id)) return setDoc(doc(ofPrivate(team, "availability"), String(account)), { v: 1, account, slots, updatedAt: serverTimestamp() });
   await setDoc(doc(availability, `${team.div}_${team.id}_${account}`), {
     v: 1, div: team.div, team: team.id, account, slots, updatedAt: serverTimestamp(),
   });
 }
 export async function listTeamEvents(team) {
   await steamSigned();
+  if (isPrivateTeam(team.id)) return (await getDocs(query(ofPrivate(team, "events"), limit(MAX_MATCHES)))).docs.map((d) => ({ ...dated(d), div: team.div, team: team.id }));
   return (await getDocs(ofTeam(teamEvents, team))).docs.map(dated);
 }
 export async function addTeamEvent(team, { title, start, minutes }) {
   const account = await steamSigned();
-  await setDoc(doc(teamEvents), {
-    v: 1, div: team.div, team: team.id, title: title.trim(), start: Timestamp.fromDate(start), minutes, account, createdAt: serverTimestamp(),
-  });
+  const ev = { v: 1, title: title.trim(), start: Timestamp.fromDate(start), minutes, account, createdAt: serverTimestamp() };
+  if (isPrivateTeam(team.id)) return setDoc(doc(ofPrivate(team, "events")), ev);
+  await setDoc(doc(teamEvents), { ...ev, div: team.div, team: team.id });
 }
-export async function deleteTeamEvent(id) {
+export async function deleteTeamEvent(team, id) {
   await steamSigned();
-  await deleteDoc(doc(teamEvents, id));
+  await deleteDoc(doc(isPrivateTeam(team.id) ? ofPrivate(team, "events") : teamEvents, id));
+}
+
+// ---------- private teams ----------
+// Teams a player makes for the schedule (lib/private-teams.js). Only the players on one can read
+// it; its maker edits or deletes it, anyone else on it can leave.
+export async function listPrivateTeams() {
+  const account = await steamAccount();
+  if (account == null) return [];
+  const snap = await getDocs(query(privateTeams, where("members", "array-contains", account), limit(50)));
+  return snap.docs.map((d) => teamFromDoc(d.id, d.data()));
+}
+// t: { name, div, players } that passed teamProblem. Returns the new team's id.
+export async function createPrivateTeam(t) {
+  const owner = await steamSigned();
+  const id = newTeamId();
+  await setDoc(doc(privateTeams, String(id)), { ...teamDoc({ ...t, owner }), createdAt: serverTimestamp(), updatedAt: serverTimestamp() });
+  return id;
+}
+// Change the name or the players. A player taken off loses their saved hours too.
+export async function updatePrivateTeam(team, { name, players }) {
+  await steamSigned();
+  const d = teamDoc({ ...team, name, players });
+  const b = writeBatch(fantasyDb);
+  b.update(doc(privateTeams, String(team.id)), { name: d.name, members: d.members, names: d.names, updatedAt: serverTimestamp() });
+  for (const p of team.players) if (!d.members.includes(Number(p.account_id))) b.delete(doc(ofPrivate(team, "availability"), String(p.account_id)));
+  await b.commit();
+}
+export async function leavePrivateTeam(team) {
+  const account = await steamSigned();
+  return updatePrivateTeam(team, { name: team.name, players: team.players.filter((p) => Number(p.account_id) !== account) });
+}
+// Delete the team with its hours and events. The page closes its open requests and answers first.
+export async function deletePrivateTeam(team) {
+  await steamSigned();
+  const b = writeBatch(fantasyDb);
+  for (const name of ["availability", "events"]) (await getDocs(query(ofPrivate(team, name), limit(240)))).docs.forEach((d) => b.delete(d.ref));
+  b.delete(doc(privateTeams, String(team.id)));
+  await b.commit();
 }
 
 // ---------- free agents ----------

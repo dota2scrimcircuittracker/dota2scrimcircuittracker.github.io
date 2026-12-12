@@ -5560,6 +5560,26 @@ dialog.pb-modal { width: min(1320px, 96vw); }
 /* The Claude account's tag in the Feed (parts/feed.js who). */
 .ai-tag{display:inline-block;padding:0 5px;border-radius:4px;font-size:.68em;font-weight:700;letter-spacing:.04em;vertical-align:.12em;color:#1b1206;background:#d9a066}
 /* Scrim scheduler (#/scrims/schedule, pages/schedule.js) */
+/* Private teams (parts/team-editor.js). */
+.sch-div.sch-new { color: var(--jade); border-color: var(--jade); }
+.tm-editor { margin: 0 0 18px; max-width: 680px; }
+.tm-editor h2, .tm-editor h3, .tm-editor p { margin: 0; }
+.tm-editor h2 { font: 800 22px/1.1 var(--display); letter-spacing: .03em; }
+.tm-editor h3 { font: 600 14px/1.2 var(--body); color: var(--bone); }
+.tm-editor small { color: var(--dust); font-size: 13px; font-weight: 400; }
+.tm-count { color: var(--dust); font-weight: 400; margin-left: 6px; }
+.tm-editor label { display: grid; gap: 6px; font-size: 14px; color: var(--bone); align-content: start; }
+.tm-editor input, .tm-editor select { box-sizing: border-box; width: 100%; min-height: 40px; padding: 8px 10px; background: var(--ink); color: var(--bone); border: 1px solid var(--seam-2); border-radius: 0; font: 16px var(--body); }
+.tm-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
+.tm-players, .tm-results ul { list-style: none; margin: 0; padding: 0; }
+.tm-players li, .tm-results li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--seam); }
+.tm-players li > span, .tm-results li > span { min-width: 0; overflow-wrap: anywhere; }
+.tm-results button[data-add], .tm-results button[data-add-new] { padding: 8px 14px; flex: none; }
+.tm-unknown { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
+.tm-unknown label { flex: 1 1 220px; }
+.tm-err { color: var(--ember); }
+.tm-err:empty, .tm-results:empty { display: none; }
+.tm-del { margin-left: auto; color: var(--ember); }
 .sch-section { margin-top: 28px; }
 .sch-section > h2 { font: 600 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dust); margin: 0 0 12px; }
 .sch-section > .sch-card + .sch-card { margin-top: 10px; }

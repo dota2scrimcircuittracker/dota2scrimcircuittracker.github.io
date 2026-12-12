@@ -309,6 +309,13 @@
     function schedDivs() {
       return ['ad2l', 'heroic', 'conqueror', 'warrior', 'challenger', 'voyager', 'explorer'];
     }
+    // A private team (below; ids from 1e12 up) is only ever spoken for by its own players.
+    function privateTeam(id) {
+      return get(/databases/$(database)/documents/scrimLeague/data/scrim_teams/$(string(id))).data;
+    }
+    function actsFor(team) {
+      return team < 1000000000000 || request.auth.token.steam in privateTeam(team).members;
+    }
     match /scrimLeague/data/scrim_requests/{reqId} {
       allow get: if true;
       allow list: if request.query.limit <= 500;
@@ -331,7 +338,8 @@
         && request.resource.data.note is string && request.resource.data.note.size() <= 140
         && request.resource.data.account == request.auth.token.steam
         && request.resource.data.status == 'open'
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && actsFor(request.resource.data.team);
       // Only an open request changes: cancelled, or confirmed on one of its answers (team and
       // time as that answer has them) together with the fixture it becomes (same batch).
       allow update: if steamUser()
@@ -369,6 +377,7 @@
         && request.resource.data.start < request.time + duration.value(60, 'd')
         && request.resource.data.account == request.auth.token.steam
         && request.resource.data.createdAt == request.time
+        && actsFor(request.resource.data.team)
         && get(/databases/$(database)/documents/scrimLeague/data/scrim_requests/$(request.resource.data.request)).data.status == 'open'
         && request.resource.data.div in get(/databases/$(database)/documents/scrimLeague/data/scrim_requests/$(request.resource.data.request)).data.open_to
         && !(get(/databases/$(database)/documents/scrimLeague/data/scrim_requests/$(request.resource.data.request)).data.div == request.resource.data.div
@@ -413,6 +422,74 @@
         && request.resource.data.account == request.auth.token.steam
         && request.resource.data.createdAt == request.time;
       allow delete: if steamUser() || (request.auth != null && request.auth.token.email == "jonahbyu@gmail.com");
+    }
+
+    // Private teams (lib/private-teams.js): made by a player for the schedule, readable only by the
+    // accounts in `members`. Its maker changes the name and players or deletes it; anyone else on
+    // it can only take themself off. Hours and events sit under the team, for the same accounts.
+    match /scrimLeague/data/scrim_teams/{teamId} {
+      function validTeam(d) {
+        return d.keys().hasOnly(['v', 'name', 'div', 'owner', 'members', 'names', 'createdAt', 'updatedAt'])
+          && d.keys().size() == 8
+          && d.v == 1
+          && d.name is string && d.name.size() >= 2 && d.name.size() <= 40
+          && d.div in schedDivs()
+          && d.members is list && d.members.size() >= 1 && d.members.size() <= 10
+          && d.members.toSet().size() == d.members.size()
+          && d.owner in d.members
+          && d.names is map && d.names.keys().size() == d.members.size()
+          && d.updatedAt == request.time;
+      }
+      function member() { return steamUser() && request.auth.token.steam in privateTeam(teamId).members; }
+      allow get: if steamUser() && request.auth.token.steam in resource.data.members;
+      allow list: if steamUser() && request.auth.token.steam in resource.data.members && request.query.limit <= 50;
+      allow create: if steamUser()
+        && teamId.matches('[1-9][0-9]{12,15}')
+        && validTeam(request.resource.data)
+        && request.resource.data.owner == request.auth.token.steam
+        && request.resource.data.createdAt == request.time;
+      allow update: if steamUser()
+        && validTeam(request.resource.data)
+        && ((resource.data.owner == request.auth.token.steam
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'members', 'names', 'updatedAt']))
+          || (request.auth.token.steam in resource.data.members
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['members', 'names', 'updatedAt'])
+            && request.resource.data.members == resource.data.members.removeAll([request.auth.token.steam])
+            && request.resource.data.names.diff(resource.data.names).affectedKeys().hasOnly([string(request.auth.token.steam)])));
+      allow delete: if steamUser() && resource.data.owner == request.auth.token.steam;
+
+      match /availability/{acct} {
+        allow get: if member();
+        allow list: if member() && request.query.limit <= 50;
+        allow create, update: if member()
+          && acct == string(request.auth.token.steam)
+          && request.resource.data.keys().hasOnly(['v', 'account', 'slots', 'updatedAt'])
+          && request.resource.data.keys().size() == 4
+          && request.resource.data.v == 1
+          && request.resource.data.account == request.auth.token.steam
+          && request.resource.data.slots is string && request.resource.data.slots.matches('[01]{168}')
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if member()
+          && (acct == string(request.auth.token.steam) || privateTeam(teamId).owner == request.auth.token.steam);
+      }
+      match /events/{eventId} {
+        allow get: if member();
+        allow list: if member() && request.query.limit <= 500;
+        allow create: if member()
+          && eventId.matches('[A-Za-z0-9]{20}')
+          && request.resource.data.keys().hasOnly(['v', 'title', 'start', 'minutes', 'account', 'createdAt'])
+          && request.resource.data.keys().size() == 6
+          && request.resource.data.v == 1
+          && request.resource.data.title is string
+          && request.resource.data.title.size() >= 1 && request.resource.data.title.size() <= 60
+          && request.resource.data.start is timestamp
+          && request.resource.data.start > request.time
+          && request.resource.data.start < request.time + duration.value(60, 'd')
+          && request.resource.data.minutes in [30, 60, 90, 120, 180, 240]
+          && request.resource.data.account == request.auth.token.steam
+          && request.resource.data.createdAt == request.time;
+        allow delete: if member();
+      }
     }
 
     // Free agents board (lib/free-agents.js): one listing per Steam account, id = the account.

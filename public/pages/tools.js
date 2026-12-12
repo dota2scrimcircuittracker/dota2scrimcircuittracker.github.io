@@ -10,8 +10,8 @@ export function toolList(src) {
     src.ad2l && !src.all && { id: "drafter", name: "Drafter", sub: "Draft against a team with the draft model's picks and bans.", href: `${src.root}/drafter` },
     !src.all && !src.past && { id: "upload", name: "Upload", sub: src.ad2l ? "Add an unticketed game from its screenshots." : "Add a scrim from its screenshots.", href: `${src.root}/upload` },
     // S48 rosters only, so no past league has them. One page, two tabs (pages/schedule.js).
-    src.ad2l && !src.past && { id: "scrims", name: "Scrim scheduler", sub: "Ask other teams for a scrim, or answer one.", href: `${src.root}/schedule?tab=scrims` },
-    src.ad2l && !src.past && { id: "players", name: "Player schedule", sub: "Set when you can play, and see when your team is free.", href: `${src.root}/schedule?tab=players` },
+    src.ad2l && !src.past && { id: "scrims", name: "Scrim scheduler", sub: "Ask other teams for a scrim, or answer one. Works for new teams too.", href: `${src.root}/schedule?tab=scrims` },
+    src.ad2l && !src.past && { id: "players", name: "Player schedule", sub: "Set when you can play, and see when your team is free. Pick the players yourself if you're not on a roster yet.", href: `${src.root}/schedule?tab=players` },
     src.ad2l && !src.past && { id: "freeagents", name: "Free agents", sub: "Players looking for a team and stacks looking for players, with last season's numbers.", href: `${src.root}/free-agents` },
     // A past league links to its own review (pages/wrapped.js); this season's to the Wrapped page.
     src.past && { id: "wrapped", name: `${src.division} Wrapped`, sub: `${src.mini ? "The mini" : "The division"} in review: its awards, drafts and season averages.`, href: `${src.root}/wrapped/review` },
