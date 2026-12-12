@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCsv, parseGroups, teamFor, groupStage, groupTable, resultsFromRecords, matchId, nightStart, bo1Chance, teamStrengths, matchChance, banTargets, teamHeroPool, swissBracket } from "../public/lib/mini-schedule.js";
+import { parseCsv, parseGroups, teamFor, groupStage, groupTable, resultsFromRecords, matchId, nightStart, bo1Chance, teamStrengths, matchChance, banTargets, teamHeroPool, swissBracket, noGameSeries } from "../public/lib/mini-schedule.js";
 
 // The Groups tab as the sheet had it on Dec 10, 2026 (two of the six groups), before round 1.
 const CSV = `"","","Standings","","","Standings",""
@@ -139,4 +139,24 @@ test("swissBracket: a forfeited round 2 match takes its result from the Eliminat
   assert.equal(b.places.fourth, 4);
   // No Elimination match yet: nothing to go on.
   assert.equal(swissBracket({ key: "C" }, [m(0, 1, 1, 4, 1, 0), m(1, 1, 2, 3, 1, 0), m(2, 2, 1, 2, 0, 1), m(3, 2, 3, 4)]).lm.home_score, null);
+});
+
+test("noGameSeries: decided matches with no synced game, once each", () => {
+  // Group A, Dec 10: neither opener has a game (b v d, a v c); round 2 and the Elimination match do.
+  const matches = [["b", "d"], ["a", "c"], ["b", "a"], ["d", "c"], ["c", "b"]].map(([a, b], n) => ({ group: "A", n, round: n < 2 ? 1 : n < 4 ? 2 : 3, a, b }));
+  const teams = ["a", "b", "c", "d"].map((x, i) => ({ id: i + 1, name: `Team ${x}`, players: [] }));
+  const t0 = nightStart("2026-12-10");
+  const g = (id, home, away, at) => ({ id, home, away, time: t0 + at, home_score: 1, away_score: 0 });
+  const d = { teams, series: [g(10, 1, 2, 5000), g(11, 3, 4, 5000), g(12, 2, 3, 10000)] };
+  const of = (records) => noGameSeries(groupStage({ groups: [{ key: "A", teams: ["a", "b", "c", "d"], records }], matches }, d, "2026-12-10"));
+  const won = (l) => l.map((s) => (s.home_score ? [s.home, s.away] : [s.away, s.home]));
+  // The sheet's records and the later matches give the same results.
+  for (const r of [{ a: "2-0", b: "2-1", c: "1-2", d: "0-2" }, {}]) assert.deepEqual(won(of(r)), [[2, 4], [1, 3]]);
+  assert.ok(of({}).every((s) => s.noGame && s.post === false));
+  // Their games turn up in a later sync: nothing left to fill in.
+  d.series.push(g(13, 2, 4, 60), g(14, 1, 3, 60));
+  assert.deepEqual(of({}), []);
+  // Not played yet: not counted.
+  d.series = [];
+  assert.deepEqual(of({}), []);
 });

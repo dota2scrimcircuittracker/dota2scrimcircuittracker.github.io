@@ -1,6 +1,7 @@
 // AD2L Teams tab: standings, Matches (series by week) and Crosstable.
 import { teamTags, teamInitials } from "../lib/team-tags.js";
 import { miniGroupStage, groupsHtml, upcomingHtml, groupBracketsHtml } from "../parts/mini-schedule.js";
+import { noGameSeries } from "../lib/mini-schedule.js";
 import { lineChart, wireCharts } from "../lib/charts.js";
 import { isPlayed, matchOdds, matchPostOdds, tune, fitRatings } from "../lib/predict.js";
 import { withDraft, draftData, draftDataFor, draftAt } from "../parts/cmdraft.js";
@@ -118,7 +119,7 @@ function crossTableHtml(src, d, order) {
       if (!isPlayed(s)) return `<span class="ct-m up" title="${esc(team[us].name)} vs ${esc(team[them].name)}: ${dayTime(s.time)}">vs<small>Wk ${weekNo(s)}</small></span>`;
       const [a, b] = s.home === us ? [s.home_score, s.away_score] : [s.away_score, s.home_score];
       const res = a > b ? "w" : a < b ? "l" : "t", g = gamesOf.get(s.id)?.[0];
-      const tip = `${esc(team[us].name)} ${a}–${b} ${esc(team[them].name)} · week ${weekNo(s)}, ${dayOnly(s.time)}${g ? " · click for game 1" : ""}`;
+      const tip = `${esc(team[us].name)} ${a}–${b} ${esc(team[them].name)} · week ${weekNo(s)}, ${dayOnly(s.time)}${g ? " · click for game 1" : s.noGame ? " · no game found, likely a forfeit" : ""}`;
       const inner = `${a}–${b}<small>Wk ${weekNo(s)}</small>`;
       return g ? `<a class="ct-m ${res}" href="${src.link(g)}" title="${tip}">${inner}</a>` : `<span class="ct-m ${res}" title="${tip}">${inner}</span>`;
     }).join("")}</td>`;
@@ -190,8 +191,12 @@ export async function renderStandings(src) {
   // The current mini: its groups and matches from the admins' sheet (parts/mini-schedule.js), above the table.
   const mstage = src.mini ? await miniGroupStage(src).catch(() => null) : null;
 
+  // Its decided matches with no synced game (likely forfeits) count in the records, not in the model.
+  const noGame = mstage ? noGameSeries(mstage.stage) : [];
+  const counted = noGame.length ? [...d.series, ...noGame] : d.series;
+
   // The table, SoS and records are the group stage's (postseason series: lib/divisions.js).
-  const played = groupStage(d.series).filter((s) => s.home_score != null && s.away_score != null && s.home_score + s.away_score > 0).sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
+  const played = groupStage(counted).filter((s) => s.home_score != null && s.away_score != null && s.home_score + s.away_score > 0).sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
   const bye = new Set(d.teams.filter((t) => /\bbye week\b/i.test(t.name)).map((t) => t.id));
   const name = Object.fromEntries(d.teams.map((t) => [t.id, t.name]));
   // The model behind Predict, so Rating matches that page; the odds average it with Sybil.
@@ -205,7 +210,7 @@ export async function renderStandings(src) {
   const rowsOf = (list) => d.teams.map((t) => {
     const mine = list.filter((s) => s.home === t.id || s.away === t.id).map((s) => {
       const [us, them] = s.home === t.id ? [s.home_score, s.away_score] : [s.away_score, s.home_score];
-      return { us, them, opp: s.home === t.id ? s.away : s.home, result: us > them ? "w" : us < them ? "l" : "t" };
+      return { us, them, opp: s.home === t.id ? s.away : s.home, noGame: s.noGame, result: us > them ? "w" : us < them ? "l" : "t" };
     });
     let w = 0, tie = 0, l = 0, gw = 0, gl = 0;
     for (const x of mine) { gw += x.us; gl += x.them; if (x.result === "w") w++; else if (x.result === "l") l++; else tie++; }
@@ -221,7 +226,7 @@ export async function renderStandings(src) {
   const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
   const teamById = new Map(d.teams.map((t) => [t.id, t]));
   // A coming bye week isn't an opponent: keep it out of "Still to play".
-  const sos = strengthOfSchedule(d.teams.map((t) => t.id), groupStage(d.series).filter((s) => isPlayed(s) || (!bye.has(s.home) && !bye.has(s.away))));
+  const sos = strengthOfSchedule(d.teams.map((t) => t.id), groupStage(counted).filter((s) => isPlayed(s) || (!bye.has(s.home) && !bye.has(s.away))));
   // Strength of schedule (lib/schedule.js, AD2L's own tiebreaker) rides along on each team's row.
   const sosOf = new Map(sos.map((x) => [x.id, x]));
 
@@ -263,7 +268,7 @@ export async function renderStandings(src) {
   // Each night's draft read is its own step, with a pause before it, so the page stays responsive.
   const findUpset = async () => {
     const odds = [];
-    for (const s of played.filter((x) => x.home_score !== x.away_score && !bye.has(x.home) && !bye.has(x.away))) {
+    for (const s of played.filter((x) => !x.noGame && x.home_score !== x.away_score && !bye.has(x.home) && !bye.has(x.away))) {
       if (sybilAt && !nightReads.has(s.time ?? 0)) await new Promise((ok) => setTimeout(ok, 0));
       const r = fitBefore(s.time ?? 0);
       r.draft = sybilAt?.(s.time ?? 0) ?? null;
@@ -323,11 +328,11 @@ export async function renderStandings(src) {
         <span class="st-note" data-for="group" hidden>The group stage only${src.mini ? "; Group place is the place in the team's own group of 4" : ""}. Ranked by ${src.mini ? "series record, then game wins" : "game wins"}. Level teams go by a tiebreaker series if they played one, else strength of schedule (SOS), head to head, the record against the highest common opponent, then game difference.</span>`
         : src.all ? "All divisions in one table, sorted by game wins. Teams only play within their division, so compare across divisions with care. Official standings are on PlayOn."
         : `Sorted by game wins; official standings and tiebreakers live on
-        <a href="https://dota.playon.gg/seasons/${d.playon_season_id}" target="_blank" rel="noopener">PlayOn</a>.`}</p>
+        <a href="https://dota.playon.gg/seasons/${d.playon_season_id}" target="_blank" rel="noopener">PlayOn</a>.`}${noGame.length ? ` ${noGame.length === 1 ? "One match has" : `${noGame.length} matches have`} no game found (likely ${noGame.length === 1 ? "a forfeit" : "forfeits"}). ${noGame.length === 1 ? "It counts" : "They count"} here as 1–0, from the admins' sheet or the later matches, with a dashed square under Form.` : ""}</p>
       ${cards.length ? `<div class="cards reveal st-cards">${cards.map(cardHtml).join("")}</div>` : ""}`],
     // The current mini: each group as its bracket (the admins' format picture).
     ["matches", mstage ? groupBracketsHtml(src, mstage) : matchesHtml(src, d, ratings)],
-    ["cross", crossTableHtml(src, d, [...rows].sort((a, b) => b.gw - a.gw || a.gl - b.gl).map((r) => r.id))],
+    ["cross", crossTableHtml(src, { ...d, series: counted }, [...rows].sort((a, b) => b.gw - a.gw || a.gl - b.gl).map((r) => r.id))],
     ["race", raceHtml],
     ["bracket", bracketHtml],
   ]), { store: "standingsTab", label: "Standings sections", remember: false });
@@ -346,11 +351,11 @@ export async function renderStandings(src) {
   }, 0));
 
   // A bye is a forfeit win with no games behind it: its own muted square, not a real W.
-  const oppWins = gameWins(groupStage(d.series));
+  const oppWins = gameWins(groupStage(counted));
   const squares = (fs) => fs.map((f) => bye.has(f.opp)
     ? `<span class="sos-sq ${f.result} bye" title="Bye week: ${f.us}–${f.them} forfeit, no games played">BYE</span>`
-    : `<a class="sos-sq ${f.result}" href="${src.root}/teams/${f.opp}"
-      title="${f.result === "w" ? "Won" : f.result === "l" ? "Lost" : "Tied"} ${f.us}–${f.them} vs ${esc(name[f.opp])}${bye.has(f.opp) ? "" : ` (${oppWins.get(f.opp) ?? 0} wins)`}">${esc(teamTags(d.teams).get(f.opp) ?? teamInitials(name[f.opp] ?? "?"))}</a>`).join("");
+    : `<a class="sos-sq ${f.result}${f.noGame ? " nogame" : ""}" href="${src.root}/teams/${f.opp}"
+      title="${f.result === "w" ? "Won" : f.result === "l" ? "Lost" : "Tied"} ${f.us}–${f.them} vs ${esc(name[f.opp])}${bye.has(f.opp) ? "" : ` (${oppWins.get(f.opp) ?? 0} wins)`}${f.noGame ? ": no game found, likely a forfeit" : ""}">${esc(teamTags(d.teams).get(f.opp) ?? teamInitials(name[f.opp] ?? "?"))}</a>`).join("");
   // Form: five slots, empty ones first, so the newest series always sits in the last column.
   const form = (fs) => `<span class="sos-faced st-form">${'<span class="sos-sq e"></span>'.repeat(5 - fs.length)}${squares(fs)}</span>`;
   const rmax = Math.max(0.01, ...rows.map((r) => Math.abs(r.model_rating ?? 0)));
@@ -360,7 +365,7 @@ export async function renderStandings(src) {
   // Final standings count every series played, playoffs and tiebreakers too; the group stage view only its own.
   // Rows start in group order, so teams level on group place (a mini's group winners) stay in it.
   const gRank = new Map(gOrder.map((id, i) => [id, i]));
-  const allRows = final ? rowsOf(d.series.filter(isPlayed).sort((a, b) => (a.time ?? 0) - (b.time ?? 0))) : null;
+  const allRows = final ? rowsOf(counted.filter(isPlayed).sort((a, b) => (a.time ?? 0) - (b.time ?? 0))) : null;
   const tableRows = (view) => [...(view === "final" ? allRows : rows)].sort((a, b) => !view ? 0 : (gRank.get(a.id) ?? Infinity) - (gRank.get(b.id) ?? Infinity) || 0).map((r) => ({ ...r, sos: sosOf.get(r.id)?.sos ?? null, remaining_sos: sosOf.get(r.id)?.remaining_sos ?? null, remaining: sosOf.get(r.id)?.remaining ?? [],
     finish: finalOf.get(r.id)?.i ?? null, place: gPlace.get(r.id) ?? null, po: finalOf.get(r.id)?.playoffs ?? null, po_w: finalOf.get(r.id)?.playoffs?.w ?? null }));
   const drawTable = (view) => sortableTable(document.getElementById("t"), [

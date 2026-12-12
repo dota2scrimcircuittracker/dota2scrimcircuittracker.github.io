@@ -85,7 +85,8 @@ and change it: [maintaining.md](maintaining.md).
     come from the admins' info sheet (Groups tab), read live in the browser, else the sync's copy
     (`public/data/winter26-groups.json`, written by `scripts/sync/mini-signups.js`). Sheet names match the
     captains' sign-up names. Results: a synced game between the two that night, else what the sheet's
-    records settle. Round 1 is 9 PM Eastern; round 2 and the decider show once the admins post them,
+    records settle. A decided match with no game (likely a forfeit) counts as 1–0 in the standings table and
+    Crosstable (`noGameSeries`; dashed square under Form), not in Rating. Round 1 is 9 PM Eastern; round 2 and the decider show once the admins post them,
     their times estimated (+75 and +150 minutes). The model: each roster's strength (MMR plus AD2L form in
     its best seating, `lib/mini-draft.js` teamRating) as a Bo1 chance, scale 6000. Replayed over the
     four past minis (133 games, bought players only), roster strength called 54%, so odds stay near even.

@@ -1035,6 +1035,7 @@ a.team-link:hover, span.team-link:hover, span.team-link:focus-visible { color: v
 .st-form .sos-sq { min-width: 26px; }
 .sos-sq.e { background: none; outline: 1px dashed var(--seam-2); outline-offset: -1px; }
 .sos-sq.bye { background: rgba(var(--jade-rgb), .22); color: var(--jade-soft); outline: 1px dashed rgba(var(--jade-rgb), .7); outline-offset: -1px; font-size: 10px; cursor: default; }
+.sos-sq.nogame, .sos-sq.nogame:hover { outline: 1px dashed var(--ink); outline-offset: -2px; }
 .sos-sq.bye:hover { outline: 1px dashed rgba(var(--jade-rgb), .7); outline-offset: -1px; }
 
 /* standings: highlight cards, tabs, model rating, up-next odds */

@@ -306,3 +306,14 @@ export function swissBracket(group, series) {
     places: { first: wm && winnerOf(wm), second: em && winnerOf(em), third: loserOf(em), fourth: loserOf(lm) },
   };
 }
+
+// The decided group matches with no synced game (likely forfeits), as the bracket reads them: their
+// result is the sheet's or follows from the later matches. As group stage series for the standings
+// (pages/standings.js), which otherwise only count synced games. `stage`: groupStage's result.
+export function noGameSeries(stage) {
+  return stage.groups.flatMap((g) => {
+    const b = swissBracket(g, stage.series);
+    return [b.o1, b.o2, b.wm, b.lm, b.em];
+  }).filter((s) => s && s.home != null && s.away != null && winnerOf(s) != null && s.from !== "games")
+    .map((s) => ({ id: s.id, home: s.home, away: s.away, time: s.time, home_score: s.home_score, away_score: s.away_score, post: false, noGame: true }));
+}
