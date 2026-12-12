@@ -42,7 +42,7 @@ jobs:
       - name: Install Pillow for the Wrapped preview images
         run: python3 -m pip install --quiet "pillow>=12,<13"
       - name: Build site with link-preview pages
-        run: cp -r public _site && node scripts/deploy/version-scripts.js _site && node scripts/deploy/share-pages.js _site && node scripts/deploy/wrapped-pages.js _site && node scripts/deploy/wrapped-reads.js _site && node scripts/deploy/lite-data.js _site && node scripts/deploy/league-achievements.js _site && cp _site/index.html _site/404.html
+        run: cp -r public _site && node scripts/deploy/version-scripts.js _site && node scripts/deploy/share-pages.js _site && node scripts/deploy/wrapped-pages.js _site && node scripts/deploy/wrapped-reads.js _site && node scripts/deploy/lite-data.js _site && node scripts/deploy/card-data.js _site && node scripts/deploy/league-achievements.js _site && cp _site/index.html _site/404.html
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

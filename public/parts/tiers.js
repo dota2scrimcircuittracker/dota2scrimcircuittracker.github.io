@@ -5,6 +5,7 @@ import { listCards } from "../lib/store.js";
 const cardKit = () => Promise.all([import("./player-card.js"), import("../lib/cosmetics.js")]).then(([pc, cos]) => ({ ...pc, ...cos }));
 import { hasDetails } from "../lib/stats.js";
 import { tierModel, tierModels, METRICS, tierList, ratingOf, TIERS, VERSIONS, LIVE, perPosition, PODIUM_STATS } from "../lib/tiers.js";
+import { tierMap } from "../lib/card-stats.js";
 import { info, tierInfo } from "../lib/glossary.js";
 import { radarSvg, roleScores } from "./radar.js";
 import { teamFor } from "../lib/mini-schedule.js";
@@ -41,7 +42,7 @@ export async function tierRef(src, pos = null, version = LIVE) {
 }
 
 // A tier list's players as a Map: account id -> { tier, rating }, the shape cards take.
-export const tierMap = (...lists) => new Map(lists.flatMap((l) => l.tiers.flatMap(({ tier, players }) => players.map((p) => [p.key, { tier, rating: p.rating }]))));
+export { tierMap };
 // Every AD2L player's tier and rating as their division's tier list has them (Combined, the live
 // model): the same tierList call as the Players tier list and the profile badge. Cards anywhere
 // (Feed, Gallery, Fantasy, the tier list's own) take their tier from here, so a card always shows

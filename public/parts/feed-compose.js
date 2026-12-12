@@ -47,8 +47,7 @@ export function gameLabel(m, account) {
 
 const pollChoiceHtml = (i) => `<li><input name="poll-choice" maxlength="${MAX_POLL_OPTION}" placeholder="Choice ${i + 1}" aria-label="Poll choice ${i + 1}">${i >= MIN_POLL_OPTIONS ? `<button type="button" data-drop-choice aria-label="Remove choice ${i + 1}">×</button>` : ''}</li>`;
 
-export function composerHtml(matches, me) {
-  const games = highlightableGames(matches, me).slice(0, 60);
+export function composerHtml() {
   return `<form class="feed-compose" novalidate>
     <label class="sr-only" for="feed-compose-text">Write a post</label>
     <div class="feed-compose-text"><textarea id="feed-compose-text" name="text" maxlength="${MAX_POST_TEXT}" rows="2" placeholder="Share a highlight, a clip or a screenshot… @ to mention a player or team"></textarea></div>
@@ -56,7 +55,7 @@ export function composerHtml(matches, me) {
     <div class="feed-compose-wrapped" hidden></div>
     <div class="feed-compose-extra" data-extra="clip" hidden><input name="clip" type="url" inputmode="url" placeholder="YouTube, Twitch, Streamable, Medal or Allstar link" aria-label="Clip link"></div>
     <div class="feed-compose-extra" data-extra="game" hidden>
-      <select name="game" aria-label="Highlight one of your games"><option value="">Pick one of your games…</option>${games.map((m) => `<option value="${esc(m.id)}">${esc(gameLabel(m, me))}</option>`).join('')}</select>
+      <select name="game" aria-label="Highlight one of your games"><option value="">Pick one of your games…</option></select>
       <p class="feed-compose-badges"></p>
     </div>
     <div class="feed-compose-extra feed-compose-poll" data-extra="poll" hidden>
@@ -70,7 +69,7 @@ export function composerHtml(matches, me) {
       <label class="feed-compose-tool" title="Add images (or paste / drop them)"><input type="file" name="files" accept="image/png,image/jpeg,image/webp,image/gif" multiple hidden>Image</label>
       <button type="button" class="feed-compose-tool" data-toggle="clip" aria-pressed="false">Clip</button>
       <button type="button" class="feed-compose-tool" data-toggle="poll" aria-pressed="false">Poll</button>
-      <button type="button" class="feed-compose-tool" data-toggle="game" aria-pressed="false"${games.length ? '' : ' disabled title="No league games found for your account"'}>Highlight a game</button>
+      <button type="button" class="feed-compose-tool" data-toggle="game" aria-pressed="false">Highlight a game</button>
       <span class="feed-compose-count" aria-live="polite"></span>
       <button type="submit" class="feed-compose-post">Post</button>
     </div>
@@ -78,8 +77,9 @@ export function composerHtml(matches, me) {
   </form>`;
 }
 
-// onPosted(post) gets the new post as the Worker stored it.
-export function wireComposer(form, { matches, me, onPosted, badgesHtml, mentions = [] }) {
+// onPosted(post) gets the new post as the Worker stored it. loadMatches() gives every division's games:
+// a big download, so it waits until the game picker opens.
+export function wireComposer(form, { loadMatches, me, onPosted, badgesHtml, mentions = [] }) {
   const images = [], draft = {};
   const box = form.querySelector('.feed-compose-images'), error = form.querySelector('.feed-compose-error');
   const text = form.elements.namedItem('text'), count = form.querySelector('.feed-compose-count');
@@ -125,6 +125,17 @@ export function wireComposer(form, { matches, me, onPosted, badgesHtml, mentions
   form.elements.namedItem('files').addEventListener('change', (e) => { addFiles(e.target.files); e.target.value = ''; });
   form.elements.namedItem('clip').addEventListener('input', changed);
   const select = form.elements.namedItem('game');
+  let matches = [], gamesReady = null;
+  const fillGames = () => (gamesReady ??= (async () => {
+    const first = select.options[0], label = first.textContent;
+    first.textContent = 'Loading your games…'; select.disabled = true;
+    try { matches = await loadMatches(); }
+    catch { gamesReady = null; first.textContent = 'Your games could not load. Close this and try again.'; return; }
+    const games = highlightableGames(matches, me).slice(0, 60);
+    first.textContent = games.length ? label : 'No league games found for your account';
+    select.disabled = !games.length;
+    select.insertAdjacentHTML('beforeend', games.map((m) => `<option value="${esc(m.id)}">${esc(gameLabel(m, me))}</option>`).join(''));
+  })());
   select.addEventListener('change', () => {
     changed();
     const m = matches.find((g) => g.id === select.value);
@@ -165,7 +176,8 @@ export function wireComposer(form, { matches, me, onPosted, badgesHtml, mentions
         if (open) { text.placeholder = 'Ask a question…'; choices.querySelector('input').focus(); } else resetPoll();
         return;
       }
-      if (open) extra.querySelector('input,select').focus();
+      if (open && toggle.dataset.toggle === 'game') fillGames().then(() => { if (!extra.hidden) select.focus(); });
+      else if (open) extra.querySelector('input,select').focus();
       else {
         extra.querySelector('input,select').value = ''; changed();
         if (toggle.dataset.toggle === 'game') form.querySelector('.feed-compose-badges').innerHTML = '';

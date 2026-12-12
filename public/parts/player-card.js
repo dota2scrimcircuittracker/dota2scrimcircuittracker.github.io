@@ -2,7 +2,7 @@
 import { esc } from "../core.js";
 import { readableName } from '../lib/nicknames.js';
 import { tagOf } from "../lib/team-tags.js";
-import { playerKey, mainAccount } from "../lib/stats.js";
+import { mainPositions, cardStats } from "../lib/card-stats.js";
 import { heroById, heroImg, heroVert, HERO_META } from "../lib/hero-meta.js";
 import { cardArtwork } from "../lib/card-art.js";
 import { teamLogoHtml } from "../lib/team-logos.js";
@@ -10,6 +10,7 @@ import { cosmeticAttributes, cosmeticLayers, cosmeticBorder, cosmeticEmblems, pl
 import { livingBorderHtml, twinOf, twinHtml } from "../lib/card-arcana.js";
 import { BACK_STATS, backStats, backPartShown, partState } from '../lib/card-layout.js';
 import { plusSlot } from "../lib/hero-levels.js";
+export { mainPositions, cardStats };
 
 // A custom-cropped card needs its picture's aspect so a rotated crop shows the whole image under the frame
 // instead of a clipped card-shaped piece (style.css .ft-custom-crop). Cards are HTML strings, so catch every load.
@@ -63,38 +64,6 @@ export const PAINT_FILTER = `<svg class="ft-defs" aria-hidden="true" focusable="
   <feMerge><feMergeNode in="flat"/><feMergeNode in="lines"/></feMerge>
 </filter></svg>`;
 
-// Each rostered player's most-played position in the league's games (ties: the lower number).
-export function mainPositions(matches) {
-  const c = new Map();
-  for (const m of matches) for (const p of m.players ?? []) {
-    const account = mainAccount(p) ?? playerKey(p);
-    if (!p.position) continue;
-    const k = c.get(account) ?? c.set(account, {}).get(account);
-    k[p.position] = (k[p.position] ?? 0) + 1;
-  }
-  return new Map([...c].map(([a, k]) => [a, Number(Object.entries(k).sort((x, y) => y[1] - x[1] || x[0] - y[0])[0][0])]));
-}
-
-// Each rostered player's card numbers from the league's games: games, wins, average K/D/A, GPM,
-// XPM, hero damage and last hits (cores), wards, dewards, stacks and healing (supports), games per
-// position, latest medal, and their three most-played heroes.
-export function cardStats(matches) {
-  const by = new Map();
-  for (const m of [...matches].sort((x, y) => (x.start_time ?? 0) - (y.start_time ?? 0))) for (const p of m.players ?? []) {
-    const account = mainAccount(p) ?? playerKey(p);
-    const s = by.get(account) ?? by.set(account, { games: 0, wins: 0, k: 0, d: 0, a: 0, gpm: 0, xpm: 0, dmg: 0, lh: 0, obs: 0, sen: 0, dew: 0, stack: 0, heal: 0, pos: [0, 0, 0, 0, 0], rank: null, heroes: new Map() }).get(account);
-    const won = m.winner != null && m.winner === p.team;
-    s.games++; s.wins += won; s.k += p.kills ?? 0; s.d += p.deaths ?? 0; s.a += p.assists ?? 0; s.gpm += p.gpm ?? 0;
-    s.xpm += p.xpm ?? 0; s.dmg += p.hero_damage ?? 0; s.lh += p.last_hits ?? 0;
-    s.obs += p.obs_placed ?? 0; s.sen += p.sen_placed ?? 0; s.dew += (p.obs_killed ?? 0) + (p.sen_killed ?? 0); s.stack += p.camps_stacked ?? 0; s.heal += p.hero_healing ?? 0;
-    if (p.position >= 1 && p.position <= 5) s.pos[p.position - 1]++;
-    if (p.rank_tier) s.rank = p.rank_tier;
-    if (p.hero) { const h = s.heroes.get(p.hero) ?? s.heroes.set(p.hero, { hero: p.hero, games: 0, wins: 0 }).get(p.hero); h.games++; h.wins += won; }
-  }
-  for (const s of by.values()) s.top = [...s.heroes.values()].sort((x, y) => y.games - x.games || y.wins - x.wins).slice(0, 3);
-  return by;
-}
-
 const MEDALS = ["Herald", "Guardian", "Crusader", "Archon", "Legend", "Ancient", "Divine", "Immortal"];
 const medal = (t) => (!t ? "—" : t >= 80 ? "Immortal" : `${MEDALS[Math.floor(t / 10) - 1] ?? "—"} ${t % 10 || ""}`.trim());
 // A draft value multiplier as a % on the front: x1.12 -> +12%, x0.9 -> -10%.
@@ -106,9 +75,10 @@ const kShort = (n) => (n >= 1000 ? `${(n / 1000).toFixed(1)}k` : String(Math.rou
 
 // `tiers`: account id -> { tier, rating }, from divisionTiers() or tierMap() in parts/tiers.js (the
 // players' tier lists), so a card shows the tier on the player's profile. Without it, no tier.
-export function createPlayerCards(matches, { cards = new Map(), teams = [], tiers = null, locked = true } = {}) {
+// `data`: the stats and positions already worked out (parts/card-data.js); `matches` isn't read then.
+export function createPlayerCards(matches, { cards = new Map(), teams = [], tiers = null, locked = true, data = null } = {}) {
   const tierOf = (a) => tiers?.get(String(a));
-  const mainPos = mainPositions(matches), stats = cardStats(matches);
+  const mainPos = data?.mainPos ?? mainPositions(matches), stats = data?.stats ?? cardStats(matches);
   const teamIdOf = new Map(teams.flatMap((t) => t.players.map((p) => [p.account_id, t.id])));
   const roleOf = (a, ov = cards.get(a)) => ov?.pos ?? mainPos.get(a);
   // A design with a Twin Card (lib/card-arcana.js) is drawn twice, its twin as a second full card.

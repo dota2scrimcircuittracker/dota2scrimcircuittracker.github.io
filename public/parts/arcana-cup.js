@@ -4,9 +4,9 @@
 // with a Vote button and the usual rarity rating under it, then the whole bracket. When the grand
 // final is settled: the bracket's top 3, who become Arcana player cards. Fav sees every entry and
 // can remove one (it counts as a strike against its owner).
-import { esc, SOURCES, allLoad } from '../core.js';
+import { esc, SOURCES } from '../core.js';
 import { readableName, commonName } from '../lib/nicknames.js';
-import { divisionTiers } from './tiers.js';
+import { cardData, NO_CARD_DATA } from './card-data.js';
 import { listCards } from '../lib/store.js';
 import { collectionState, collectionAction, cupView, myCardVotes, galleryCards } from '../lib/cosmetics.js';
 import { cardDesignState, cardSlotName } from '../lib/cosmetics-engine.js';
@@ -152,16 +152,16 @@ export async function drawCup(body, { viewer, signIn }) {
   body.innerHTML = '<p>Loading the Arcana Cup…</p>';
   const practicing = isPractice(), src = practicing ? PRACTICE : LIVE;
   const me = practicing ? (viewer ?? 'you') : viewer; // practice lets anyone vote
-  let view, mine, votes, teams, matches, overrides, admin;
+  let view, mine, votes, data, overrides, admin;
   try {
     view = await src.view();
-    [mine, admin, votes, teams, matches, overrides] = await Promise.all([src.mine(viewer), practicing ? src.all() : src.all(viewer),
-      viewer == null || practicing ? {} : myCardVotes().catch(() => ({})), SOURCES.all.data().then((d) => d.teams).catch(() => []), allLoad().catch(() => []), listCards().catch(() => new Map())]);
+    [mine, admin, votes, data, overrides] = await Promise.all([src.mine(viewer), practicing ? src.all() : src.all(viewer),
+      viewer == null || practicing ? {} : myCardVotes().catch(() => ({})), cardData().catch(() => NO_CARD_DATA), listCards().catch(() => new Map())]);
   } catch (e) { body.innerHTML = `<p>${esc(e.message)}</p>`; return; }
   if (!body.isConnected) return;
   const skew = view.serverNow - Date.now(), now = () => Date.now() + skew; // the Worker's clock decides
-  const roster = new Map(teams.flatMap((t) => t.players.map((p) => [String(p.account_id), { name: p.name, team: t.name, league: t.league }])));
-  const renderer = createPlayerCards(matches, { cards: overrides, teams, tiers: await divisionTiers().catch(() => new Map()) });
+  const roster = new Map(data.teams.flatMap((t) => t.players.map((p) => [String(p.account_id), { name: p.name, team: t.name, league: t.league }])));
+  const renderer = createPlayerCards([], { cards: overrides, data, teams: data.teams, tiers: data.tiers });
   const nicknames = { ...view.nicknames, ...(admin?.nicknames ?? {}) };
   const everyone = [...CATS.flatMap((c) => view.categories[c].entries), ...(mine?.entries ?? []), ...(admin?.entries ?? [])];
   const strangers = await strangerNames([...new Set(everyone.map((e) => String(e.account)))].filter((a) => !roster.has(a))).catch(() => new Map());

@@ -1,6 +1,6 @@
-import { esc, fmt, SOURCES, allLoad, pageList, navigate } from '../core.js';
+import { esc, fmt, SOURCES, pageList, navigate } from '../core.js';
 import { readableName, commonName } from '../lib/nicknames.js';
-import { divisionTiers } from './tiers.js';
+import { cardData, NO_CARD_DATA } from './card-data.js';
 import { steamAccount, steamLoginUrl, listCards } from '../lib/store.js';
 import { repaintDesign } from '../lib/card-repaint.js';
 import { CATALOG, DEFAULT_EQUIPMENT, PARTICLE_FINISHES, particleLayerHtml, hasParticleAmount, isFxBorder, collectionState, collectionAction, publicCollection, applyEquipment, cardRatings, galleryCards, myCardVotes, playerCards } from '../lib/cosmetics.js';
@@ -28,7 +28,7 @@ import { drawShop } from './shop.js';
 import { GALLERY_TABS } from '../lib/pagetabs.js'; // the dialog's tabs: the Gallery page's, same order
 import { SCREEN_ART } from '../lib/screen-art-data.js';
 import { ALL_SCREENS } from '../lib/legendary-screens.js';
-import { strangerNames } from '../lib/scout.js';
+import { strangerNames, knownNames } from '../lib/scout.js';
 import {effectControlsHtml,normalizeSettings as normalizeEffect,finishPlacement,EDITABLE_FINISHES} from '../lib/cosmetics-expansion-settings.js';
 import {particleControlsHtml,normalizeParticles} from '../lib/cosmetics-particle-groups.js';
 import {expansionBorderSwatchHtml,expansionFinishSwatchHtml,expansionFinishHtml,defaultExpansionEmblems,borderEmblemList,hasExpansionEmblems} from '../lib/cosmetics-expansion.js';
@@ -174,18 +174,18 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
     else if(target!=null) {const data=await publicCollection(target);publicDesigns=data;selectedSlot=data.primaryCard??0;inventory=data.inventory;equipment={...DEFAULT_EQUIPMENT,...data.equipment};}
   } catch(e){say(e.message);}
   // Use the site's existing shared card, including its artwork choices and crop.
-  if(!cardHtml) {
-    const existing=document.querySelector(`.ft-card[data-pick="${target}"]:not([data-frozen])`);
-    if(existing)cardHtml=existing.outerHTML;
-    else {
-      // Your record, heroes and team from every division's games and rosters, as on Fantasy.
-      const [cards,matches,teams]=target==null?[new Map(),[],[]]:await Promise.all([listCards().catch(()=>new Map()),allLoad().catch(()=>[]),SOURCES.all.data().then(d=>d.teams).catch(()=>[])]);
-      const team=teams.find(t=>t.players.some(p=>p.account_id===Number(target)));
-      const renderer=createPlayerCards(matches,{cards,teams,tiers:await divisionTiers().catch(()=>new Map())});
-      name=team?.players.find(p=>p.account_id===Number(target))?.name??name; // the name the site shows for you
-      cardHtml=PAINT_FILTER+renderer.card({account:Number(target??0),name,team:team?.name??'AD2L'},null,{own:true});
-    }
-  }
+  if(!cardHtml)cardHtml=document.querySelector(`.ft-card[data-pick="${target}"]:not([data-frozen])`)?.outerHTML??null;
+  // Otherwise it's built the first time a tab that uses it opens: the Gallery, Feed and Arcana Cup
+  // don't, so they never wait for it.
+  let cardReady=null;
+  const usesCard=t=>!['gallery','feed','cup'].includes(t);
+  const prepareCard=()=>cardReady??=(async()=>{
+    // Your record, heroes and team from every division's games and rosters, as on Fantasy.
+    const [cards,data]=target==null?[new Map(),NO_CARD_DATA]:await Promise.all([listCards().catch(()=>new Map()),cardData().catch(()=>NO_CARD_DATA)]);
+    const team=data.teams.find(t=>t.players.some(p=>p.account_id===Number(target)));
+    name=team?.players.find(p=>p.account_id===Number(target))?.name??name; // the name the site shows for you
+    cardHtml=PAINT_FILTER+createPlayerCards([],{cards,data,teams:data.teams,tiers:data.tiers}).card({account:Number(target??0),name,team:team?.name??'AD2L'},null,{own:true});
+  })();
   const signIn=()=>{closeView();startSteamSignIn();};
   function cardSlotsHtml() {
     const prefs=designs();
@@ -209,6 +209,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
     body.dataset.collectionView=tab;body.classList.remove('feed-body'); // the Feed's two-column layout (parts/feed.js) is the Feed's alone
     tabsHost.querySelectorAll('[data-tab]').forEach(b=>{b.setAttribute(tabBar?'aria-selected':'aria-pressed',String(b.dataset.tab===tab));if(tabBar)b.tabIndex=b.dataset.tab===tab?0:-1;b.disabled=busy;});
     if(tab!=='customize')editHistory.slot=null;
+    if(!cardHtml&&usesCard(tab)){body.innerHTML='<p>Loading collection…</p>';prepareCard().then(()=>{if(body.isConnected&&usesCard(tab))draw();});return;}
     if(tab==='packs')drawPacks();else if(tab==='collection')drawDex();else if(tab==='customize')drawEditor();else if(tab==='gallery')drawGallery(body,{viewer:own,signIn});else if(tab==='cup')drawCup(body,{viewer:own,signIn});else if(tab==='shop')drawShop(body,{state,editable,viewer:own,signIn,run,swatch,colors,typeLabel,name:shownName(),redraw:draw});else if(tab==='feed'){drawFeed(body,{viewer:own,signIn,action,swatch,colors,typeLabel,ago,focus});focus=null;}else drawRecycle();
   }
   function drawPacks() {
@@ -1212,16 +1213,15 @@ const arcanaRarityHtml=a=>`<div class="card-rating card-arcana-rarity"><p class=
 const PICK_RANK={legendary:4,epic:3,rare:2,common:1};
 async function drawGallery(body,{viewer,signIn}) {
   body.innerHTML='<p>Loading gallery…</p>';
-  let cards,votes,teams,matches,overrides;
+  let cards,votes,data,overrides,strangers;
   try {
-    [cards,votes,teams,matches,overrides]=await Promise.all([galleryCards(),viewer==null?{}:myCardVotes().catch(()=>({})),
-      SOURCES.all.data().then(d=>d.teams).catch(()=>[]),allLoad().catch(()=>[]),listCards().catch(()=>new Map())]);
+    [cards,votes,data,overrides,strangers]=await Promise.all([galleryCards(),viewer==null?{}:myCardVotes().catch(()=>({})),
+      cardData().catch(()=>NO_CARD_DATA),listCards().catch(()=>new Map()),knownNames().catch(()=>new Map())]);
   } catch(e) {body.innerHTML=`<p>${esc(e.message)}</p>`;return;}
   if(!body.isConnected)return;
-  const roster=new Map(teams.flatMap(t=>t.players.map(p=>[String(p.account_id),{name:p.name,team:t.name,league:t.league}])));
-  const renderer=createPlayerCards(matches,{cards:overrides,teams,tiers:await divisionTiers().catch(()=>new Map())});
-  // Players on no roster go by their Steam name (lib/scout.js).
-  const strangers=await strangerNames(cards.map(c=>String(c.account)).filter(a=>!roster.has(a))).catch(()=>new Map());if(!body.isConnected)return;
+  const roster=new Map(data.teams.flatMap(t=>t.players.map(p=>[String(p.account_id),{name:p.name,team:t.name,league:t.league}])));
+  const renderer=createPlayerCards([],{cards:overrides,data,teams:data.teams,tiers:data.tiers});
+  // Players on no roster go by their Steam name (lib/scout.js): the ones the Worker knows now, the rest below.
   const nameOf=c=>commonName(c.account)??readableName(c.nickname)??roster.get(c.account)?.name??strangers.get(String(c.account))??steamName(Number(c.account))??c.design.layout?.name??`Player ${c.account}`;
   const share=c=>c.total?c.counts[c.pick]/c.total:0;
   // A card changed since this browser last opened the Gallery is new (highlighted), except your own.
@@ -1277,6 +1277,19 @@ async function drawGallery(body,{viewer,signIn}) {
     const grid=body.querySelector('.gallery-grid');wirePlayerCards(grid);paginate();
   };
   draw();
+  // Names the Worker doesn't have come from OpenDota, which can be slow: the cards show first, and the
+  // ones whose name turns up are drawn again.
+  const unnamed=[...new Set(cards.map(c=>String(c.account)).filter(a=>!roster.has(a)&&!strangers.has(a)))];
+  if(!unnamed.length)return;
+  const late=await strangerNames(unnamed).catch(()=>new Map());
+  if(!late.size||!body.isConnected||body._galleryRun!==run||body.dataset.collectionView!=='gallery')return;
+  const before=new Map(cards.map(c=>[c,nameOf(c)]));
+  for(const [a,n] of late)strangers.set(a,n);
+  const renamed=new Set(cards.filter(c=>nameOf(c)!==before.get(c)));
+  if(!renamed.size)return;
+  if(sort==='name'){draw();return;}
+  body.querySelectorAll('figure[data-filled]').forEach(f=>{if(renamed.has(drawn[Number(f.dataset.galleryI)]))delete f.dataset.filled;});
+  fill();
 }
 
 // "5m ago" for the Feed (parts/feed.js).

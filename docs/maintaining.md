@@ -17,7 +17,7 @@ npm run rules:test      # evaluate the Firestore rules against sample requests (
 The deploy build (preview pages, sitemap, trimmed data files, `404.html`) locally:
 
 ```
-cp -r public _site && node scripts/deploy/version-scripts.js _site && node scripts/deploy/share-pages.js _site && node scripts/deploy/lite-data.js _site && cp _site/index.html _site/404.html
+cp -r public _site && node scripts/deploy/version-scripts.js _site && node scripts/deploy/share-pages.js _site && node scripts/deploy/lite-data.js _site && node scripts/deploy/card-data.js _site && cp _site/index.html _site/404.html
 node server.js _site    # serves it like GitHub Pages (PORT=3001 to run beside npm start)
 ```
 
@@ -92,6 +92,11 @@ to `_site/` and adds:
   paths forward to `/champion/…`.
   Pages without one (player pages, a week other than the latest, uploaded games) keep `/#/…`.
 - **`sitemap.xml`** (same script), named in `public/robots.txt`.
+- **Card data**, `data/card-data.json` (`scripts/deploy/card-data.js`, `public/lib/card-stats.js`): every
+  player's card numbers, position, tier and team, uploaded games included, so the Gallery, Feed and
+  Arcana Cup draw cards without every division's games (`public/parts/card-data.js`). Not written when
+  the uploads can't be read; the site then works the cards out from the full files, as under
+  `npm start`. An upload made after a deploy reaches these cards at the next one.
 - **Trimmed division files**, `data/<division>-lite.json` (`scripts/deploy/lite-data.js`,
   `public/lib/lite.js`): the division file without timelines, ward and building maps, items or
   pubs, about a third of the download, for the "overall" ranks and search on other divisions'

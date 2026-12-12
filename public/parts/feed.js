@@ -4,7 +4,7 @@
 // any post. collection.js passes in its swatch drawing and the viewer.
 import { esc, dur, SOURCES, allLoad } from '../core.js';
 import { readableName, commonName } from '../lib/nicknames.js';
-import { divisionTiers } from './tiers.js';
+import { cardData, NO_CARD_DATA } from './card-data.js';
 import { listCards } from '../lib/store.js';
 import { feedPosts, feedMediaUrl, feedCommentMediaUrl, createFeedComment, collectionState, cardRatings, myCardVotes, myPackHistory } from '../lib/cosmetics.js';
 import { packName } from '../lib/pack-types.js';
@@ -24,7 +24,7 @@ import { steamName } from './me.js';
 import { isClaude } from '../lib/claude-account.js';
 import { mentionParts, mentionDirectory } from '../lib/mentions.js';
 import { wireMentions, mentionsOf, forgetMentions } from './feed-mentions.js';
-import { strangerNames } from '../lib/scout.js';
+import { strangerNames, knownNames } from '../lib/scout.js';
 
 // Loading screens in pull posts, in the colour of the screen pack.
 const SCREEN_COLOR = '#7fd6c2';
@@ -72,7 +72,7 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
   const kindOf = (i) => (typeLabel(i.type) === i.rarity ? i.rarity : `${i.rarity} ${typeLabel(i.type)}`);
   const token = {}; body._feedToken = token;
   body.innerHTML = '<p>Loading feed…</p>';
-  let first, focused = null, teams, matches, overrides;
+  let first, focused = null, data, overrides, strangers;
   // Who you follow and block lives on your collection (lib/feed.js setFollow, setBlock).
   if (viewer != null && !collectionState()) await action('session').catch(() => null);
   if (!body.isConnected || body._feedToken !== token) return;
@@ -84,19 +84,17 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
   else if (view.scope == null || (view.scope === 'following' && !following.size)) view.scope = following.size ? 'following' : 'all';
   const feedArgs = (more = {}) => ({ account, ...view, ...(view.scope === 'following' && scoped ? { from: [...following] } : {}), ...more });
   try {
-    [first, focused, teams, matches, overrides] = await Promise.all([feedPosts(feedArgs()), focus ? feedPosts({ post: focus }).catch(() => null) : null,
-      SOURCES.all.data().then((d) => d.teams).catch(() => []), allLoad().catch(() => []), listCards().catch(() => new Map())]);
+    [first, focused, data, overrides, strangers] = await Promise.all([feedPosts(feedArgs()), focus ? feedPosts({ post: focus }).catch(() => null) : null,
+      cardData().catch(() => NO_CARD_DATA), listCards().catch(() => new Map()), knownNames().catch(() => new Map())]);
   } catch (e) { body.innerHTML = `<p>${esc(e.message)}</p>`; return; }
   if (!body.isConnected || body._feedToken !== token || body.dataset.collectionView !== 'feed') return;
   const me = viewer == null ? null : String(viewer), admin = isAdmin(viewer);
-  const directory = mentionDirectory(teams);
+  const teams = data.teams, directory = mentionDirectory(teams);
   const roster = new Map(teams.flatMap((t) => t.players.map((p) => [String(p.account_id), { name: p.name, team: t.name, league: t.league }])));
-  const renderer = createPlayerCards(matches, { cards: overrides, teams, tiers: await divisionTiers().catch(() => new Map()) });
+  const renderer = createPlayerCards([], { cards: overrides, data, teams, tiers: data.tiers });
   const nicknames = { ...first.nicknames, ...focused?.nicknames };
-  // Players on no roster go by their Steam name (lib/scout.js); later pages fall back to it as known.
-  const shown = [...(first.posts ?? []), ...(focused?.posts ?? [])].flatMap((p) => [p.account, ...(p.comments ?? []).map((c) => c.account)]);
-  const strangers = await strangerNames([...new Set(shown.map(String))].filter((a) => !roster.has(a) && !commonName(a) && !readableName(nicknames[a]))).catch(() => new Map());
-  if (!body.isConnected || body._feedToken !== token) return;
+  // Players on no roster go by their Steam name (lib/scout.js): the ones the Worker knows now, the rest
+  // once they're in (lateNames).
   const nameOf = (a) => commonName(a) ?? readableName(nicknames[a]) ?? roster.get(String(a))?.name ?? strangers.get(String(a)) ?? steamName(Number(a)) ?? `Player ${a}`;
   // The Claude account (lib/claude-account.js) is marked as an AI wherever it's named.
   const who = (a) => `<a href="${SOURCES[roster.get(String(a))?.league]?.root ?? '#/all'}/player/${a}">${esc(nameOf(a))}</a>${isClaude(a) ? ' <span class="ai-tag" title="An AI account run by Fav">AI</span>' : ''}`;
@@ -216,9 +214,14 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
     ${me == null ? '<p class="feed-signin"><button type="button" class="linkish" data-signin>Sign in with Steam</button> to react and comment.</p>' : replyFormHtml()}`;
   };
   const badgesHtml = (list) => list.map((a) => `<span class="feed-badge feed-badge-${a.tier}" title="${esc(a.tip)}">${esc(a.label)}</span>`).join('');
-  const byId = new Map(matches.map((m) => [String(m.id), m]));
+  // Highlighted games need every division's games, a big download, so they load when the first such post
+  // comes near the screen (watchGames); until then the post says so.
+  let matches = null, byId = new Map(), gamesReady = null;
+  const loadMatches = () => (gamesReady ??= allLoad().then((list) => { matches = list; byId = new Map(list.map((m) => [String(m.id), m])); return list; })
+    .catch((e) => { gamesReady = null; throw e; }));
   // A highlighted game: the poster's hero and line, the result, and the badges it earned.
   function gameHtml(p) {
+    if (!matches) return '<p class="feed-game feed-game-missing" data-game-wait>Loading highlighted game…</p>';
     const m = byId.get(p.game), line = m && playerLine(m, p.account);
     if (!line) return `<p class="feed-game feed-game-missing">Highlighted game ${esc(p.game)} (not in this season's data).</p>`;
     const won = line.team === m.winner, opp = line.team === 'a' ? m.team_b : m.team_a, img = heroImg(line.hero);
@@ -312,6 +315,32 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
   // Rating a card post (parts/card-rating.js): the Worker rates the card's current look, so only a
   // post that still shows that look gets the buttons; an older look says it was replaced.
   const ratingsOf = new Map();
+  const gameWatch = new IntersectionObserver((entries) => {
+    if (!entries.some((e) => e.isIntersecting)) return;
+    gameWatch.disconnect();
+    loadMatches().then(() => list.querySelectorAll('[data-game-wait]').forEach((el) => { el.outerHTML = gameHtml(posts.get(el.closest('[data-post]').dataset.post)); }))
+      .catch(() => list.querySelectorAll('[data-game-wait]').forEach((el) => { el.textContent = 'This game could not load.'; delete el.dataset.gameWait; }));
+  }, { rootMargin: '600px' });
+  const watchGames = () => { if (!matches) list.querySelectorAll('[data-game-wait]').forEach((el) => gameWatch.observe(el)); };
+  // Names the Worker doesn't have come from OpenDota, which can be slow, so posts show first. The ones
+  // naming a player whose name turns up are drawn again, unless you're writing in them.
+  const asked = new Set();
+  async function lateNames(batch) {
+    const want = [...new Set(batch.flatMap((p) => [p.account, ...(p.comments ?? []).map((c) => c.account)]).map(String))]
+      .filter((a) => !asked.has(a) && !roster.has(a) && !commonName(a) && !readableName(nicknames[a]) && !strangers.has(a));
+    if (!want.length) return;
+    want.forEach((a) => asked.add(a));
+    const late = await strangerNames(want).catch(() => new Map());
+    if (!late.size || !body.isConnected || body._feedToken !== token) return;
+    for (const [a, n] of late) strangers.set(a, n);
+    for (const el of list.querySelectorAll('[data-post]')) {
+      const p = posts.get(el.dataset.post);
+      if (!p || ![p.account, ...(p.comments ?? []).map((c) => c.account)].some((a) => late.has(String(a)))) continue;
+      if (el.contains(document.activeElement) || [...el.querySelectorAll('.feed-reply input')].some((i) => i.value)) continue;
+      el.outerHTML = postHtml(p, el.classList.contains('feed-pinned'));
+    }
+    mountPosts();
+  }
   let myVotes = null;
   // Wrapped card posts: the poster's own card, drawn live like a profile pin (pages/wrapped.js
   // pinnedCardHtml, loaded on first need). Another season's card or one they no longer have says so.
@@ -343,7 +372,7 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
 
   const mine = account != null && account === me;
   // The post box and the filters share the sticky right-hand column (.feed-side).
-  const composeHtml = account != null ? '' : me == null ? '<p class="feed-compose-signin"><button type="button" class="linkish" data-signin>Sign in with Steam</button> to post screenshots, clips and your best games.</p>' : composerHtml(matches, me);
+  const composeHtml = account != null ? '' : me == null ? '<p class="feed-compose-signin"><button type="button" class="linkish" data-signin>Sign in with Steam</button> to post screenshots, clips and your best games.</p>' : composerHtml();
   body.innerHTML = `${account == null ? ''
     : `<div class="feed-head"><h3>${mine ? 'Your feed' : `${esc(nameOf(account))}'s feed`}</h3><p>${mine ? 'Your posts, card designs and pack pulls. Delete any of them here.' : `Posts, card designs and pack pulls by ${esc(nameOf(account))}.`} <a href="${SOURCES[roster.get(account)?.league]?.root ?? '#/all'}/cards">${mine ? 'Write a post in Cards › Feed' : 'The whole league in Cards › Feed'}</a></p>${me != null && !mine ? `<p class="feed-profile-actions">${followBtn(account)} ${blockBtn(account)}</p>` : ''}</div>
     ${mine ? autoFormHtml(feedAutoOf(collectionState())) : ''}`}
@@ -374,12 +403,11 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
     }
   };
   const composer = body.querySelector('.feed-compose');
-  if (composer) wireComposer(composer, { matches, me, badgesHtml, mentions: directory, onPosted: (p, state) => {
+  if (composer) wireComposer(composer, { loadMatches, me, badgesHtml, mentions: directory, onPosted: (p, state) => {
     if (!(me in nicknames)) nicknames[me] = shownNickname(state);
     posts.set(p.id, p);
     list.insertAdjacentHTML('afterbegin', postHtml(p));
-    mountCardRatings(); mountWrappedCards();
-    fitAllReacts();
+    mountPosts();
     moreBox.querySelector('p:only-child')?.remove();
   } });
   // oldest pages Newest by time; served pages Top and Trending by how many posts came so far.
@@ -437,10 +465,16 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
       list.insertAdjacentHTML(pinned ? 'afterbegin' : 'beforeend', postHtml(p, pinned));
     }
     wirePlayerCards(list, { openOnCard: true });
+    mountPosts();
+    lateNames(batch);
+  }
+  // Everything a newly drawn post needs after its HTML is in.
+  function mountPosts() {
     mountWrappedCards();
     list.querySelectorAll('.feed-card').forEach(fitDesignCards);
     mountCardRatings();
     fitAllReacts();
+    watchGames();
   }
   const drawMore = () => { moreBox.innerHTML = more ? '<button type="button" data-more>Load more</button>' : !posts.size && view.scope === 'following' && scoped ? `<p>${following.size ? 'No posts from the players you follow yet.' : 'You are not following anyone yet.'} Follow players from their posts, comments or profile, or switch to Everyone.</p>` : posts.size ? `<p>${view.sort === 'new' ? 'You reached the start of the feed.' : 'That is every post.'}</p>` : view.type !== 'all' ? `<p>No ${esc(FEED_TYPES[view.type].label.toLowerCase())} yet.</p>` : account != null ? '<p>No posts yet.</p>' : '<p>Nothing here yet. Write the first post, save a card design or open a pack.</p>'; };
   async function loadMore() {
