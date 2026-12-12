@@ -415,6 +415,39 @@
       allow delete: if steamUser() || (request.auth != null && request.auth.token.email == "jonahbyu@gmail.com");
     }
 
+    // Free agents board (lib/free-agents.js): one listing per Steam account, id = the account.
+    // Anyone reads; only that account writes or deletes it.
+    match /scrimLeague/data/free_agents/{acct} {
+      allow get: if true;
+      allow list: if request.query.limit <= 500;
+      allow create, update: if steamUser()
+        && acct == string(request.auth.token.steam)
+        && request.resource.data.keys().hasOnly(['v', 'account', 'name', 'status', 'positions', 'divs', 'need', 'server', 'times', 'strengths', 'contact', 'note', 'updatedAt'])
+        && request.resource.data.keys().size() == 13
+        && request.resource.data.v == 1
+        && request.resource.data.account == request.auth.token.steam
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 24
+        && request.resource.data.status in ['lft', 'open', 'stack', 'standin']
+        && request.resource.data.positions is list
+        && request.resource.data.positions.size() >= 1 && request.resource.data.positions.size() <= 5
+        && request.resource.data.positions.toSet().hasOnly([1, 2, 3, 4, 5])
+        && request.resource.data.divs is list
+        && request.resource.data.divs.size() >= 1 && request.resource.data.divs.size() <= 7
+        && request.resource.data.divs.toSet().hasOnly(schedDivs())
+        && request.resource.data.need is int
+        && request.resource.data.need >= 0 && request.resource.data.need <= 4
+        && request.resource.data.server in ['', 'US East', 'US West', 'EU West', 'South America', 'Other']
+        && request.resource.data.times is string && request.resource.data.times.size() <= 60
+        && request.resource.data.strengths is list && request.resource.data.strengths.size() <= 4
+        && request.resource.data.strengths.toSet().hasOnly(['shotcaller', 'drafter', 'laner', 'teamfight', 'vision', 'pool', 'flex', 'comms', 'reliable', 'learner'])
+        && request.resource.data.contact is string
+        && request.resource.data.contact.size() >= 1 && request.resource.data.contact.size() <= 40
+        && request.resource.data.note is string && request.resource.data.note.size() <= 200
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if (steamUser() && acct == string(request.auth.token.steam)) || (request.auth != null && request.auth.token.email == "jonahbyu@gmail.com");
+    }
+
     // Casts: links to a cast of a game with the caster's name, shown on the game page.
     // `game` is the page's ID (OpenDota match ID or 32-hex upload ID), `league` the division
     // key. No updates (delete and add again). Delete is open to anyone signed in; the site

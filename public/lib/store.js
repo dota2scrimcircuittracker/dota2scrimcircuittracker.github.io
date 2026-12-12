@@ -427,6 +427,28 @@ export async function deleteTeamEvent(id) {
   await deleteDoc(doc(teamEvents, id));
 }
 
+// ---------- free agents ----------
+// One listing per Steam account, id = the account (lib/free-agents.js). Anyone can read the
+// board; only the account itself writes or removes its listing.
+const freeAgents = collection(fantasyDb, "scrimLeague", "data", "free_agents");
+export async function listFreeAgents() {
+  const snap = await getDocs(query(freeAgents, orderBy("updatedAt", "desc"), limit(MAX_MATCHES)));
+  return snap.docs.map((d) => ({ ...d.data(), updatedAt: d.data().updatedAt?.toDate?.() ?? null }));
+}
+// l: a listing that passed listingProblem.
+export async function saveFreeAgent(l) {
+  const account = await steamSigned();
+  await setDoc(doc(freeAgents, String(account)), {
+    v: 1, account, name: l.name.trim(), status: l.status, positions: l.positions, divs: l.divs, need: l.need,
+    server: l.server ?? "", times: (l.times ?? "").trim(), strengths: l.strengths ?? [], contact: l.contact.trim(),
+    note: (l.note ?? "").trim(), updatedAt: serverTimestamp(),
+  });
+}
+export async function deleteFreeAgent() {
+  const account = await steamSigned();
+  await deleteDoc(doc(freeAgents, String(account)));
+}
+
 // ---------- casts ----------
 // Links to a cast of a game (YouTube, Twitch, …) with the caster's name, shown on the game
 // page for anyone to click. `game` is the page's game ID (an OpenDota match ID or a 32-hex

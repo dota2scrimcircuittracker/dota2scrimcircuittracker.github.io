@@ -20,6 +20,7 @@ export function renderPrivacy() {
       <li><b>Uploaded games</b>: the teams, heroes, players and stats read from your screenshots. The screenshots themselves stay in your browser.</li>
       <li><b>Casts</b>: the link and the caster's name.</li>
       <li><b>Scheduled scrims</b>: the two teams, the start time and the format.</li>
+      <li><b>Free agent listings</b>: your Steam account ID and what you put in the listing, including your Discord name. Anyone can read them until you remove yours. They leave the board 30 days after your last update.</li>
     </ul>
     <p><b>Feedback</b> isn't shown on the site: your name, your notes and pictures of the pages you marked go to Fav, and may be posted in the league Discord to follow up.</p>
 

@@ -381,10 +381,10 @@ const metaMenu = async (src) => ({ items: [
 const toolsMenu = async (src) => ({ items: (await toolsPage()).toolList(src).map(({ name, href, action }) => ({ name, href: href ?? "#", action })) });
 // The nav tab a page belongs to: Players and Heroes live under Meta; the Drafter, Upload and the
 // table builder under Tools.
-const NAV_OF = { players: "meta", heroes: "meta", drafter: "tools", upload: "tools", search: "tools", streamkit: "tools", schedule: "tools" };
+const NAV_OF = { players: "meta", heroes: "meta", drafter: "tools", upload: "tools", search: "tools", streamkit: "tools", schedule: "tools", freeagents: "tools" };
 const navOf = (section) => NAV_OF[section] ?? section;
 // The page's own name for the window title, where it isn't its nav tab's.
-const SECTION_TITLE = { auction: "Draft", players: "Players", heroes: "Heroes", drafter: "Drafter", upload: "Upload", search: "Search", streamkit: "Stream kit", schedule: "Schedule" };
+const SECTION_TITLE = { auction: "Draft", players: "Players", heroes: "Heroes", drafter: "Drafter", upload: "Upload", search: "Search", streamkit: "Stream kit", schedule: "Schedule", freeagents: "Free agents" };
 // The Gallery keeps its sub-tab in the path and no league in the address.
 const galleryMenu = async () => ({ items: GALLERY_TABS.map(([, label, seg]) => ({ name: label, href: `#/gallery${seg ? `/${seg}` : ""}` })) });
 async function weekMenu(src) {
@@ -699,6 +699,7 @@ export function route() {
     else if (h.startsWith(`${r}/search`)) { section = "search"; page = async () => (await searchPage()).renderSearch(src); }
     // The same page in every division and All: it acts for whichever teams have you on their roster.
     else if (h.startsWith(`${r}/schedule`)) { section = "schedule"; page = async () => (await import("./pages/schedule.js")).renderSchedule(src); }
+    else if (h.startsWith(`${r}/free-agents`)) { section = "freeagents"; page = async () => (await import("./pages/free-agents.js")).renderFreeAgents(src); }
     else if (h.startsWith(`${r}/tools`)) { section = "tools"; page = () => renderTools(src); }
     else if (/^\/(cards|gallery)(\/|$)/.test(h.slice(r.length))) { section = "gallery"; page = async () => (await galleryPage()).renderGallery(src, h.slice(r.length).split("/")[2], !!gal); }
     else if (/^(\/(standings|matches|crosstable|race)?)?\/?$/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
@@ -758,11 +759,11 @@ export function route() {
   // and past leagues no Schedule: their Teams instead.
   // A section whose path differs from its name (the Stream kit lives at /stream-kit).
   // A mini's Draft tab (section "auction") lives at /draft and only minis have it: other leagues open on Teams.
-  const tab = section === "standings" ? "" : ({ streamkit: "stream-kit", auction: "draft" })[section] ?? section;
+  const tab = section === "standings" ? "" : ({ streamkit: "stream-kit", auction: "draft", freeagents: "free-agents" })[section] ?? section;
   leagueMenu.querySelectorAll("a").forEach((a) => {
     const l = a.dataset.league;
     if (!SOURCES[l]) return;
-    a.href = `${SOURCES[l].root}/${(l === "scrim" && tab === "drafter") || (SOURCES[l].past && tab === "schedule") || (section === "auction" && !SOURCES[l].mini) ? "" : tab}`;
+    a.href = `${SOURCES[l].root}/${(l === "scrim" && tab === "drafter") || (SOURCES[l].past && (tab === "schedule" || tab === "free-agents")) || (section === "auction" && !SOURCES[l].mini) ? "" : tab}`;
   });
   divisionBar(src, h);
   timeBar(src, tm);

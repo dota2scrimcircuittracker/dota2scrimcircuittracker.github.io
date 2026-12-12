@@ -267,6 +267,8 @@ export const INFO = {
   fb_death_rate: "Share of games where they were first blood's victim.",
   radiant_rate: "How often Radiant (bottom left) won, over every game with a draft.",
   pauses: "The game with the most paused time this week.",
+  fa_board: "Players post their own listing, signed in with Steam, so nobody can list someone else. Last season's numbers are filled in from the league data: where their team finished in the group stage, their tier rating, most-played heroes and best stats. Listings drop off after 30 days unless the player taps Still looking.",
+  fa_strengths: "Gold chips are the stats this player scored best at last season (0–100 against their position across the division, 60+ shown). Grey chips are what they say about themselves.",
   donate: "Donations go towards improving the site. Ko-fi handles donations and Stripe handles shop payments; no card details are stored here.",
 };
 

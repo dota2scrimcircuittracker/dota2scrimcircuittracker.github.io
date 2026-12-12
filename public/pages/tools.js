@@ -12,6 +12,7 @@ export function toolList(src) {
     // S48 rosters only, so no past league has them. One page, two tabs (pages/schedule.js).
     src.ad2l && !src.past && { id: "scrims", name: "Scrim scheduler", sub: "Ask other teams for a scrim, or answer one.", href: `${src.root}/schedule?tab=scrims` },
     src.ad2l && !src.past && { id: "players", name: "Player schedule", sub: "Set when you can play, and see when your team is free.", href: `${src.root}/schedule?tab=players` },
+    src.ad2l && !src.past && { id: "freeagents", name: "Free agents", sub: "Players looking for a team and stacks looking for players, with last season's numbers.", href: `${src.root}/free-agents` },
     // A past league links to its own review (pages/wrapped.js); this season's to the Wrapped page.
     src.past && { id: "wrapped", name: `${src.division} Wrapped`, sub: `${src.mini ? "The mini" : "The division"} in review: its awards, drafts and season averages.`, href: `${src.root}/wrapped/review` },
     src.ad2l && !src.past && { id: "wrapped", name: `${SEASON.name} Wrapped`, sub: "The season in review: every division's awards and any player's own Wrapped. Opens when the season ends.", href: "#/wrapped" },
@@ -29,6 +30,7 @@ const ICONS = {
   upload: '<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>',
   scrims: '<rect x="3.5" y="5" width="17" height="15" rx="1"/><path d="M3.5 10h17M8 3v4M16 3v4M9 13l6 4M15 13l-6 4"/>',
   players: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
+  freeagents: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><path d="M17 8v6M14 11h6"/>',
   table: '<rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/>',
   stream: '<rect x="3.5" y="5" width="17" height="11" rx="1.5"/><path d="M8 20h8M12 16v4M10 8.5l4 2.5-4 2.5z"/>',
   feedback: '<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h6M12 7.5v6"/>',

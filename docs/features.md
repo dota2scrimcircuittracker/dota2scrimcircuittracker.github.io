@@ -433,6 +433,9 @@ Click any player name: record, KDA, GPM, damage, kill participation, tier (with 
 breakdown), best games, stat ranks in the league and overall, hero pool (W–L per hero) and every
 game they played (sortable).
 
+A **Leagues** line under the team line links every division, mini and past season they have games
+in, newest first, with the one being viewed in bold. Hidden when there's only one.
+
 **All leagues** (AD2L profiles, the default): a player who also played in another S48 division
 (stand-in games), a mini or a past season gets those games on their profile too (`parts/combined.js`,
 matched by account). A switch under the team line picks **All leagues** or **<league> only**
@@ -855,6 +858,23 @@ team grid shows how many of the roster are free each hour, the best times, and w
 theirs in. The team calendar lists the team's events (anyone on the roster adds or deletes them:
 a title, a start and a length) and its confirmed scrims. Only the roster sees the tab; that's the
 site's check, not the rules' (any Steam sign-in can read the data from Firestore directly).
+
+## Free agents (`/<league>/free-agents`)
+
+Under Tools in every league (`pages/free-agents.js`, logic in `lib/free-agents.js`). Every
+division's listings on one board; switching league keeps the page. A listing has a status
+(Looking for a team, Open to offers, Stack looking for players with how many it needs, Available
+as a stand-in), positions (a stack's are the ones it needs), divisions, server, when they play,
+up to 4 self-picked strengths, a Discord name (tap to copy) and a note. Last season fills in from
+`data/free-agent-season.json`: division and team, where the team finished the group stage
+(Heroic/Aegis within A or B), team and personal records, tier and rating, top 3 heroes, medal,
+and up to 3 stats they scored 60+ on (gold chips). Filters: status (with counts), position,
+division, search (names, teams, heroes, notes); sort by newest, tier rating or team finish.
+Anyone can read; posting takes a Steam sign-in and writes `free_agents/<account>`, so nobody can
+list someone else. Edit, Still looking (moves it to the top) or Remove. Listings not updated in
+30 days drop off. The season file is made by hand when a season ends
+(`node scripts/gen/gen-free-agent-season.js`, ticketed games only) and stays as "last season"
+through the next one.
 
 ## Fantasy (AD2L divisions)
 
