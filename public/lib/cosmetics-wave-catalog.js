@@ -179,6 +179,10 @@ export const WAVE3_CATALOG=[
 ];
 const WAVE3_STATIC_FINISHES=['linen'];
 export const WAVE3_ANIMATED_FINISHES=WAVE3_CATALOG.filter(i=>i.type==='finish'&&!WAVE3_STATIC_FINISHES.includes(i.id)).map(i=>i.id);
+// Black Smoke (lib/cosmetics-black-smoke.js): the AD2L Wrapped opening's smoke as a finish, Nov 28.
+export const BLACK_SMOKE_CATALOG=[
+ {...item('finish','black-smoke','Black Smoke','epic','#141414','#8a8a8a','Black smoke drifts slowly across the art in thin, curling wisps, two layers crossing at their own pace.'),expansion:{wave:'smoke'}},
+];
 // Finishes that animate take the speed control; the particle ones also take the amount control.
-export const WAVE_ANIMATED_FINISHES=['risograph','confetti-pop','sketchbook','thermal-cam','vhs-tracking','rain-glass','aurora-veil','disco-ball','enso-ink-finish',...WAVE2_ANIMATED_FINISHES,...WAVE3_ANIMATED_FINISHES];
+export const WAVE_ANIMATED_FINISHES=['black-smoke','risograph','confetti-pop','sketchbook','thermal-cam','vhs-tracking','rain-glass','aurora-veil','disco-ball','enso-ink-finish',...WAVE2_ANIMATED_FINISHES,...WAVE3_ANIMATED_FINISHES];
 export const WAVE_PARTICLE_FINISHES=['confetti-pop','rain-glass','disco-ball'];

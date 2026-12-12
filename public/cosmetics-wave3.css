@@ -47,3 +47,5 @@
 .w3r-item:has([data-vote=approve]) .w3r-card{outline:2px solid #5fd38a;outline-offset:4px;border-radius:12px}
 .w3r-item:has([data-vote=tweak]) .w3r-card{outline:2px solid #ffcf4a;outline-offset:4px;border-radius:12px}
 .w3r-item:has([data-vote=cut]) .w3r-card{opacity:.45}
+/* Black Smoke's picker swatch (lib/cosmetics-black-smoke.js): the card's two smoke tiles, still, at the card's scale. */
+.black-smoke-swatch{background:url('/img/cosmetics/black-smoke-a.webp') 0 0/100% auto,url('/img/cosmetics/black-smoke-b.webp') 30% 20%/147% auto;opacity:.75}

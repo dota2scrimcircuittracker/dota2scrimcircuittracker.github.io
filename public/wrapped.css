@@ -586,6 +586,8 @@ html.wr-lite .wr-sig *, html.wr-lite .wr-sig *::before, html.wr-lite .wr-sig *::
 html.wr-lite .wr-wall { animation: none !important; }
 /* Animated slide borders stay drawn, frozen. */
 html.wr-lite .wr-border *, html.wr-lite .wr-border *::before, html.wr-lite .wr-border *::after { animation-play-state: paused !important; }
+/* Card finishes on any slide hold still too (the Black Smoke drift, lib/cosmetics-black-smoke.js, among them). */
+html.wr-lite .wave-finish * { animation-play-state: paused !important; }
 @media (prefers-reduced-motion: no-preference) {
   html.wr-lite .wr-stage .wr-wall img { animation: wr-wall 6s ease-out both !important; }
 }

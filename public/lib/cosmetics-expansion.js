@@ -10,6 +10,7 @@ import {borderSignature} from './cosmetics-border-upgrades.js';
 import {waveBorderHtml} from './cosmetics-wave-borders.js';
 import {redrawnBorderHtml,REDRAWN_BORDERS} from './cosmetics-redrawn-borders.js';
 import {waveFinishHtml} from './cosmetics-wave-finishes.js';
+import {blackSmokeSwatchHtml} from './cosmetics-black-smoke.js';
 import {waveSignatureHtml} from './cosmetics-wave-signatures.js';
 import {houseBorder,houseSignature,signatureInk} from './cosmetics-house-style.js';
 import {staticThumbnailImage} from './cosmetics-thumbnails.js';
@@ -138,6 +139,7 @@ export function expansionBorderSwatchHtml(item){
  borderSwatches.set(item.id,sample);return sample;
 }
 export function expansionFinishSwatchHtml(item){
+ if(item.id==='black-smoke')return blackSmokeSwatchHtml();
  if(!finishSwatches.has(item.id))finishSwatches.set(item.id,staticThumbnailImage(expansionFinishHtml(item),'exp-layer exp-finish'));
  return finishSwatches.get(item.id);
 }
@@ -215,7 +217,7 @@ if(typeof document!=='undefined'){
    if(visibility&&!watched.has(host)){watched.add(host);visibility.observe(host);if(host!==card)for(const k of host.children)if(watched.has(k)){visibility.unobserve(k);watched.delete(k);k.removeAttribute('data-effects-offscreen');}}
    const image=card.querySelector('.ft-art img');if(!image)continue;
    const src=image.getAttribute('src'),other=otherArtwork(src,image.dataset.wide);
-   for(const fragment of card.querySelectorAll('.exp-finish image,.exp-mirror image')){const want=fragment.classList.contains('exp-other-time')?other:src;if(fragment.getAttribute('href')!==want)fragment.setAttribute('href',want);}
+   for(const fragment of card.querySelectorAll('.exp-finish image:not(.exp-texture),.exp-mirror image')){const want=fragment.classList.contains('exp-other-time')?other:src;if(fragment.getAttribute('href')!==want)fragment.setAttribute('href',want);}
   }
  };
  const observer=new MutationObserver(records=>{

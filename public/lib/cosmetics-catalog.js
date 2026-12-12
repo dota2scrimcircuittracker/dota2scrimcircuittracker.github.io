@@ -1,6 +1,6 @@
 import {SMOKE_STYLES,SMOKE_MULTI,SMOKE_REAL,SMOKE_ADV} from './border-smoke.js';
 import {EXPANSION_CATALOG} from './cosmetics-expansion-catalog.js';
-import {WAVE_CATALOG,DOTA_CATALOG,ENSO_CATALOG,WAVE2_CATALOG,WAVE3_CATALOG,WAVE3_LIVE} from './cosmetics-wave-catalog.js';
+import {WAVE_CATALOG,DOTA_CATALOG,ENSO_CATALOG,WAVE2_CATALOG,WAVE3_CATALOG,WAVE3_LIVE,BLACK_SMOKE_CATALOG} from './cosmetics-wave-catalog.js';
 import {ARCANA_TOOLS,LIVING_BORDERS} from './cosmetics-arcana-catalog.js';
 // Approved collection. Edit rarity here to change future drops.
 export const CATALOG = [
@@ -1100,6 +1100,7 @@ CATALOG.push(...EXPANSION_CATALOG,...WAVE_CATALOG,...DOTA_CATALOG,...ENSO_CATALO
 // The November 3 wave is local-only until WAVE3_LIVE: on 127.0.0.1/localhost it drops, equips and renders like any item.
 const loopback=['127.0.0.1','localhost','[::1]'].includes(globalThis.location?.hostname);
 if(WAVE3_LIVE||loopback)CATALOG.push(...WAVE3_CATALOG);
+CATALOG.push(...BLACK_SMOKE_CATALOG);
 CATALOG.push(...LIVING_BORDERS,...ARCANA_TOOLS);
 // One-off items made for a single player. drops:false keeps them out of every pack; Fav hands them out with an item gift.
 // Local only until PERSONAL_LIVE.

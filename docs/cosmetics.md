@@ -80,6 +80,17 @@ card (styles were tuned on a 210 px card). All effects share one WebGL context a
 item unlocked: `?reviewCosmetics=all#/gallery/customize` on localhost (no account writes). Review pages:
 `public/_review/smoke-{borders,sigs,bench}.html` and `sand-wind.html` (gitignored).
 
+## Black Smoke
+
+An epic finish (`finish:black-smoke`, `BLACK_SMOKE_CATALOG` in `lib/cosmetics-wave-catalog.js`, live, drops and sells
+like any epic): the drifting smoke from the AD2L Wrapped opening slide over the card art. Drawn by
+`lib/cosmetics-black-smoke.js`: two tileable textures, `img/cosmetics/black-smoke-{a,b}.webp`, each drifting one tile
+per cycle (45s and 70s at speed 1, on the speed control) so the loop never jumps; the second is mirrored. The textures
+are the Wrapped smoke (`scripts/gen/wrapped-smoke.py`) with a pale haze round each wisp so they read on dark art
+(`scripts/gen/black-smoke.py`). Their `<image>`s carry `.exp-texture`, which the card watcher in
+`lib/cosmetics-expansion.js` skips (it points every other finish image at the card's art). Reduced motion stops the
+drift (shared `.exp-layer` rule); Wrapped's lite mode pauses it.
+
 ## November 3 wave (local only)
 
 25 items left after Fav's Nov 4 vote: 7 borders (Cedar, Cork, Damascus, Lapis, Stitched Leather, Lantern Festival,
