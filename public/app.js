@@ -15,6 +15,7 @@ import { mountMe, myLeagueHome } from "./parts/me.js";
 import { watchPlusSlots } from "./lib/hero-levels.js";
 import { startCardMotion } from "./lib/card-motion.js";
 import { perfOn, setPerfMode, watchLag } from "./lib/perf-mode.js";
+import { reloadIfStale } from "./lib/stale-build.js";
 
 // Upload (and editing an upload) and Predictions load on first visit.
 // Stream card (parts/stream-card.js): hide the site from the first frame; the card opens once the profile loads.
@@ -769,7 +770,7 @@ export function route() {
   // when they draw (crumbs).
   const label = SECTION_TITLE[section] ?? src.nav.find(([, key]) => key === section)?.[2] ?? "";
   setTitle(...(label ? [label] : []), leagueTitle);
-  return Promise.resolve(page()).then(goToSection).finally(() => footSync(src));
+  return Promise.resolve(page()).then(goToSection).catch(reloadIfStale).finally(() => footSync(src));
 }
 // An address outside every league: an archived scrim page, or no page at all.
 function routeNoPage(archived) {
@@ -802,7 +803,7 @@ function routePrivacy() {
   document.getElementById("nav").innerHTML = "";
   document.getElementById("div-switch").hidden = true;
   timeBar(null, false);
-  return import("./pages/privacy.js").then((m) => m.renderPrivacy());
+  return import("./pages/privacy.js").then((m) => m.renderPrivacy()).catch(reloadIfStale);
 }
 
 // Wrapped (#/wrapped): every season's and mini's reviews, outside any league (pages/wrapped.js).
@@ -813,7 +814,7 @@ function routeWrapped() {
   document.getElementById("nav").innerHTML = "";
   document.getElementById("div-switch").hidden = true;
   timeBar(null, false);
-  return import("./pages/wrapped.js").then((m) => m.renderWrapped(SOURCES.all));
+  return import("./pages/wrapped.js").then((m) => m.renderWrapped(SOURCES.all)).catch(reloadIfStale);
 }
 
 // Visit counts: Fav only, site-wide like Privacy (pages/stats.js).
@@ -824,7 +825,7 @@ function routeStats() {
   document.getElementById("nav").innerHTML = "";
   document.getElementById("div-switch").hidden = true;
   timeBar(null, false);
-  return import("./pages/stats.js").then((m) => m.renderStats());
+  return import("./pages/stats.js").then((m) => m.renderStats()).catch(reloadIfStale);
 }
 
 // The next season (#/s49/): a plain page, no league tabs, until it has league files of its own.
@@ -881,7 +882,7 @@ function routeGallery(segment) {
   document.getElementById("nav").innerHTML = "";
   document.getElementById("div-switch").hidden = true;
   timeBar(null, false);
-  return import("./pages/gallery.js").then((m) => m.renderGallery({ kicker: "AD2L Stat Tracker" }, segment, true));
+  return import("./pages/gallery.js").then((m) => m.renderGallery({ kicker: "AD2L Stat Tracker" }, segment, true)).catch(reloadIfStale);
 }
 
 // The picker page: no tabs, no time machine, and the menu opens each league's first page.

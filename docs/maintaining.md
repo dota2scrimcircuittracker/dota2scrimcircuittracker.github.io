@@ -17,7 +17,7 @@ npm run rules:test      # evaluate the Firestore rules against sample requests (
 The deploy build (preview pages, sitemap, trimmed data files, `404.html`) locally:
 
 ```
-cp -r public _site && node scripts/deploy/share-pages.js _site && node scripts/deploy/lite-data.js _site && cp _site/index.html _site/404.html
+cp -r public _site && node scripts/deploy/version-scripts.js _site && node scripts/deploy/share-pages.js _site && node scripts/deploy/lite-data.js _site && cp _site/index.html _site/404.html
 node server.js _site    # serves it like GitHub Pages (PORT=3001 to run beside npm start)
 ```
 
@@ -80,6 +80,12 @@ own division in full and every other division as a trimmed copy (below).
 Every push to `main` deploys to GitHub Pages (`.github/workflows/pages.yml`). It copies `public/`
 to `_site/` and adds:
 
+- **Script versions** (`scripts/deploy/version-scripts.js`, first, so every page copy has them): the
+  import map in index.html sends each script to an address with a hash of its contents
+  (`/lib/stats.js?v=1a2b3c4d`). GitHub Pages lets browsers keep a file for 10 minutes, so without
+  it a visitor could run a new page on an old script just after a deploy. Stylesheets aren't
+  versioned. A tab left open through a deploy can still meet an old script: the router then
+  reloads the page once (`public/lib/stale-build.js`).
 - **Page copies** (`scripts/deploy/share-pages.js`) at each shareable path (`/warrior/players/`
   …): the app's index.html with that page's title, description, canonical and preview card, so
   search engines index each page (they ignore `#/…`) and Discord shows a preview. Old `/ad2l/…`
