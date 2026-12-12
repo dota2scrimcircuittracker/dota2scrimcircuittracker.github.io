@@ -11,16 +11,21 @@ and change it: [maintaining.md](maintaining.md).
   colours); **AD2L Minis** (each past mini a card, "Drafted <month>", folded); **AD2L Season 47** (its eight
   divisions, folded); **Wrapped**
   (`/#/wrapped`, gold: its own page outside any league, with a Season row (S48, S47) and a Mini row of chips
-  at the top (`?w=now|s47|<mini key>`); the player and team finders and the review tiles below follow the pick, with your own Wrapped and your team's first if you played in it; a league's bare `/wrapped` forwards there); Gallery; Scrim League last. Cards glow in their colour and a sheen
+  at the top (`?w=now|s47|<mini key>`); the player and team finders and the review tiles below follow the pick, with your own Wrapped and your team's first if you played in it; a league's bare `/wrapped` forwards there); Gallery last. Cards glow in their colour and a sheen
   sweeps across on hover. Behind it (`app.js` hubBackdrop): two slow colour glows and a faint,
   tilted wall of hero art (18 random heroes each visit, from `img/hero-art/`), held still,
   faded out in the middle (moving, it kept Firefox's renderer busy). Phones show two league cards a row.
-- **League menu** — the same waterfall: Scrim League, then AD2L Season 48 (divisions, All
+- **League menu** — the same waterfall: AD2L Season 48 (divisions, All
   divisions) AD2L Minis (Spring 2026 … Spring 2024) and AD2L Season 47, each a folding group. Only the group
-  holding the league you're in is open (the current season on the scrims); any other unfolds.
+  holding the league you're in is open; any other unfolds.
   The menu scrolls when it's taller than the window. Only Season 48 has division data on the site;
   a past season kept on the site would get a group of its own the same way (app.js menuGroup).
-- **Scrim League** — our scrims: paste two post-game screenshots, the stats are read in your
+- **Scrim League — archived December 2026.** Nothing links to it: it's off the home page, league menu,
+  search, table builder, Wrapped card builder, players' All leagues view and the sitemap. `/scrims/…`
+  and the older `/week/`, `/teams/`, `/#/match/…` addresses open a "Scrim League archived" notice
+  (`app.js` routeNoPage); `/scrims/search`, `/scrims/schedule` and `/scrims/gallery` open All's search and
+  Schedule and the Gallery. The scheduler and player schedule live on under Tools. The saved scrims are still in Firestore and the page
+  code is still in the repo: reverting the archive commit brings it all back. How it worked: paste two post-game screenshots, the stats are read in your
   browser (Tesseract OCR, no AI, no API keys), you check them, and the game is saved. Every scrim
   page lives under `/scrims/` (`/scrims/week/`, `/scrims/players/`, `/scrims/teams/<team>`…),
   like a division's; the old `/week/`, `/teams/`, `/#/match/…` addresses forward. The nav
@@ -31,7 +36,7 @@ and change it: [maintaining.md](maintaining.md).
 - **AD2L S48 divisions** — Explorer, Voyager, Challenger, Warrior, Conqueror, Champion and
   Heroic/Aegis (the list lives in `public/lib/divisions.js`). Each has standings, every ticketed
   game with full stats, players, heroes, teams, predictions and unticketed uploads, pulled from
-  PlayOn + OpenDota. The league menu (top left) runs lowest to highest: Scrim, Explorer, Voyager,
+  PlayOn + OpenDota. The league menu (top left) runs lowest to highest: Explorer, Voyager,
   Challenger, Warrior, Conqueror, Champion, Heroic/Aegis. Champion lives at `/champion/` but is
   keyed `ad2l` in data files, Firestore and predictions; old `/ad2l/<page>` links forward to
   `/champion/<page>`.
@@ -185,7 +190,7 @@ and change it: [maintaining.md](maintaining.md).
   Every table search builds has **Edit this table** (it in the builder) and **Build my own
   table**; the second also sits next to the filters and as the table icon next to the search
   box in the top bar (for the league being viewed). The builder (`&table=team|player|hero`) has rows (teams,
-  players, heroes), league (**All AD2L**, a division, Heroic A or B, Scrims), period (whole
+  players, heroes), league (**All AD2L**, a division, Heroic A or B), period (whole
   season or the last 2, 4 or 8 weeks), a player table's team, minimum games (values from fewer
   games show greyed and sort last), presets, column sets saved in this browser, and columns in
   groups. Everything is in the address (`&cols=…&sort=…&dir=…&min=…&weeks=…&team=…&league=…`),
@@ -227,7 +232,7 @@ and change it: [maintaining.md](maintaining.md).
 - **Breadcrumbs and titles** — player, hero, team and game pages show league › list › page; the
   browser tab names the page first ("Players · AD2L S48 Warrior").
 - **Guided tour** ("New here?" in the footer) — tours AD2L divisions only: its first stop waits
-  for you to pick one (Scrim League is hidden). Its last basic stop opens the League menu on the
+  for you to pick one. Its last basic stop opens the League menu on the
   Minis and past seasons. Pause it and the button reads Resume. Spec:
   `docs/superpowers/specs/2026-09-29-guided-tour-design.md`.
 - **Feedback** (footer, and Tools in the nav) — anyone can mark up the site and say what they'd change: Snip (drag a
@@ -248,6 +253,7 @@ and change it: [maintaining.md](maintaining.md).
 - **Meta** — the Players and Heroes pages under one nav tab. Each page's title is a switch,
   "Players  Heroes", the other page a link. The Meta link opens Players.
 - **Tools** (`/<league>/tools`, `public/pages/tools.js`) — one card per tool: Drafter, Upload,
+  Scrim scheduler and Player schedule (S48 divisions and All),
   Table builder, Feedback (turns on feedback mode). The table builder's top-bar button is gone;
   the Drafter, Upload and table-builder pages light up Tools in the nav.
 - **Phone nav** — Teams, Content, Meta and Predict, then **More ▾** (Tools, Gallery),
@@ -427,8 +433,8 @@ breakdown), best games, stat ranks in the league and overall, hero pool (W–L p
 game they played (sortable).
 
 **All leagues** (AD2L profiles, the default): a player who also played in another S48 division
-(stand-in games), a mini or saved scrims gets those games on their profile too (`parts/combined.js`,
-matched by account; scrim games count 0.5 in the tier). A switch under the team line picks **All leagues** or **<league> only**
+(stand-in games), a mini or a past season gets those games on their profile too (`parts/combined.js`,
+matched by account). A switch under the team line picks **All leagues** or **<league> only**
 (`?leagues=this`); the note beside it names each league and its game count. Record, cards, best
 games, heroes, combat, laning, items, map and the Games list (with a League column; a game opens in
 its own league) use every game. The tier letter is one rating over every game against this
@@ -617,7 +623,7 @@ as a one-click suggestion, since an in-game name can differ from a roster name o
 that isn't on the team's roster asks: same player or a stand-in? The same game uploaded by both
 teams is detected and saved once.
 
-- **Private scrims** — tick "Private" to post the result only (teams, winner, kill score,
+- **Private scrims** (archived with the Scrim League) — tick "Private" to post the result only (teams, winner, kill score,
   duration). Heroes, players and stats never leave the browser. Private games count toward team
   records but not the tier list, player or hero tables. The game ID is built from teams + kill
   score + duration only, so it can't be used to guess a private game's heroes.
@@ -818,7 +824,7 @@ shrunk-resolution problem above, not a finding problem.
   final as a Bo5) shows the model's score and the chance of every score (`bestOfScores`, games
   independent). The winner's likeliest Bo3 score is always 2–0, since 2–1 needs a dropped game;
   a Bo5 is 3–1 until the favourite wins over 2 games in 3, then 3–0.
-- **Scrims** (Scrims → Predict) — anyone adds an upcoming scrim (two teams, start time,
+- **Scrims** (Scrims → Predict; archived with the Scrim League) — anyone adds an upcoming scrim (two teams, start time,
   Bo1/Bo2/Bo3); everyone calls it until it starts, same name-based leaderboard. Each card has
   **Upload game N** and **Private result** buttons that open the upload page with the scrim's
   team names filled in (and a one-click fix if the in-game names differ). A game counts toward a
@@ -826,7 +832,9 @@ shrunk-resolution problem above, not a finding problem.
   days after. Odds come from a rating per team fitted to every scrim result, pulled toward even. A Bo3
   card also shows the model's score and each score's chance (picks are still just the winner).
 
-## Scrim scheduler (`#/scrims/schedule`)
+## Scrim scheduler (`#/<division or all>/schedule`, under Tools)
+
+The same page in every S48 division and All; past seasons and minis don't have it.
 
 Teams find scrims here (`pages/schedule.js`, logic in `lib/scheduler.js`). Anyone signed in with
 Steam acts for the AD2L team whose roster has them (a pick list when they're on more than one;
@@ -835,7 +843,7 @@ each viewer's own time zone), Bo1/2/3, the divisions whose teams may answer (its
 a Champion request can be opened to Heroic) and a short note. Other teams answer at that time or
 suggest another; any number can answer, and each can change its time or withdraw until the
 asking team confirms one. Confirming closes the request and puts the scrim on the schedule as a
-fixture, so it shows under Upcoming scrims here and on Predict. The asking team can cancel an
+fixture, so it shows under Upcoming scrims. The asking team can cancel an
 open request. Requests and answers drop off a day after their time. Roster membership is checked
 on the site, not in the rules: every write records the Steam account that made it.
 

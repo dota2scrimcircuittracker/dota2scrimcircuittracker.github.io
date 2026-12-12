@@ -1,4 +1,4 @@
-// Player schedule (#/scrims/schedule?tab=players): each player's weekly availability and the
+// Player schedule (#/<league>/schedule?tab=players): each player's weekly availability and the
 // team's own events, seen by the team's roster only (hidden on the site; see the rules).
 //
 // Availability is a weekly pattern saved as `slots`, 168 characters of "0"/"1": one per UTC hour

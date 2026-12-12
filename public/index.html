@@ -6,13 +6,13 @@
   <base href="/">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>AD2L Stat Tracker</title>
-  <meta name="description" content="Dota 2 AD2L and scrim stats: standings, weekly recaps, players, heroes and predictions.">
+  <meta name="description" content="Dota 2 AD2L stats: standings, weekly recaps, players, heroes and predictions.">
   <meta name="theme-color" content="#0c0b0a">
   <!-- Link previews. Other pages get their own from scripts/deploy/share-pages.js at deploy. -->
   <meta property="og:site_name" content="AD2L Stat Tracker">
   <meta property="og:type" content="website">
   <meta property="og:title" content="AD2L Stat Tracker">
-  <meta property="og:description" content="Dota 2 AD2L and scrim stats: standings, weekly recaps, players, heroes and predictions.">
+  <meta property="og:description" content="Dota 2 AD2L stats: standings, weekly recaps, players, heroes and predictions.">
   <meta property="og:url" content="https://dota2scrimcircuittracker.github.io/">
   <meta property="og:image" content="https://dota2scrimcircuittracker.github.io/img/og/site.png">
   <meta property="og:image:width" content="1200">
@@ -77,7 +77,6 @@
         <button class="league-btn" id="league-btn" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="league-menu">League<span class="caret" aria-hidden="true"></span></button>
         <div class="league-menu" id="league-menu" hidden>
           <div class="menu-label">Switch league</div>
-          <a href="#/scrims" data-league="scrim"><b>Scrim League</b><span>Our scrims · uploaded screenshots</span></a>
           <!-- The AD2L divisions go here, lowest first (app.js, from lib/divisions.js). -->
           <a href="#/all/" data-league="all"><b>AD2L · All Divisions</b><span>Every division in one view</span></a>
         </div>
@@ -116,7 +115,7 @@
     <span>Not affiliated with Valve.</span>
     <!-- Where the numbers come from; on AD2L pages, when that division last synced (app.js footSync). -->
     <span class="foot-data">AD2L data from <a href="https://dota.playon.gg/" target="_blank" rel="noopener">PlayOn</a> and
-      <a href="https://www.opendota.com/" target="_blank" rel="noopener">OpenDota</a>; scrims uploaded here<span id="foot-sync"></span> · <a href="#/privacy">Privacy</a></span>
+      <a href="https://www.opendota.com/" target="_blank" rel="noopener">OpenDota</a><span id="foot-sync"></span> · <a href="#/privacy">Privacy</a></span>
     <div class="foot-links">
       <!-- Feedback mode (lib/feedback.js); also under Tools in the nav. -->
       <button class="fb-open" id="fb-open" type="button" title="Suggest a change: mark up any page and say what you'd change" aria-pressed="false">

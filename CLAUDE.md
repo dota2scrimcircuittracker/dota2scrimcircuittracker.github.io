@@ -54,8 +54,9 @@ Router: `route()` in `public/app.js`. Hash URLs. `core.js` is shared helpers and
 | `#/<division>/game/<id>` | `pages/games.js` | game page |
 | `#/<division>/cards`, `/gallery` | `pages/gallery.js` | |
 | `#/<division>/predict`, `/drafter`, `/upload`, `/edit/<id>` | `pages/predict.js`, `drafter.js`, `upload.js` | load on first visit |
+| `#/<division>/tools`, `/schedule` | `pages/tools.js`, `schedule.js` | scrim scheduler and player schedule: one page, two tabs |
 | fantasy: opened from `pages/predict.js`, not routed in `app.js` | `pages/fantasy.js` | Steam sign-in via Worker |
-| `#/scrims/...` | `pages/games.js` + same pages | scrims, `/match/<id>` |
+| `#/scrims/...` | `app.js` routeNoPage | archived Dec 2026: a notice. Page code and Firestore data kept (`docs/features.md`) |
 | `#/stats`, `#/privacy`, `/<division>/search` | `pages/stats.js`, `privacy.js`, `search.js` | |
 
 Where logic lives:

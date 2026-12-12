@@ -2,10 +2,8 @@
 
 **Live: https://dota2scrimcircuittracker.github.io/**
 
-A for-fun stats site for our Dota 2 scrims and every AD2L Season 48 division.
+A for-fun stats site for every AD2L Season 48 division.
 
-- **Scrims** — paste two post-game screenshots; the stats are read in your browser (Tesseract
-  OCR, no AI, no API keys), you check them, and the game is saved.
 - **AD2L divisions** — standings, every ticketed game with full stats from parsed replays
   (gold, laning, combat, items, ward and vision maps), players with a tier list, heroes and
   drafts, teams, a weekly recap, and predictions against a model. Pulled from PlayOn and OpenDota

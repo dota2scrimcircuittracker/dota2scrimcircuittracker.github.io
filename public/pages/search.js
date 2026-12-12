@@ -20,9 +20,9 @@ const TYPES = [["all", "All"], ["team", "Teams"], ["player", "Players"], ["hero"
 const SCOPE = { league: "League", teams: "All teams", players: "All players", heroes: "All heroes", team: "Team", player: "Player", hero: "Hero" };
 const ALL_OF = { teams: "team", players: "player", heroes: "hero" };
 const KIND = { team: "Team", player: "Player", hero: "Hero" };
-const LEAGUES = [...Object.keys(DIVISIONS), "scrim"];
+const LEAGUES = Object.keys(DIVISIONS);
 const rootOf = (k) => SOURCES[k].root;
-const leagueName = (k) => (k === "scrim" ? "Scrims" : DIVISIONS[k]?.short ?? k);
+const leagueName = (k) => DIVISIONS[k]?.short ?? k;
 const snippet = (t) => INFO[t.key] ?? t.text ?? "";
 const chip = (e) => (e.league && e.leagueLabel ? `<span class="lg-chip" data-lg="${e.league}" title="${esc(e.leagueLabel)}">${esc(e.tag ?? e.leagueLabel)}</span>` : "");
 // A merged player (lib/search.js mergePlayers) shows a chip for every league they played in.
@@ -110,7 +110,7 @@ export async function renderSearch(src) {
         <div class="tt-table" data-kind="${kind}" data-cols="${cols.join(",")}" data-sort="${t.table[kind][0]}"></div>${tableActs(kind, cols, t.table[kind][0])}`;
     }
     if (scope === "league") {
-      const opts = LEAGUES.filter((k) => !(t.league.ad2l && k === "scrim"));
+      const opts = LEAGUES;
       const on = opts.includes(pickLeague) ? pickLeague : opts[0];
       return `<label class="sr-lgpick">League <select class="sr-lg">${opts.map((k) => `<option value="${k}"${k === on ? " selected" : ""}>${esc(leagueName(k))}</option>`).join("")}</select></label>
         <a class="sr-go" href="${leagueHref(rootOf(on), t.league)}">Open ${esc(t.title)} →</a>`;

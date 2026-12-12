@@ -343,6 +343,8 @@ async function divGames(src) {
   return up.length ? [...d.games, ...up].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)) : d.games;
 }
 
+// The Scrim League is archived (Dec 2026): nothing links to it and app.js route() answers #/scrims/…
+// with a notice. Its source and pages stay for bringing it back.
 // Scrim pages live under #/scrims/ like a division's under #/<slug>/ (old #/week, #/teams…
 // links forward, app.js route). Teams (#/scrims/) holds the table, the matches and the team grid.
 export const SOURCES = {
@@ -350,7 +352,7 @@ export const SOURCES = {
     key: "scrim", kicker: "The ledger", load: allMatches, root: "#/scrims",
     link: (m) => `#/scrims/match/${m.id}`, base: "#/scrims/content",
     empty: `The ledger is empty. <a href="#/scrims/upload">Upload the first scrim</a>.`,
-    nav: [["#/scrims/", "standings", "Teams"], ["#/scrims/content", "week", "Content"], ["#/scrims/players", "meta", "Meta"], ["#/scrims/predict", "predict", "Predict"], ["#/scrims/schedule", "schedule", "Schedule"], ["#/scrims/tools", "tools", "Tools"], ["#/gallery", "gallery", "Gallery", "nav-cta"]],
+    nav: [["#/scrims/", "standings", "Teams"], ["#/scrims/content", "week", "Content"], ["#/scrims/players", "meta", "Meta"], ["#/scrims/predict", "predict", "Predict"], ["#/scrims/tools", "tools", "Tools"], ["#/gallery", "gallery", "Gallery", "nav-cta"]],
   },
 };
 // AD2L divisions: `ad2l` marks the PlayOn/OpenDota pages, `root` prefixes their routes

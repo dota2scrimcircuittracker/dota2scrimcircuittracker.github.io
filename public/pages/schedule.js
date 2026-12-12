@@ -1,6 +1,5 @@
-// Scrim scheduler (#/scrims/schedule): teams ask for scrims, others answer, the asking team
-// confirms one, and confirmed scrims list as upcoming (they're scrim fixtures, so Predict shows
-// them too). Acting for a team takes a Steam sign-in on that team's AD2L roster. Loaded on demand.
+// Scrim scheduler (#/<league>/schedule, under Tools): teams ask for scrims, others answer, the asking team
+// confirms one, and confirmed scrims list as upcoming. Acting for a team takes a Steam sign-in on that team's AD2L roster. Loaded on demand.
 // Player schedule (?tab=players): your weekly availability, when your team is free, and the
 // team's calendar, for the teams whose roster has you.
 import { esc, app, pageHead, teamLink, SOURCES, DIVISIONS, ALL_DIVS, divLite, playerTabs, wirePlayerTabs } from "../core.js";
@@ -10,7 +9,6 @@ import { steamAccount, steamLoginUrl, listFixtures, listScrimRequests, listScrim
 import { rosterTeams, requestProblem, offerProblem, openRequests, myRequests, myOffers, upcomingScrims, fixtureName, NOTE_MAX } from "../lib/scheduler.js";
 import { zoneOffset, localGrid, fromGrid, overlap, bestHours, eventProblem, teamCalendar, EVENT_MINUTES, EVENT_TITLE_MAX } from "../lib/availability.js";
 
-const KICKER = SOURCES.scrim.kicker;
 const TEAM_KEY = "scrim-acting-team";
 
 // <input type="datetime-local"> value for a Date, in the viewer's time zone, and back.
@@ -27,15 +25,15 @@ function savedTeam(teams) {
   return teams.find((t) => `${t.div}:${t.id}` === v) ?? teams[0] ?? null;
 }
 
-export async function renderSchedule() {
-  app.innerHTML = loading(KICKER, "Scrim scheduler");
+export async function renderSchedule(src) {
+  app.innerHTML = loading(src.kicker, "Schedule");
   let account, requests, offers, fixtures, leagues;
   try {
     [account, requests, offers, fixtures, leagues] = await Promise.all([
       steamAccount(), listScrimRequests(), listScrimOffers(), listFixtures().catch(() => []),
       Promise.all(ALL_DIVS.map(async (key) => ({ key, data: await divLite(key).catch(() => null) }))),
     ]);
-  } catch (e) { app.innerHTML = `${pageHead(KICKER, "Scrim scheduler")}${errorBox(e)}`; return; }
+  } catch (e) { app.innerHTML = `${pageHead(src.kicker, "Schedule")}${errorBox(e)}`; return; }
   const now = Date.now();
   const teams = rosterTeams(account, leagues);
   const me = savedTeam(teams);
@@ -93,11 +91,15 @@ export async function renderSchedule() {
       <div class="fx-meta muted">${n ? `${n} team${n === 1 ? " has" : "s have"} answered` : "No answers yet"}</div>${acts}</article>`;
   }).join("");
 
+  // A fixture has only names; the request it came from has the teams, for links.
+  const sides = (f) => {
+    const r = requests.find((x) => x.fixture === f.id);
+    return r ? [team(r.div, r.team, r.team_name), team(r.opp_div, r.opp_team, r.opp_name)] : [esc(f.team_a), esc(f.team_b)];
+  };
   const upcomingHtml = upcoming.length ? `<div class="table-wrap"><table class="sch-upcoming"><tbody>${upcoming.map((f) => `<tr>
       <td class="l">${esc(whenLabel(f.start))}</td>
-      <td class="l">${teamLink(SOURCES.scrim, f.team_a)} <i>vs</i> ${teamLink(SOURCES.scrim, f.team_b)}</td>
-      <td>Bo${f.best_of}</td></tr>`).join("")}</tbody></table></div>
-      <p class="muted">Call them on <a href="#/scrims/predict">Predict</a>.</p>`
+      <td class="l">${sides(f).join(" <i>vs</i> ")}</td>
+      <td>Bo${f.best_of}</td></tr>`).join("")}</tbody></table></div>`
     : `<p class="muted">Nothing scheduled yet.</p>`;
 
   const start = new Date(now + 864e5);
@@ -123,8 +125,8 @@ export async function renderSchedule() {
   const playersHtml = account == null
     ? `<p class="muted">Sign in with Steam to set when you can play and see your team's schedule.</p>`
     : !me ? `<p class="muted">The player schedule is for players on an AD2L roster.</p>` : ps.html;
-  const tabs = playerTabs(pageTabs(SCHEDULE_TABS, SOURCES.scrim, [["scrims", scrimsHtml], ["players", playersHtml]]), { store: "scheduleTab", label: "Schedule sections" });
-  app.innerHTML = `${pageHead(KICKER, "Scrim scheduler", "Times show in your time zone.", tabs.bar)}
+  const tabs = playerTabs(pageTabs(SCHEDULE_TABS, src, [["scrims", scrimsHtml], ["players", playersHtml]]), { store: "scheduleTab", label: "Schedule sections" });
+  app.innerHTML = `${pageHead(src.kicker, "Schedule", "Times show in your time zone.", tabs.bar)}
     ${who}
     <div id="sch-msg"></div>
     ${tabs.panels}`;
@@ -132,12 +134,12 @@ export async function renderSchedule() {
 
   const say = (cls, text) => { app.querySelector("#sch-msg").innerHTML = `<div class="notice ${cls}">${esc(text)}</div>`; };
   const run = async (fn, fail) => {
-    try { await fn(); renderSchedule(); } catch (e) { console.warn(e); say("err", `${fail}: ${e.message}`); }
+    try { await fn(); renderSchedule(src); } catch (e) { console.warn(e); say("err", `${fail}: ${e.message}`); }
   };
 
   app.querySelector("#sch-team")?.addEventListener("change", (e) => {
     try { localStorage.setItem(TEAM_KEY, e.target.value); } catch { /* not remembered */ }
-    renderSchedule();
+    renderSchedule(src);
   });
 
   if (ps) ps.wire(run, say);

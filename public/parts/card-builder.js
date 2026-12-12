@@ -28,9 +28,9 @@ const FINISHES = itemsOf("finish"), BORDERS = itemsOf("border"), SIGS = itemsOf(
 const AUTO_BORDERS = BORDERS.filter((i) => i.a && i.b && !i.expansion).map((i) => i.id);
 // League names a description may give ("in Champion"), from the builder's own list: each league's key
 // and the words of its name (Champion is "ad2l"; "Heroic/Aegis" gives heroic and aegis).
-const leagueWords = (home) => Object.fromEntries([["scrims", "scrim"], ...tableLeaguesFrom(home)
+const leagueWords = (home) => Object.fromEntries(tableLeaguesFrom(home)
   .filter((k) => !k.includes("_") && k !== "all" && SOURCES[k])
-  .flatMap((k) => [...new Set([k, ...words(leagueLabel(k))])].filter((w) => w.length >= 4 && w !== "ad2l").map((w) => [w, k]))]);
+  .flatMap((k) => [...new Set([k, ...words(leagueLabel(k))])].filter((w) => w.length >= 4 && w !== "ad2l").map((w) => [w, k])));
 const catalogFor = (home) => ({ finishes: FINISHES, borders: BORDERS, sigs: SIGS, heroes: HERO_NAMES, leagues: leagueWords(home) });
 
 const EXAMPLES = ["Cev's KDA and GPM with an inferno finish", "best warder in Champion, gold, pop", "Fav's best game by GPM and damage", "best GPM game in Champion", "Juggernaut win rate on a Juggernaut wallpaper", "surprise me"];
@@ -287,9 +287,9 @@ export function wireCardBuilder(root, st0, league0, home, onChange) {
     if (st.who !== before || changedScope) { st.hero = topHero(scope, st.kind, row()) ?? st.hero; st.art = ""; }
     let unitMiss = "";
     if (st.unit && !lookOnly) {
-      // A match id: this league's game, else All AD2L's or Scrims'.
+      // A match id: this league's game, else All AD2L's.
       if (P.game && !unitAt(field(), P.game)) {
-        for (const lg of ["all", "scrim"].filter((x) => x !== league && SOURCES[x])) {
+        for (const lg of ["all"].filter((x) => x !== league && SOURCES[x])) {
           const keep = row()?.name;
           league = lg;
           if (!(await load())) return;

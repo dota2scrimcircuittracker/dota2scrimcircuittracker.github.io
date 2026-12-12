@@ -51,7 +51,7 @@ export async function renderPlayer(src, key) {
   let matches;
   try { matches = await src.load(); if (src.ad2l) await src.data(); } catch (e) { app.innerHTML = `${pageHead(src.kicker, "Player")}${errorBox(e)}`; return; }
   // All leagues (the default on an AD2L profile): their games in the other S48 divisions, the
-  // minis and the saved scrims join this league's (parts/combined.js). ?leagues=this shows this league only.
+  // minis and past seasons join this league's (parts/combined.js). ?leagues=this shows this league only.
   // `matches` stays this league's: ranks, the tier list and comparisons are against its field.
   const other = src.ad2l && !src.all && /^\d+$/.test(key) ? await otherLeagueGames(src.key, key).catch(() => null) : null;
   const leagueOnly = new URLSearchParams(location.search).get("leagues") === "this";
@@ -67,7 +67,7 @@ export async function renderPlayer(src, key) {
     const { renderScoutedPlayer } = await import("../parts/scouted.js");
     if (await renderScoutedPlayer(src, key).catch(() => false)) return;
   }
-  if (!h) { app.innerHTML = `${back}<div class="panel empty"><strong>No games found for this player</strong>Private scrims don't include players.</div>`; return; }
+  if (!h) { app.innerHTML = `${back}<div class="panel empty"><strong>No games found for this player</strong></div>`; return; }
   const s = h.summary;
 
   // Tier-list line, if they have enough games.

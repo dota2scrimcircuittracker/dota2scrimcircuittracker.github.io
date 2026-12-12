@@ -1,6 +1,6 @@
 // Tables on the search results page (pages/search.js): every team, player or hero in a scope in
 // the shared sortable table (lib/tables.js has the columns), and the builder around it: rows,
-// league (All AD2L, a division, Heroic A or B, Scrims), period, a player table's team, minimum
+// league (All AD2L, a division, Heroic A or B), period, a player table's team, minimum
 // games, presets and saved sets, columns by group. A league's games load only when a table is
 // drawn, the same lists the team, Players and Heroes pages read.
 import { esc, SOURCES, DIVISIONS, divInfo, sortableTable, teamLink, playerLink, heroLink, portrait } from "../core.js";
@@ -9,14 +9,13 @@ import { isBye } from "../lib/playoffs.js";
 import { INFO } from "../lib/glossary.js";
 import { KINDS, column, tableRows, cellText, inPeriod, tableState, WEEKS } from "../lib/tables.js";
 
-// Scopes, in the builder's order: All AD2L, each division (Heroic with its A and B views), Scrims.
-export const TABLE_LEAGUES = ["all", ...Object.keys(DIVISIONS).flatMap((k) => [k, ...(DIVISIONS[k].views ?? []).map((v) => `${k}_${v}`)]), "scrim"];
+// Scopes, in the builder's order: All AD2L, each division (Heroic with its A and B views).
+export const TABLE_LEAGUES = ["all", ...Object.keys(DIVISIONS).flatMap((k) => [k, ...(DIVISIONS[k].views ?? []).map((v) => `${k}_${v}`)])];
 // The builder's league list from a page in `home`: a past league (lib/minis.js, lib/seasons-past.js)
 // isn't in TABLE_LEAGUES, so it leads the list on its own pages.
 export const tableLeaguesFrom = (home) => (TABLE_LEAGUES.includes(home) || !SOURCES[home] ? TABLE_LEAGUES : [home, ...TABLE_LEAGUES]);
 export function leagueLabel(k) {
   if (k === "all") return "All AD2L";
-  if (k === "scrim") return "Scrims";
   const [div, view] = k.split("_");
   return DIVISIONS[div] ? `${DIVISIONS[div].short}${view ? ` · Division ${view.toUpperCase()}` : ""}` : divInfo(k)?.short ?? k;
 }

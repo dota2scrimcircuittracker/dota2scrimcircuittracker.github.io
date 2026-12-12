@@ -17,7 +17,7 @@ export function renderPrivacy() {
     <p>These are saved to a Google Firebase database and shown to everyone on the site:</p>
     <ul>
       <li><b>Predictions and brackets</b>: the name you type and your picks.</li>
-      <li><b>Uploaded games</b>: the teams, heroes, players and stats read from your screenshots. The screenshots themselves stay in your browser. A private scrim saves only the teams, winner, kill score and length.</li>
+      <li><b>Uploaded games</b>: the teams, heroes, players and stats read from your screenshots. The screenshots themselves stay in your browser.</li>
       <li><b>Casts</b>: the link and the caster's name.</li>
       <li><b>Scheduled scrims</b>: the two teams, the start time and the format.</li>
     </ul>

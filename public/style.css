@@ -511,8 +511,6 @@ h1 { font: 900 clamp(44px, 7vw, 84px)/.9 var(--display); text-transform: upperca
    AD2L season and the minis fold open in place; their underline runs through their leagues' colours. */
 .hub-rows { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 750px; }
 .hub-rows > .hub-all { max-width: none; }
-.hub-scrim::after { background: var(--jade); }
-.hub-scrim b { color: var(--jade); }
 .hub-wrapped::after { background: var(--gold); }
 .hub-wrapped b { color: var(--gold); }
 .hub-group { position: relative; background: var(--stone-2); border: 1px solid var(--seam-2); }
@@ -573,7 +571,6 @@ h1 { font: 900 clamp(44px, 7vw, 84px)/.9 var(--display); text-transform: upperca
 .hub-rows > .hub-all:hover::before, .hub-group > summary:hover::before { transform: translateX(100%); }
 .hub-group:hover { box-shadow: 0 16px 36px -18px rgba(232, 182, 76, .45); }
 .hub-group[open] .hub-group-body { background: rgba(12, 11, 10, .35); }
-.hub-scrim { --card-rgb: var(--jade-rgb); }
 .hub-wrapped { --card-rgb: 232, 182, 76; }
 .hub-wrapped b { text-shadow: 0 0 18px rgba(232, 182, 76, .45); }
 .hub-gallery { --card-rgb: 165, 139, 255; }
@@ -3436,8 +3433,7 @@ button.tour-open:hover:not(:disabled) { color: var(--on-accent); background: var
 button.tour-open.paused { color: var(--on-accent); background: var(--accent); border-color: var(--accent); }
 button.tour-open.paused:hover:not(:disabled) { background: color-mix(in srgb, var(--accent), #fff 18%); border-color: color-mix(in srgb, var(--accent), #fff 18%); }
 .tour-block { position: fixed; inset: 0; z-index: 90; }
-/* The tour only visits AD2L divisions: while it waits for a pick, the scrims are hidden. */
-body.tour-pick #league-menu a[data-league="scrim"], body.tour-pick .hub-list a[data-league="scrim"],
+/* The tour only visits single divisions: while it waits for a pick, the rest is hidden. */
 body.tour-pick #league-menu a[data-league="all"], body.tour-pick .hub-all { display: none; }
 .tour-block.dim { background: rgba(6, 5, 4, .66); transition: background .25s; }
 /* The spotlight: a transparent box whose huge shadow darkens everything else. */

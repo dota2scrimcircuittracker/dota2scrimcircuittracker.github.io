@@ -38,7 +38,7 @@ export const DRAFTER_MODES = [["upcoming", "Upcoming series"], ["teams", "Any tw
 // The Gallery: [collection.js tab, label, address segment]; the sub-tab is in the path (#/gallery/packs), not ?tab=.
 // The Gallery sub-tab is first and opens at plain #/gallery; #/gallery/gallery (its old address) still opens it.
 export const GALLERY_TABS = [["gallery", "Gallery", ""], ["feed", "Feed", "feed"], ["cup", "Arcana Cup", "cup"], ["collection", "Collection", "collection"], ["customize", "Customize", "customize"], ["packs", "Packs", "packs"], ["recycle", "Recycle", "recycle"], ...(shopVisible() ? [["shop", "Shop", "shop"]] : [])]; // Shop: local dev hosts only until it opens (lib/shop.js)
-// The scrims' Schedule page: the scrim scheduler, and your team's availability and calendar.
+// The Schedule page (under Tools): the scrim scheduler, and your team's availability and calendar.
 export const SCHEDULE_TABS = [["scrims", "Scrims"], ["players", "Player schedule"]];
 // The scrims' Teams page: the table built from the games, every match, and the team cards.
 export const SCRIM_TEAMS_TABS = [["table", "Table"], ["matches", "Matches"], ["teams", "Teams"]];

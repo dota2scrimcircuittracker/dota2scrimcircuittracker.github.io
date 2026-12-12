@@ -4,7 +4,7 @@ import { routeOf, sharePath } from "../public/lib/share.js";
 
 test("shareable routes map to preview paths and back", () => {
   for (const [hash, path] of [
-    ["#/", "/"], ["", "/"], ["#/scrims/week", "/scrims/week/"], ["#/scrims", "/scrims/"], ["#/scrims/", "/scrims/"], ["#/scrims/upload", "/scrims/upload/"], ["#/ad2l/", "/ad2l/"], ["#/champion/", "/champion/"], ["#/champion/players", "/champion/players/"], ["#/heroic/b/week", "/heroic/b/week/"], ["#/champion/content", "/champion/content/"], ["#/scrims/content", "/scrims/content/"], ["#/heroic/b/content", "/heroic/b/content/"], ["#/all/content", "/all/content/"],
+    ["#/", "/"], ["", "/"], ["#/ad2l/", "/ad2l/"], ["#/champion/", "/champion/"], ["#/champion/players", "/champion/players/"], ["#/heroic/b/week", "/heroic/b/week/"], ["#/champion/content", "/champion/content/"], ["#/heroic/b/content", "/heroic/b/content/"], ["#/all/content", "/all/content/"],
     ["#/heroic/a/", "/heroic/a/"], ["#/heroic/teams/14999", "/heroic/teams/14999/"], ["#/champion/game/8969465019", "/champion/game/8969465019/"],
     ["#/conqueror/", "/conqueror/"], ["#/conqueror/players", "/conqueror/players/"], ["#/conqueror/teams/14095", "/conqueror/teams/14095/"],
     ["#/warrior/", "/warrior/"], ["#/warrior/week", "/warrior/week/"], ["#/challenger/players", "/challenger/players/"],
@@ -28,6 +28,6 @@ test("shareable routes map to preview paths and back", () => {
 });
 
 test("routes without a preview page return null", () => {
-  for (const hash of ["#/champion/wrapped", "#/all/wrapped", "#/week", "#/teams", "#/scrims/drafter", "#/scrims/teams/pub-stars", "#/scrims/match/abc", "#/heroic/a/game/123", "#/player/abc", "#/heroic/game/0123456789abcdef0123456789abcdef", "#/heroic/week/2", "#/scrims/player/1", "#/champion/player/abc","#/ad2l/week", "#/ad2l/teams/1", "#/match/abc", "#/all/predict", "#/all/upload", "#/all/teams/15000", "#/all/game/8969465019"])
+  for (const hash of ["#/champion/wrapped", "#/all/wrapped", "#/week", "#/teams", "#/scrims", "#/scrims/", "#/scrims/content", "#/scrims/upload", "#/scrims/drafter", "#/scrims/teams/pub-stars", "#/scrims/match/abc", "#/heroic/a/game/123", "#/player/abc", "#/heroic/game/0123456789abcdef0123456789abcdef", "#/heroic/week/2", "#/scrims/player/1", "#/champion/player/abc","#/ad2l/week", "#/ad2l/teams/1", "#/match/abc", "#/all/predict", "#/all/upload", "#/all/teams/15000", "#/all/game/8969465019"])
     assert.equal(sharePath(hash), null, hash);
 });

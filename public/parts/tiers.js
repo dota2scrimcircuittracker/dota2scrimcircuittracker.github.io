@@ -448,7 +448,7 @@ function tierHow(model, src) {
     <p>There's no starting number. In a breakdown, the stat rows add up to the stat points, and each multiplier shows the points it adds or takes away, so the rows add up to the score.</p>
 
     <h3>1. Role</h3>
-    <p>Each replay gives every player a position, 1 to 5. Positions 1–3 are <b>cores</b>, 4–5 <b>supports</b>. Games without positions (screenshot uploads, scrims) use net worth: a team's three richest players are its cores. Each game is scored in the role played, so a support who cored two games has those two scored as core.</p>
+    <p>Each replay gives every player a position, 1 to 5. Positions 1–3 are <b>cores</b>, 4–5 <b>supports</b>. Games without positions (screenshot uploads) use net worth: a team's three richest players are its cores. Each game is scored in the role played, so a support who cored two games has those two scored as core.</p>
 
     <h3>2. Each stat, against the same position</h3>
     <p>Each stat in each game is compared with the average for that position across ${pool}: a position 3 against other position 3s. The comparison is a z-score (standard deviations from average), capped at ±2.5 so one freak number can't carry a game, and flipped for stats where less is better.</p>
@@ -467,7 +467,7 @@ function tierHow(model, src) {
       <li><b>0</b> = the <b>worst</b> such average, but never closer to the position average than the best is. In a small league the worst player may be only a little below average, and they don't drop to 0 for it. Everyone else sits in between, in proportion.</li>
       <li><b>Stacks (supports)</b> are easier: 100 sits ${Math.round(EASE.support.stacks * 100)}% of the way from the worst stacker to the best. A few supports stack far more than anyone else, and without this everyone else would score close to nothing.</li>
     </ul>
-    <p>Each AD2L division and the scrim ledger has its own 100s and 0s, so a 90 in one division isn't the same as a 90 in another.</p>
+    <p>Each AD2L division has its own 100s and 0s, so a 90 in one division isn't the same as a 90 in another.</p>
 
     <h3>4. Stat points (out of 100)</h3>
     <p>Each stat is worth a fixed number of the 100 stat points (the tables below), and earns its 0–100 as a percentage of them. For example, a ${exWho}'s ${byPos ? exLabel : exLabel.toLowerCase()} is worth up to ${exMax} points, so ${byPos ? exLabel : `a ${exLabel.toLowerCase()}`} of 80/100 earns ${(exMax * 0.8).toFixed(1)}. ${byPos ? "A player who played several positions has each position's points scaled by their share of games (7 of 8 games at pos 1: 7/8 of each pos 1 stat's points)." : "A player who played both roles has each role's points scaled by their share of games (7 of 8 games as core: 7/8 of each core stat's points)."}</p>

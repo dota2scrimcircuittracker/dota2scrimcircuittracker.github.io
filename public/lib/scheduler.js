@@ -1,10 +1,10 @@
-// Scrim scheduler (#/scrims/schedule): a team asks for a scrim, other teams answer, the asking
+// Scrim scheduler (#/<league>/schedule, under Tools): a team asks for a scrim, other teams answer, the asking
 // team picks one. Anyone on an AD2L roster acts for their team, signed in with Steam.
 //
 // A request is { id, team, team_name, div, open_to: [division keys], start: Date, best_of, note,
 // account, status: "open" | "confirmed" | "cancelled" } plus, once confirmed, opp_team,
 // opp_name, opp_div and fixture (the scrim_fixtures entry it became, which is what the
-// Predict page and the upcoming list show). `div` is the poster's division; open_to the
+// upcoming list shows). `div` is the poster's division; open_to the
 // divisions whose teams may answer (the poster's own by default).
 // An offer is { id: "<request>_<div>_<team>", request, team, team_name, div, start, account }:
 // one per answering team per request. Its start is the request's or the time they'd rather.
