@@ -8,7 +8,7 @@ import { collectWards, wireWardMaps } from "../lib/wardmap.js";
 import { playerDeathsHtml, wireDeathMaps } from "../lib/deathmap.js";
 import { towerSummaryHtml, wireTowerMaps } from "../lib/towermap.js";
 import { info } from "../lib/glossary.js";
-import { app, pageHead, floorOf, teamLink, profileLinks, esc, pct, fmt, dec, portrait, playerTabs, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, when, heroLink, SOURCES, here, navigate } from "../core.js";
+import { app, pageHead, floorOf, teamLink, profileLinks, esc, pct, fmt, dec, portrait, playerTabs, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, when, heroLink, playerHref, SOURCES, here, navigate } from "../core.js";
 import { pageTabs, PLAYER_TABS } from "../lib/pagetabs.js";
 import { gameAnalysisHtml, wireGameAnalysis } from "../parts/analysis.js";
 import { combatTabHtml, fbCell, fbRole } from "../parts/combat.js";
@@ -170,6 +170,15 @@ export async function renderPlayer(src, key) {
     </div>`;
   })() : "";
 
+  // Every league they've played in, newest first, each opening their page there; this one is marked.
+  const leaguesLine = other?.leagues.length ? (() => {
+    const last = (ms) => Math.max(0, ...ms.map((m) => +(m.createdAt ?? 0)));
+    const here = { name: src.division, n: home?.games ?? 0, at: last(matches.filter((m) => m.players?.some(byPlayer(key)))) };
+    const all = [...(here.n ? [here] : []), ...other.leagues.map((l) => ({ name: l.name, league: l.league, n: l.matches.length, at: last(l.matches) }))].sort((a, b) => b.at - a.at);
+    return `<p class="pp-leagues"><span class="pl-k">Leagues</span> ${all.map((l) => { const t = `${l.n} game${l.n === 1 ? "" : "s"}`;
+      return l.league ? `<a href="${playerHref(SOURCES[l.league], key)}" title="${t}">${esc(l.name)}</a>` : `<b title="${t}">${esc(l.name)}</b>`; }).join('<span class="pl-sep" aria-hidden="true">·</span>')}</p>`;
+  })() : "";
+
   // One compact header: back link and league on one line, then name, tier, team line and the
   // tabs on a single row (the tabs wrap under it on narrow screens).
   app.innerHTML = `
@@ -180,6 +189,7 @@ export async function renderPlayer(src, key) {
           aria-label="${tierOf.tier} tier, rating ${tierOf.rating}. Open the breakdown" title="${tierOf.tier} tier · ${tierOf.rating} rating · click for the breakdown">
           <span class="tb-letter">${tierOf.tier}</span><span class="tb-pop" aria-hidden="true">↗</span></button>` : ""}</h1>
         ${sub ? `<p class="pp-sub">${sub}</p>` : ""}
+        ${leaguesLine}
         ${scopeBar}
         ${tabs.bar}
       </div>

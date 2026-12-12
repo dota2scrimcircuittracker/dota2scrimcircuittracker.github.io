@@ -2942,6 +2942,11 @@ button.ga-go:hover:not(:disabled) { background: var(--accent); color: var(--on-a
 @media (max-width: 760px) { .pp-hero-img { width: 96px; } }
 .pp-row .pp-sub { margin: 0 0 16px; color: var(--dust); max-width: none; }
 /* Player profile: All leagues / this league only (pages/player.js scopeBar). */
+/* Every league the player has games in (pages/player.js). */
+.pp-row .pp-leagues { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: -6px 0 14px; font-size: 13px; }
+.pp-leagues .pl-k { font: 600 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dust); }
+.pp-leagues b { color: var(--bone); font-weight: 600; }
+.pp-leagues .pl-sep { color: var(--dust); }
 .pp-row .pp-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: -6px 0 16px; }
 .pp-row .pp-scope .segs { margin: 0; }
 .pp-row .pp-scope-note { color: var(--dust); font-size: 12px; max-width: 70ch; }
