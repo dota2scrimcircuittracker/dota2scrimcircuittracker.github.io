@@ -22,9 +22,10 @@ Arcana in the shop means card editing tools, never player cards (`lib/cosmetics-
   between the two. With a twin on, the editor's Back button (in place of the stats back)
   builds it with the usual controls (artwork, border,
   finish...), starting from a copy of the front; the Twin Card panel picks the turn or "No back".
+  The preview shows only the side being edited; Preview turn turns it over and back once.
   `saveCardDesign` stores `twin: {turn, design}`, checks the back like a front (anything it leaves out is the
   front's) and drops any twin inside it. `parts/player-card.js` draws both cards in a `.ft-twin` cell, and `card-arcana.css` turns them on
-  a 10 second CSS loop (Corner Peel on hover). Clicking a twin card turns it to its other design instead of its stats and holds it there (each click turns it over).
+  a 10 second CSS loop (Corner Peel on hover). Clicking a twin card turns it to its other design instead of its stats and holds it there (each click turns it over). In performance mode a twin rests on its front until clicked.
 
 Living borders (`living:pulse`, `orbit`, `shimmer`, `embers`, `trace`) are legendary modifiers: equipment
 `living`, drawn by `livingBorderHtml` (`lib/card-arcana.js`) over the equipped border in its colours. They drop

@@ -233,11 +233,16 @@
 }
 @media (prefers-reduced-motion: reduce) { .ft-twin[data-held] > .ft-card, .ft-twin[data-held]::after { animation: none !important; } }
 
-/* The editor preview turns a Twin Card too, unless paused; the copy never takes clicks or drags. */
+/* The editor shows only the side being edited. Its Preview turn button (parts/card-editor-ui.js) turns the
+   card over and back with data-held, even with the card's effects paused; the copy never takes clicks or drags. */
 [data-card-editor] .ft-twin > .ft-twin-b { pointer-events: none; }
-[data-card-editor] .ft-twin:has(> .ft-card[data-preview-paused]) > .ft-card, [data-card-editor] .ft-twin:has(> .ft-card.flipped) > .ft-card { animation: none !important; clip-path: none !important; transform: none; filter: none; visibility: visible; opacity: 1; }
-[data-card-editor] .ft-twin:has(> .ft-card[data-preview-paused]) > .ft-twin-b, [data-card-editor] .ft-twin:has(> .ft-card.flipped) > .ft-twin-b { display: none; }
-[data-card-editor] .ft-twin:has(> .ft-card[data-preview-paused])::after { display: none; }
+[data-card-editor] .ft-twin:not([data-held]) > .ft-card { animation: none !important; transition: none; clip-path: none !important; transform: none; filter: none; visibility: visible; opacity: 1; }
+[data-card-editor] .ft-twin:not([data-held]) > .ft-twin-b, [data-card-editor] .ft-twin:not([data-held])::after { display: none; }
+[data-card-editor] .ft-twin[data-held] > .ft-card { animation-play-state: running !important; }
+/* Performance mode ends every animation at once (style.css), which left the back covering the front: a
+   twin rests on its front instead. A click still turns it. */
+html.perf .ft-twin:not([data-twin="peel"], [data-held], [data-still]) > .ft-twin-b { visibility: hidden; }
+html.perf .ft-twin:not([data-twin="peel"], [data-held])::after { display: none; }
 /* Style pickers in pages of rows: borders two, finishes three (parts/card-editor-ui.js pages them). */
 .visual-style-strip.style-rows-2, .visual-style-strip.style-rows-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-flow: row; overflow: visible; }
 .visual-style-strip.style-rows-2 > button, .visual-style-strip.style-rows-3 > button { width: 100%; }

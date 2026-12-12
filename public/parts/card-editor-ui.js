@@ -61,7 +61,17 @@ export function mountCardEditorUI({body,card,view={},getState,onFace,twinBack,on
  const compare=button('Hold to compare');compare.title='Hold to see the last saved version';
  const zoom=el('select');zoom.setAttribute('aria-label','Preview size');
  for(const [value,label]of [['fit','Fit'],['large','Large']]){const o=el('option','',label);o.value=value;zoom.append(o);}zoom.value=view.zoom??'fit';zoom.onchange=()=>preview.dataset.previewSize=zoom.value;preview.dataset.previewSize=zoom.value;
- previewTools.append(front,back,pause,compare);const previewHeading=preview.querySelector('.editor-preview-heading');previewHeading.append(zoom);previewHeading.after(previewTools);
+ // A Twin Card's preview shows only the side being edited. This turns it over and back once (card-arcana.css
+ // data-held); touching any other control, or the card, ends it there.
+ const twin=card.parentElement?.classList.contains('ft-twin')?card.parentElement:null,turn=button('Preview turn',()=>turning?endTurn():playTurn());
+ let turning=0;
+ function endTurn(){clearTimeout(turning);turning=0;if(twin)delete twin.dataset.held;text(turn,'Preview turn');}
+ function playTurn(){
+  flip(false,false);twin.dataset.held='b';text(turn,'Stop preview');
+  turning=setTimeout(()=>{twin.dataset.held='a';turning=setTimeout(endTurn,900);},2500);
+ }
+ for(const type of ['pointerdown','click','input','keydown'])body.addEventListener(type,e=>{if(turning&&!turn.contains(e.target))endTurn();},{capture:true,signal});
+ previewTools.append(front,back,...(twin?[turn]:[]),pause,compare);const previewHeading=preview.querySelector('.editor-preview-heading');previewHeading.append(zoom);previewHeading.after(previewTools);
  // A Twin Card replaces the stats back: onFace takes the switch (and redraws the editor) when it returns true.
  function flip(value,user=true){if(user&&onFace?.(value))return;card.classList.toggle('flipped',value);const b=value||!!twinBack?.();pressed(front,!b);pressed(back,b);}
  function motion(){card.toggleAttribute('data-preview-paused',paused);pause.textContent=paused?'Resume animation':'Pause animation';pressed(pause,paused);document.dispatchEvent(new Event('card-preview-motion'));}
@@ -182,5 +192,5 @@ export function mountCardEditorUI({body,card,view={},getState,onFace,twinBack,on
  }
  numbers();flip(!!view.back,false);motion();selectTarget(active,false);refresh();
  if(active!=='none')onTarget(active,view.selection);
- return {refresh,select:selectTarget,capture,destroy(){dead=true;observer.disconnect();sizing.disconnect();abort.abort();onDestroy?.();if(comparing)onCompare(false);}};
+ return {refresh,select:selectTarget,capture,destroy(){dead=true;endTurn();observer.disconnect();sizing.disconnect();abort.abort();onDestroy?.();if(comparing)onCompare(false);}};
 }

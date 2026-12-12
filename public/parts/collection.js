@@ -383,7 +383,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
     const turns=TWIN_TURNS.filter(t=>inventory[`tool:twin-${t}`]>0);
     if(!turns.length)return '';
     const tw=whole().twin;
-    return `<fieldset class="twin-options"><legend>Twin Card</legend><p>${tw?'The back of your card is a second design instead of stats. Pick Back over the preview to change its artwork, border or anything else.':'Pick a turn to give your card a designed back instead of stats, then Back over the preview to build it.'}</p><div class="visual-style-strip twin-turn-strip" role="group" aria-label="How your card turns">${[['','No back'],...turns.map(t=>[t,itemByKey('tool:twin-'+t).name.replace('Twin Card: ','')])].map(([t,label])=>`<button type="button" data-twin-turn="${t}" aria-pressed="${(tw?.turn??'')===t}" ${editable?'':'disabled'}><span class="collection-swatch tool-swatch">${t?toolArtHtml(itemByKey('tool:twin-'+t)):''}</span><strong>${esc(label)}</strong><small>${(tw?.turn??'')===t?'Selected':t?'Twin Card':'Stats on the back'}</small></button>`).join('')}</div></fieldset>`;
+    return `<fieldset class="twin-options"><legend>Twin Card</legend><p>${tw?'The back of your card is a second design instead of stats. Pick Back over the preview to change its artwork, border or anything else, and Preview turn to watch the card turn.':'Pick a turn to give your card a designed back instead of stats, then Back over the preview to build it.'}</p><div class="visual-style-strip twin-turn-strip" role="group" aria-label="How your card turns">${[['','No back'],...turns.map(t=>[t,itemByKey('tool:twin-'+t).name.replace('Twin Card: ','')])].map(([t,label])=>`<button type="button" data-twin-turn="${t}" aria-pressed="${(tw?.turn??'')===t}" ${editable?'':'disabled'}><span class="collection-swatch tool-swatch">${t?toolArtHtml(itemByKey('tool:twin-'+t)):''}</span><strong>${esc(label)}</strong><small>${(tw?.turn??'')===t?'Selected':t?'Twin Card':'Stats on the back'}</small></button>`).join('')}</div></fieldset>`;
   }
   function visualTextChoices(type) {
     if(adapter?.expansionReview&&type!=='autograph')return '';
@@ -416,8 +416,8 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
     if(editable)mountNameEditor(body.querySelector('[data-name-editor]'),{state,inGame:name,action,onSaved:next=>{state=next;draw();say(shownNickname(next)?`Showing ${shownNickname(next)} on your cards and profile.`:'Showing your in-game name.');}});
     const card=body.querySelector('.ft-card');card.dataset.designSlot=selectedSlot;card.classList.remove('flipped');fitDesignCards(card);
     card.querySelectorAll('button').forEach(b=>b.remove());
-    // Twin Card: the preview turns between the side being edited and the other one, unless paused
-    // (card-arcana.css). The other side is a copy of this card with that side's design.
+    // Twin Card: the preview shows the side being edited (card-arcana.css). The other side is a copy of this
+    // card with that side's design, seen when Preview turn plays the turn (parts/card-editor-ui.js).
     {
       const tw=whole().twin;let wrap=card.parentElement.classList.contains('ft-twin')?card.parentElement:null;
       wrap?.querySelectorAll(':scope > .ft-twin-b').forEach(b=>b.remove());

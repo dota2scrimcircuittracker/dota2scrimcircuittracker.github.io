@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {readFileSync} from 'node:fs';
 import assert from 'node:assert/strict';
 import {CATALOG,TIERS,itemByKey} from '../public/lib/cosmetics-catalog.js';
 import {ARCANA_TOOLS,LIVING_BORDERS,TWIN_TURNS} from '../public/lib/cosmetics-arcana-catalog.js';
@@ -81,4 +82,11 @@ test('drawing: living layer, twin wrapper and tool pictures',()=>{
   assert.equal(html,'<div class="ft-twin" data-twin="scan"><div class="ft-card a"></div><div aria-hidden="true" class="ft-card ft-twin-b b"></div></div>');
   assert.match(toolArtHtml(itemByKey('tool:twin-peel')),/tool-twin-peel/);
   assert.match(toolArtHtml(itemByKey('tool:double-finish')),/tool-double/);
+});
+
+test('a twin never covers the side being edited, and rests on its front in performance mode',()=>{
+  const css=readFileSync(new URL('../public/card-arcana.css',import.meta.url),'utf8');
+  // Both once depended on the turn's animation to hide the other side; performance mode ends animations at once.
+  assert.match(css,/\[data-card-editor\] \.ft-twin:not\(\[data-held\]\) > \.ft-twin-b[^{]*\{ display: none; \}/);
+  assert.match(css,/html\.perf \.ft-twin:not\([^{]*\) > \.ft-twin-b \{ visibility: hidden; \}/);
 });
