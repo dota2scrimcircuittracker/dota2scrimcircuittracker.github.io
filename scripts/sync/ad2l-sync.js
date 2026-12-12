@@ -626,6 +626,8 @@ async function buildGame(id) {
   const d = await matchDetail(id);
   const misticketed = !FROZEN && (SEASON.misticketed ?? []).includes(Number(id));
   if ((d.leagueid !== LEAGUE_ID && !misticketed) || !Array.isArray(d.players) || d.players.length !== 10) return null;
+  // Past the season's end its league ticket can be lent out (lib/divisions.js leagueEnd): not a division game.
+  if (!FROZEN && SEASON.leagueEnd && d.start_time >= SEASON.leagueEnd) return null;
   // A remake: lobby made, game never played; every player 0/0/0.
   if (d.players.every((p) => !p.kills && !p.deaths && !p.assists)) return null;
   // Which division team is each side? Majority of its 5 accounts.

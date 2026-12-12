@@ -65,12 +65,18 @@
   96.01%, 100% { transform: rotateY(-90deg); visibility: hidden; opacity: 0; }
 }
 
-.ft-twin[data-twin="peel"] > .ft-card:first-child { z-index: 1; clip-path: polygon(0 0, 82% 0, 100% 13%, 100% 100%, 0 100%); transition: clip-path .7s cubic-bezier(.3, .1, .2, 1); }
-.ft-twin[data-twin="peel"]:hover > .ft-card:first-child { clip-path: polygon(0 0, 0 0, 100% 140%, 100% 100%, 0 100%); }
-.ft-twin[data-twin="peel"]::after { content: ""; position: absolute; right: 0; top: 0; width: 18%; height: 13%; z-index: 2; pointer-events: none; background: linear-gradient(225deg, transparent 50%, rgba(255, 255, 255, .55) 50%, rgba(0, 0, 0, .35) 100%); transition: opacity .3s; }
-.ft-twin[data-twin="peel"]:hover::after { opacity: 0; }
-@media (hover: none) { .ft-twin[data-twin="peel"] > .ft-card:first-child { animation-name: twin-peel; } }
-@keyframes twin-peel { 0%, 42%, 98%, 100% { clip-path: polygon(0 0, 82% 0, 100% 13%, 100% 100%, 0 100%); } 50%, 90% { clip-path: polygon(0 0, 0 0, 100% 140%, 100% 100%, 0 100%); } }
+/* Corner Peel: --peel is how far the fold has travelled, in % of the card's width (5:7 card, so a
+   height % is width % / 1.4). The front is cut along a 45deg crease, with no folded flap, and the back card
+   gets a soft shadow along the crease. */
+@property --peel { syntax: "<number>"; inherits: true; initial-value: 0; }
+.ft-twin[data-twin="peel"] { --peel: 0; --peel-d: calc(var(--peel) / 2.4); transition: --peel .8s cubic-bezier(.3, .1, .2, 1); }
+.ft-twin[data-twin="peel"]:hover { --peel: 250; }
+.ft-twin[data-twin="peel"] .ft-tilt { --lift: 0px; }
+.ft-twin[data-twin="peel"] > .ft-card:first-child { z-index: 1; clip-path: polygon(calc((-400 - var(--peel)) * 1%) -357.15%, calc((600 - var(--peel)) * 1%) 357.15%, calc((-400 - var(--peel)) * 1%) 357.15%); }
+.ft-twin[data-twin="peel"]::before { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 14px; }
+.ft-twin[data-twin="peel"]::before { z-index: 2; background: linear-gradient(45deg, transparent calc((100 - var(--peel-d)) * 1%), rgba(0, 0, 0, .55) calc((100 - var(--peel-d)) * 1%), rgba(0, 0, 0, .2) calc((100 - var(--peel-d)) * 1% + 6px), transparent calc((100 - var(--peel-d)) * 1% + 16px)); }
+@media (hover: none) { .ft-twin[data-twin="peel"] { animation: twin-peel 10s cubic-bezier(.3, .1, .2, 1) infinite; } }
+@keyframes twin-peel { 0%, 42%, 98%, 100% { --peel: 0; } 50%, 90% { --peel: 250; } }
 
 .ft-twin[data-twin="shuffle"] > .ft-card { animation-name: twin-shuffle-a; animation-timing-function: ease-in-out; }
 .ft-twin[data-twin="shuffle"] > .ft-twin-b { animation-name: twin-shuffle-b; }
@@ -118,15 +124,16 @@
 .ft-twin:has(> .ft-card.flipped) > .ft-card { animation: none; transition: none; }
 .ft-twin:has(> .ft-card.flipped) > .ft-card:not(.flipped) { visibility: hidden; }
 .ft-twin:has(> .ft-card.flipped) > .ft-card.flipped { visibility: visible; opacity: 1; transform: none; filter: none; clip-path: none; z-index: 3; }
-.ft-twin:has(> .ft-card.flipped)::after { display: none; }
+.ft-twin:has(> .ft-card.flipped)::before, .ft-twin:has(> .ft-card.flipped)::after { display: none; }
 /* Editing: only the card being edited. */
 [data-dex-card] .ft-twin > .ft-twin-b { display: none; }
 [data-dex-card] .ft-twin > .ft-card { animation: none; clip-path: none; transform: none; filter: none; visibility: visible; opacity: 1; }
-[data-dex-card] .ft-twin::after { display: none; }
+[data-dex-card] .ft-twin::before, [data-dex-card] .ft-twin::after { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .ft-twin > .ft-card, .living-fx, .living-fx i, .living-fx rect, .ft-card[data-living], .ft-card[data-living] .smoke-border { animation: none !important; }
   .ft-twin:not([data-twin="peel"]) > .ft-twin-b { visibility: hidden; }
   .ft-twin::after { display: none; }
+  .ft-twin[data-twin="peel"] { transition: none; animation: none; }
 }
 
 /* Tool pictures (lib/card-arcana.js toolArtHtml): Double finish's two sheets, a Twin Card's two cards. */
@@ -170,21 +177,13 @@
 @keyframes twin-flip-in { 0%, 49.99% { transform: rotateY(90deg); visibility: hidden; opacity: 0; } 50% { transform: rotateY(90deg); visibility: visible; opacity: 1; animation-timing-function: ease-out; } 100% { transform: rotateY(0); visibility: visible; opacity: 1; } }
 
 /* Peel: the back always sits underneath; the front peels off it, or lays back down over it. */
-.ft-twin[data-twin="peel"][data-held] > .ft-twin-b { visibility: visible; }
-.ft-twin[data-twin="peel"][data-held] > .ft-card:first-child { animation-duration: .7s; animation-timing-function: cubic-bezier(.3, .1, .2, 1); }
-.ft-twin[data-twin="peel"][data-held="b"] > .ft-card:first-child { animation-name: twin-peel-off; }
-.ft-twin[data-twin="peel"][data-held="a"] > .ft-card:first-child { animation-name: twin-peel-on; }
-@keyframes twin-peel-off {
-  0% { clip-path: polygon(0 0, 82% 0, 100% 13%, 100% 100%, 0 100%); visibility: visible; }
-  60% { clip-path: polygon(0 0, 0 0, 100% 140%, 100% 100%, 0 100%); visibility: visible; }
-  99.99% { clip-path: polygon(0 100%, 0 100%, 0 100%, 0 100%, 0 100%); visibility: visible; }
-  100% { clip-path: polygon(0 100%, 0 100%, 0 100%, 0 100%, 0 100%); visibility: hidden; }
-}
-@keyframes twin-peel-on {
-  0% { clip-path: polygon(0 100%, 0 100%, 0 100%, 0 100%, 0 100%); }
-  40% { clip-path: polygon(0 0, 0 0, 100% 140%, 100% 100%, 0 100%); }
-  100% { clip-path: polygon(0 0, 82% 0, 100% 13%, 100% 100%, 0 100%); }
-}
+.ft-twin[data-twin="peel"][data-held] { animation: .8s cubic-bezier(.3, .1, .2, 1) both; }
+.ft-twin[data-twin="peel"][data-held="b"] { animation-name: twin-peel-off; }
+.ft-twin[data-twin="peel"][data-held="a"] { animation-name: twin-peel-on; }
+.ft-twin[data-twin="peel"][data-held] > .ft-card { visibility: visible; }
+.ft-twin[data-twin="peel"][data-held]::before { display: block; }
+@keyframes twin-peel-off { from { --peel: 0; } to { --peel: 250; } }
+@keyframes twin-peel-on { from { --peel: 250; } to { --peel: 0; } }
 
 /* Shuffle: the top card slides off and tucks in behind, still peeking out like a deck. */
 .ft-twin[data-twin="shuffle"][data-held] > .ft-card { animation-duration: .7s; visibility: visible; z-index: 0; }
@@ -237,7 +236,7 @@
    card over and back with data-held, even with the card's effects paused; the copy never takes clicks or drags. */
 [data-card-editor] .ft-twin > .ft-twin-b { pointer-events: none; }
 [data-card-editor] .ft-twin:not([data-held]) > .ft-card { animation: none !important; transition: none; clip-path: none !important; transform: none; filter: none; visibility: visible; opacity: 1; }
-[data-card-editor] .ft-twin:not([data-held]) > .ft-twin-b, [data-card-editor] .ft-twin:not([data-held])::after { display: none; }
+[data-card-editor] .ft-twin:not([data-held]) > .ft-twin-b, [data-card-editor] .ft-twin:not([data-held])::before, [data-card-editor] .ft-twin:not([data-held])::after { display: none; }
 [data-card-editor] .ft-twin[data-held] > .ft-card { animation-play-state: running !important; }
 /* Performance mode ends every animation at once (style.css), which left the back covering the front: a
    twin rests on its front instead. A click still turns it. */
@@ -261,4 +260,4 @@ html.perf .ft-twin:not([data-twin="peel"], [data-held])::after { display: none; 
 .ft-twin[data-still] > .ft-card { animation: none !important; clip-path: none !important; opacity: 1; filter: none; }
 .ft-twin[data-still="a"] > .ft-twin-b, .ft-twin[data-still="b"] > .ft-card:first-child { visibility: hidden !important; }
 .ft-twin[data-still="a"] > .ft-card:first-child, .ft-twin[data-still="b"] > .ft-twin-b { visibility: visible !important; }
-.ft-twin[data-still]::after { display: none; }
+.ft-twin[data-still]::before, .ft-twin[data-still]::after { display: none; }

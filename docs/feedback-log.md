@@ -64,3 +64,4 @@ Completed feedback tickets: ID · date · what was done. Names stay out (this re
 - FB-NKKCPR · 2026-12-07 · Closed by Fav
 - FB-HDICVV · 2026-12-07 · Fixed in c5f6ba7: Arcana cards keep their own picture when the collection reloads
 - FB-Q7UOKL · 2026-12-07 · Fixed Nov 23-25: Bo3 grand finals now crown their champion; Grand finalist and League champion show on the profile
+- FB-TCG1RI · 2026-12-10 · Winter Fantasy picks save on their own once all five slots and a captain are set; a save bar pinned to the bottom of the screen shows saved, missing, or failed, with a Save now button (78170e6).

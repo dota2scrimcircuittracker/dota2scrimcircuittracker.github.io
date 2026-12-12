@@ -23,6 +23,10 @@ export const SEASON = {
   playoffNights: ["2026-10-22", "2026-10-29", "2026-11-05", "2026-11-12", "2026-11-19", "2026-12-03"],
   // Conqueror WoT v Cult of the One Mag God game 1, Nov 5: ticketed to league 20056.
   misticketed: [9077998469],
+  // leagueEnd: league games from then on aren't this season's (unix seconds). The Winter Mini 2026
+  // has no Valve ticket of its own and plays on the S48 ticket (admins, Dec 10), so its games are in
+  // league 20077 too. New season: null.
+  leagueEnd: Date.UTC(2026, 11, 8) / 1000,
 };
 export const playoffs = SEASON.phase === "playoffs";
 // The next season, before AD2L posts its divisions: the home page's "Coming up" row and its page
