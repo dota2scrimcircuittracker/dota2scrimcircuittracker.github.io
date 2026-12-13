@@ -889,6 +889,9 @@ list someone else. Edit, Still looking (moves it to the top) or Remove. Listings
 show under the name on the player's profile, linked to the board. On your own profile a box asks
 about it. Signed in, on no S48 roster and not listed: "Are you looking for a team?" with the four
 statuses (opens the listing form on the one you pick) or **Not looking** (asks again in 30 days).
+On a roster and not listed: "Is your team staying together for Season 49?" with the same statuses or
+**Staying with my team** (asks again in 30 days). Asked from the playoffs (`SEASON.phase`) until the
+next season starts, since a roster doesn't say who's coming back.
 Listed: your status, one tap to change it (to or from a stack opens the form), Edit listing, and
 Found a team (takes the listing down). After 14 days without an update it asks "Is your status still
 right?", and says so once the listing is hidden at 30. On other pages the same players get a corner

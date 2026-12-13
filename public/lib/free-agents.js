@@ -77,10 +77,12 @@ export const isStale = (l, now = Date.now()) => !l.updatedAt || +l.updatedAt < n
 export const DUE_DAYS = 14;
 export const ASK_AGAIN_DAYS = 30;
 // What to ask: "new" (no listing, on no roster), "due" or "hidden" (a listing going or gone
-// stale), "listed" (a current one, nothing to ask), or null. onRoster: null when not known.
-export function statusPrompt({ listing, onRoster, quietUntil = 0 }, now = Date.now()) {
+// stale), "listed" (a current one, nothing to ask), "roster" (on a roster that may not stay
+// together: asked from the playoffs until the next season starts), or null. onRoster: null when not known.
+export function statusPrompt({ listing, onRoster, offseason = false, quietUntil = 0 }, now = Date.now()) {
   if (listing) return isStale(listing, now) ? "hidden" : +listing.updatedAt < now - DUE_DAYS * 864e5 ? "due" : "listed";
-  return onRoster === false && quietUntil <= now ? "new" : null;
+  if (quietUntil > now) return null;
+  return onRoster === false ? "new" : onRoster && offseason ? "roster" : null;
 }
 // A stack's positions are the ones it needs, so changing to or from one takes the whole form.
 export const canSwitch = (from, to) => from !== "stack" && to !== "stack";

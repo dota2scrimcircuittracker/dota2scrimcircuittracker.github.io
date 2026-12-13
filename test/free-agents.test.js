@@ -63,10 +63,13 @@ test("status counts skip stale listings", () => assert.deepEqual(statusCounts(L,
 
 test("ordinals", () => assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd"]));
 
-test("statusPrompt asks free agents, and leaves rostered players alone", () => {
+test("statusPrompt asks free agents, and rostered players only between seasons", () => {
   const at = (days) => ({ status: "lft", updatedAt: new Date(NOW - days * 864e5) });
   assert.equal(statusPrompt({ listing: null, onRoster: false }, NOW), "new");
   assert.equal(statusPrompt({ listing: null, onRoster: true }, NOW), null);
+  assert.equal(statusPrompt({ listing: null, onRoster: true, offseason: true }, NOW), "roster");
+  assert.equal(statusPrompt({ listing: null, onRoster: true, offseason: true, quietUntil: +NOW + 1 }, NOW), null);
+  assert.equal(statusPrompt({ listing: null, onRoster: null, offseason: true }, NOW), null);
   assert.equal(statusPrompt({ listing: null, onRoster: null }, NOW), null); // rosters didn't load
   assert.equal(statusPrompt({ listing: null, onRoster: false, quietUntil: +NOW + 1 }, NOW), null);
   assert.equal(statusPrompt({ listing: at(3), onRoster: true }, NOW), "listed");

@@ -4,6 +4,7 @@
 import { esc, SOURCES, ALL_DIVS, divLite, here, navigate, playerHref } from "../core.js";
 import { steamAccount, getFreeAgent, saveFreeAgent, deleteFreeAgent } from "../lib/store.js";
 import { STATUSES, statusOf, isStale, statusPrompt, canSwitch, STALE_DAYS, ASK_AGAIN_DAYS } from "../lib/free-agents.js";
+import { playoffs, NEXT_SEASON } from "../lib/divisions.js";
 import { rosterTeams } from "../lib/scheduler.js";
 
 const DAY = 864e5, CARD_AGAIN_DAYS = 7;
@@ -28,7 +29,7 @@ async function rostered(account) {
 }
 async function promptFor(account, listing) {
   const onRoster = listing ? null : await rostered(account);
-  return statusPrompt({ listing, onRoster, quietUntil: until("quiet", account) });
+  return statusPrompt({ listing, onRoster, offseason: playoffs, quietUntil: until("quiet", account) });
 }
 const agoDays = (d) => { const n = Math.floor((Date.now() - d) / DAY); return n < 1 ? "today" : n === 1 ? "yesterday" : `${n} days ago`; };
 
@@ -58,8 +59,9 @@ export async function mountFreeAgentStatus(host, key, api = live) {
   const box = document.createElement("section");
   box.className = `fa-ask${kind === "listed" ? "" : " fa-ask-due"}`;
   box.setAttribute("aria-label", "Your free agent status");
-  const title = { new: "Are you looking for a team?", due: "Is your status still right?", hidden: "Your listing is hidden", listed: "Your free agent status" }[kind];
+  const title = { new: "Are you looking for a team?", roster: `Is your team staying together for ${NEXT_SEASON.long}?`, due: "Is your status still right?", hidden: "Your listing is hidden", listed: "Your free agent status" }[kind];
   const text = { new: "You're not on an AD2L roster. Set a status so captains can find you.",
+    roster: "If not, or you're open to a move, set a status so captains can find you.",
     due: `You last updated it ${listing ? agoDays(listing.updatedAt) : ""}. Listings drop off the board after ${STALE_DAYS} days.`,
     hidden: `It wasn't updated for ${STALE_DAYS} days. Confirm your status to put it back on the board.`,
     listed: "Shown here and on the Free agents board." }[kind];
@@ -67,7 +69,7 @@ export async function mountFreeAgentStatus(host, key, api = live) {
     <div class="fa-ask-pick" role="group" aria-label="Status">${STATUSES.map((s) => `<button type="button" class="fa-filter" data-status="${s.id}" aria-pressed="${listing?.status === s.id}" title="${esc(s.sub)}">${esc(s.label)}</button>`).join("")}</div>
     <div class="fa-ask-acts">${kind === "due" || kind === "hidden" ? `<button type="button" class="primary" data-act="keep">Yes, still right</button>` : ""}
       ${listing ? `<button type="button" class="linkish" data-act="edit">Edit listing</button><button type="button" class="linkish" data-act="found">Found a team</button>`
-        : `<button type="button" class="linkish" data-act="no">Not looking</button>`}</div>
+        : `<button type="button" class="linkish" data-act="no">${kind === "roster" ? "Staying with my team" : "Not looking"}</button>`}</div>
     <p class="fa-ask-msg" role="alert"></p>`;
   head.append(box);
 
@@ -96,7 +98,7 @@ export async function mountFreeAgentStatus(host, key, api = live) {
   });
 }
 
-// The corner card, at most once a week: for a signed-in free agent with no status, or one that
+// The corner card, at most once a week: for a signed-in player with no status, or one that
 // needs confirming. Never over the tour or another notice, nor where the status is already asked.
 export async function initFreeAgentCard(api = live, pause = 1500) {
   const me = await api.me().catch(() => null);
@@ -111,8 +113,8 @@ export async function initFreeAgentCard(api = live, pause = 1500) {
     card.className = "tour-invite cup-notice";
     card.setAttribute("role", "dialog");
     card.setAttribute("aria-label", "Free agent status");
-    card.innerHTML = `<b>${kind === "new" ? "Looking for a team?" : "Is your free agent status still right?"}</b>
-      <span>${kind === "new" ? "Set your status on your profile so captains can find you." : "Update your status on your profile to stay on the Free agents board."}</span>
+    card.innerHTML = `<b>${kind === "new" ? "Looking for a team?" : kind === "roster" ? `Is your team staying for ${NEXT_SEASON.long}?` : "Is your free agent status still right?"}</b>
+      <span>${kind === "roster" ? "Let captains know on your profile if you're looking or open to a move." : kind === "new" ? "Set your status on your profile so captains can find you." : "Update your status on your profile to stay on the Free agents board."}</span>
       <div class="tour-btns"><button type="button" class="tour-btn" data-x>Later</button><button type="button" class="tour-btn tour-primary" data-go>Update my status</button></div>`;
     const close = () => { wait("card", me, CARD_AGAIN_DAYS); card.remove(); removeEventListener("hashchange", onMove); };
     const onMove = () => { if (there()) close(); };
