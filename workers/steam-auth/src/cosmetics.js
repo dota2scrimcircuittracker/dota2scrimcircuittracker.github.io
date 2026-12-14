@@ -14,7 +14,7 @@ import { makeBuild, fantasyCards, PLAYER_BUILDS_OPEN } from '../../../public/lib
 import { miniNights, checkLineup } from '../../../public/lib/mini-fantasy.js';
 import { isPostId, postOwner, toggleReaction, reactionTally, addComment, deleteComment, dropCommenter, reactToComment, pushNotice, markNoticesSeen, cardPostId, FEED_PAGE, COMMENT_GAP, POST_GAP, MAX_IMAGES, MAX_IMAGE_BYTES, userPostId, buildUserPost, canRemovePost, feedAutoOf, setFeedAuto, pullPost, dedupePulls, mergePull, mergePulls, PULL_MERGE_MS, packHistory, setFollow, setBlock, setBan, isBanned, feedTypesOf, feedExcludesOf, feedShows, feedSortOf, feedRangeOf, FEED_RANGES, FEED_TYPES, postScore, sortFeed, castPollVote, pollTally } from '../../../public/lib/feed.js';
 import { pingTargets, plainMentions } from '../../../public/lib/mentions.js';
-import { CUP, PRIZES, CATEGORIES, MAX_STRIKES, categoryOf, entryId, seedBracket, buildBracket, dueMatches, forfeits, isVotable, decideMatch, placings, podium, arcanaCards, phaseAt, threadAccess, lateSeats, lateOpen, roundLength } from '../../../public/lib/arcana-cup.js';
+import { CUP, CUPS, ARCANA_CUP_ID, PRIZES, CATEGORIES, MAX_STRIKES, categoryOf, entryId, seedBracket, buildBracket, dueMatches, forfeits, isVotable, decideMatch, placings, podium, arcanaCards, phaseAt, threadAccess, cardsOf, matchReady, cleanPick, countVotes, pickLateSeat, lateSeats, lateOpen, roundLength, tieStep, TIE_EXTRA } from '../../../public/lib/arcana-cup.js';
 import { buyItem, creditTokens, tokensForPayment, bundleFor, reverseTokens, giftItem, buySlot, orderCommission, refundCommission, refundable, REFUND_WINDOW_MS } from '../../../public/lib/shop.js';
 
 // A player's Fantasy entries from Firestore. The collection is public to read (firebase/scrimleague.rules),
@@ -206,9 +206,9 @@ export class CosmeticsVault {
   // podium stored when each bracket was awarded (cupSettleCategory): fixed from then on, the same
   // three that got the prize packs. null until every category is awarded (then cupPodiums settles).
   async storedPodiums(storage) {
-    const out={};
+    const out={},cup=this.arcanaCup;
     for(const category of Object.keys(CATEGORIES)) {
-      const p=`cup:${this.cup.id}:${category}:`,top=await storage.get(`${p}awarded`)&&await storage.get(`${p}podium`);
+      const p=`cup:${cup.id}:${category}:`,top=await storage.get(`${p}awarded`)&&await storage.get(`${p}podium`);
       if(!top)return null;
       out[category]={order:top.map(e=>e.id),entries:top};
     }
@@ -220,7 +220,7 @@ export class CosmeticsVault {
     const stored=await this.storedPodiums(txn);
     if(stored)return stored;
     const out={};
-    for(const [category,v] of Object.entries(await this.cupSettle(txn)))out[category]={order:v.podium?.map(e=>e.id)??null,entries:v.podium??[]};
+    for(const [category,v] of Object.entries(await this.cupSettle(txn,this.now(),this.arcanaCup)))out[category]={order:v.podium?.map(e=>e.id)??null,entries:v.podium??[]};
     return out;
   }
   // One player's arcana pack cards (spec 1 "Arcana"): their entries on the Arcana Cup podium (top 3
@@ -289,6 +289,10 @@ export class CosmeticsVault {
   }
   // The Arcana Cup (lib/arcana-cup.js). Tests swap the cup's times and the clock.
   get cup() {return this.cupConfig??CUP;}
+  // A cup by id: the current one when no id is given, null for an unknown one.
+  cupFor(id) {return id==null||Number(id)===this.cup.id?this.cup:CUPS.find(c=>c.id===Number(id))??null;}
+  // The cup whose podium is the Arcana player cards (ARCANA_CUP_ID), which can be a past one.
+  get arcanaCup() {return this.cupFor(ARCANA_CUP_ID);}
   // buildsOpen: tests open card building (lib/player-collection.js PLAYER_BUILDS_OPEN) before it's live.
   now() {return this.clock?.()??Date.now();}
   // The player pack pool from the live site, kept 5 minutes. Read before a transaction, never inside one.
@@ -305,7 +309,7 @@ export class CosmeticsVault {
   async playerCardsOwned(storage,account) {
     return [...(await storage.list({prefix:`pcards:${account}:`,limit:20000})).values()].flat();
   }
-  async cupEntries(txn) {return [...(await txn.list({prefix:`cup:${this.cup.id}:entry:`})).values()];}
+  async cupEntries(txn,cup=this.cup) {return [...(await txn.list({prefix:`cup:${cup.id}:entry:`})).values()];}
   // The Arcana Cup runs one double-elimination bracket per category (lib/arcana-cup.js CATEGORIES).
   // Each is seeded the first time anyone looks after entries close, settles every match that has
   // closed or has a removed card (in order, so winners fill the next round), and once the grand
@@ -318,8 +322,8 @@ export class CosmeticsVault {
   // 0-0 before it opened; it gets 48 hours.
   // 2026-11-11 wf: the Artistic winners final was a 2-2 tie (settled on ratings); it reopens for 48
   // hours with its votes kept, and the losers final (48h) and grand final move back behind it.
-  async cupReopen(txn) {
-    if(this.cupConfig||this.cup.id!==1)return;
+  async cupReopen(txn,cup=this.cup) {
+    if(this.cupConfig||cup.id!==1)return;
     const REOPENS=[
       {key:'2026-11-11-lf',category:'artistic',drop:['l7-0','gf'],extend:{8:24}},
       {key:'2026-11-11-wf',category:'artistic',drop:['w4-0','l7-0','gf'],extend:{7:48},open:{match:'w4-0',until:Date.UTC(2026,10,13,4)},
@@ -343,27 +347,55 @@ export class CosmeticsVault {
       await txn.put(done,now);
     }
   }
-  async cupSettle(txn,now=this.now()) {
-    await this.cupReopen(txn);
-    const out={},all=await this.cupEntries(txn);
-    for(const category of Object.keys(CATEGORIES))out[category]=await this.cupSettleCategory(txn,now,category,all.filter(e=>e.category===category));
+  async cupSettle(txn,now=this.now(),cup=this.cup) {
+    await this.cupReopen(txn,cup);
+    const out={},all=await this.cupEntries(txn,cup);
+    await this.cupTies(txn,now,cup,all);
+    for(const category of Object.keys(CATEGORIES))out[category]=await this.cupSettleCategory(txn,now,category,all.filter(e=>e.category===category),cup);
     return out;
   }
-  async cupSettleCategory(txn,now,category,entries) {
-    const p=`cup:${this.cup.id}:${category}:`,cup={...this.cup,extend:await txn.get(`cup:${this.cup.id}:extend`)??{},late:await txn.get(`${p}late`)??{},reopen:await txn.get(`${p}reopen`)??{}};
+  // A closed round with a tie that Fav's vote can't break stays open 24 more hours, once, in both lanes
+  // (lib/arcana-cup.js tieStep). Runs before anything settles; everyone signed in hears about it.
+  async cupTies(txn,now,cup,all) {
+    if(cup.format!=='groups'||now<cup.votingAt)return;
+    const ek=`cup:${cup.id}:extend`,tk=`cup:${cup.id}:tied`,extend={...(await txn.get(ek)??{})},tied={...(await txn.get(tk)??{})},lanes={};
+    let due=false;
+    for(const category of Object.keys(CATEGORIES)) {
+      const p=`cup:${cup.id}:${category}:`,seeded=await txn.get(`${p}seeds`);
+      if(!seeded?.seeds||seeded.at<cup.votingAt)continue; // cupSettleCategory seeds it
+      const lane=lanes[category]={seeds:seeded.seeds,results:await txn.get(`${p}results`)??{},late:await txn.get(`${p}late`)??{},reopen:await txn.get(`${p}reopen`)??{},info:{},votes:{}};
+      due||=dueMatches(buildBracket(lane.seeds,lane.results,{...cup,extend,late:lane.late,reopen:lane.reopen}),now).length>0;
+    }
+    if(!due)return; // the ballots are only read when a round has closed
+    for(const [category,lane] of Object.entries(lanes)) {
+      const vp=`cup:${cup.id}:${category}:votes:`;
+      for(const [k,v] of await txn.list({prefix:vp}))lane.votes[k.slice(vp.length)]=v;
+      for(const e of all)if(e.category===category)lane.info[e.id]={at:e.at,removed:!!e.removed,ratings:tally(await txn.get(`votes:${e.account}:${e.key}`)).total};
+    }
+    for(let hold;(hold=tieStep({...cup,extend,tied},lanes,now,String(ADMIN_ACCOUNT)));) {
+      extend[hold.step]=(extend[hold.step]??0)+TIE_EXTRA;tied[hold.step]=hold.matches;
+      await txn.put(ek,extend);await txn.put(tk,tied);
+      if(hold.closesAt<=now)continue; // nobody looked for a day: that time has passed too
+      const n=hold.matches.length,notice={kind:'cup',step:hold.step,closesAt:hold.closesAt,from:ADMIN_ACCOUNT,fromName:'Fav',text:`${n===1?'A matchup':`${n} matchups`} in ${cup.name} ended in a tie, so round ${hold.step+1} stays open for ${Math.ceil((hold.closesAt-now)/36e5)} more hours. Your vote can break it.`,at:now};
+      for(const [k,state] of await txn.list({prefix:'user:',limit:5000}))
+        if(k!==`user:${ADMIN_ACCOUNT}`){await txn.put(k,pushNotice({...state,notices:(state.notices??[]).filter(x=>x.kind!=='cup')},notice));cupTouched(txn,k);}
+    }
+  }
+  async cupSettleCategory(txn,now,category,entries,base=this.cup) {
+    const p=`cup:${base.id}:${category}:`,cup={...base,extend:await txn.get(`cup:${base.id}:extend`)??{},late:await txn.get(`${p}late`)??{},reopen:await txn.get(`${p}reopen`)??{}};
     if(now<cup.votingAt)return {entries,rounds:null,phase:'entries',order:null,late:null};
     let seeded=await txn.get(`${p}seeds`);
     // Seeded before the close moved later (a worker with the old close kept running): drop that
     // bracket with its results, votes and threads, and seed again now that entries have closed.
     if(seeded&&seeded.at<cup.votingAt){for(const k of (await txn.list({prefix:p})).keys())await txn.delete(k);seeded=null;}
-    if(!seeded){const onTime=entries.filter(e=>e.at<cup.votingAt);seeded={seeds:onTime.length>=2?seedBracket(onTime,secureRandom):null,at:now};await txn.put(`${p}seeds`,seeded);}
+    if(!seeded){const onTime=entries.filter(e=>e.at<cup.votingAt);seeded={seeds:onTime.length>=2?seedBracket(onTime,secureRandom,cup):null,at:now};await txn.put(`${p}seeds`,seeded);}
     if(!seeded.seeds)return {entries,rounds:null,phase:'cancelled',order:null,late:null};
     const info={};
     for(const e of entries)info[e.id]={at:e.at,removed:!!e.removed,ratings:tally(await txn.get(`votes:${e.account}:${e.key}`)).total};
     const results=await txn.get(`${p}results`)??{};
     let rounds=buildBracket(seeded.seeds,results,cup),due,changed=false;
     while((due=[...new Map([...dueMatches(rounds,now),...forfeits(rounds,info)].map(m=>[m.id,m])).values()]).length){
-      for(const m of due)results[m.id]=decideMatch(m,await txn.get(`${p}votes:${m.id}`),info);
+      for(const m of due)results[m.id]=decideMatch(m,await txn.get(`${p}votes:${m.id}`),info,String(ADMIN_ACCOUNT));
       changed=true;rounds=buildBracket(seeded.seeds,results,cup);
     }
     if(changed)await txn.put(`${p}results`,results);
@@ -383,16 +415,16 @@ export class CosmeticsVault {
     }
     else if(order&&!top){top=podium(order,entries,PRIZES.length);await txn.put(`${p}podium`,top);}
     // Last-minute entries: open while round 1 is voted, as long as a losers round-1 seat is empty.
-    const seats=lateSeats(seeded.seeds).filter(s=>!cup.late[s]);
+    const seats=lateSeats(seeded.seeds,cup).filter(s=>!cup.late[s]);
     return {entries,rounds,phase:phaseAt(now,rounds,cup),order,podium:order?top:null,seeds:seeded.seeds,late:{open:lateOpen(now,cup)&&seats.length>0,seats:seats.length,closesAt:cup.votingAt+roundLength(0,cup)}};
   }
   // One matchup, settled as of now, with who may read and write its thread (lib/arcana-cup.js threadAccess).
-  async cupMatch(txn,now,category,matchId,account) {
-    const view=(await this.cupSettle(txn,now))[category];
+  async cupMatch(txn,now,category,matchId,account,cup=this.cup) {
+    const view=(await this.cupSettle(txn,now,cup))[category];
     const m=view.rounds?.flat().find(x=>x.id===matchId);
-    if(!m||!m.a||!m.b)return null;
-    const p=`cup:${this.cup.id}:${category}:`,votes=await txn.get(`${p}votes:${m.id}`)??{};
-    const owner=view.entries.some(e=>(e.id===m.a||e.id===m.b)&&e.account===account);
+    if(!m||!matchReady(m))return null;
+    const p=`cup:${cup.id}:${category}:`,votes=await txn.get(`${p}votes:${m.id}`)??{};
+    const owner=view.entries.some(e=>cardsOf(m).includes(e.id)&&e.account===account);
     return {m,view,votes,pick:votes[account]??null,access:threadAccess(m,now,{pick:votes[account]??null,owner,admin:isAdmin(account)})};
   }
   // The pull log, filled once from the pack receipts opened before it existed.
@@ -470,8 +502,11 @@ export class CosmeticsVault {
     // The Arcana Cup for everyone: the bracket, settled results and placings. Other players'
     // entries stay hidden until entries close (only the count shows); live vote counts never show,
     // only each settled result's.
+    // ?id=<n>: a past cup's results.
     if(url.pathname==='/cup') {
-      const view=await this.ctx.storage.transaction(txn=>this.cupSettle(txn)),nicknames={},categories={};
+      const cup=this.cupFor(url.searchParams.get('id'));
+      if(!cup)return json({error:'There is no such cup.'},404);
+      const view=await this.ctx.storage.transaction(txn=>this.cupSettle(txn,this.now(),cup)),nicknames={},categories={};
       for(const [category,v] of Object.entries(view)) {
         const open=v.phase==='entries';
         categories[category]={phase:v.phase,count:v.entries.length,rounds:v.rounds,order:v.order,late:v.late,entries:open?[]:await Promise.all(v.entries.map(async e=>{
@@ -482,10 +517,10 @@ export class CosmeticsVault {
       // How many comments each matchup's thread has (never what they say or how the vote stands).
       const threadCounts={};
       for(const category of Object.keys(CATEGORIES)) {
-        const pre=`cup:${this.cup.id}:${category}:thread:`;threadCounts[category]={};
+        const pre=`cup:${cup.id}:${category}:thread:`;threadCounts[category]={};
         for(const [k,v] of await this.ctx.storage.list({prefix:pre}))threadCounts[category][k.slice(pre.length)]=(v??[]).filter(c=>!c.removed).length;
       }
-      return json({cup:this.cup,categories,nicknames,threadCounts,serverNow:this.now()});
+      return json({cup:{...cup,tied:await this.ctx.storage.get(`cup:${cup.id}:tied`)??{}},categories,nicknames,threadCounts,serverNow:this.now()});
     }
     // The newest 150 epic and legendary pulls, with each puller's shown nickname. The first call
     // fills the log from the pack receipts opened before it existed.
@@ -625,21 +660,23 @@ export class CosmeticsVault {
     }
     // This player's Arcana Cup entries and their pick in each match. A read, so no receipt.
     if(body.action==='cup-mine') {
-      const p=`cup:${this.cup.id}:`,votes={};
+      const cup=this.cupFor(body.cup);
+      if(!cup)return json({error:'There is no such cup.'},400);
+      const p=`cup:${cup.id}:`,votes={};
       for(const category of Object.keys(CATEGORIES))for(const [k,v] of await this.ctx.storage.list({prefix:`${p}${category}:votes:`}))if(v?.[account])votes[`${category}:${k.slice(`${p}${category}:votes:`.length)}`]=v[account];
-      return json({entries:(await this.cupEntries(this.ctx.storage)).filter(e=>e.account===account&&!e.removed),votes,strikes:await this.ctx.storage.get(`${p}strikes:${account}`)??0,maxStrikes:MAX_STRIKES});
+      return json({entries:(await this.cupEntries(this.ctx.storage,cup)).filter(e=>e.account===account&&!e.removed),votes,strikes:await this.ctx.storage.get(`${p}strikes:${account}`)??0,maxStrikes:MAX_STRIKES});
     }
     // A matchup's discussion thread. While the match is live it opens only once you have voted in it
     // (or own a card in it, or are Fav); then it also shows the live vote count. A read, so no receipt.
     if(body.action==='cup-thread') {
-      const category=categoryOf(body.category);
+      const category=categoryOf(body.category),cup=this.cupFor(body.cup);
       if(!category)return json({error:'Choose Artistic or Funny.'},400);
-      const now=this.now(),found=await this.ctx.storage.transaction(txn=>this.cupMatch(txn,now,category,String(body.match??''),account));
+      if(!cup)return json({error:'There is no such cup.'},400);
+      const now=this.now(),found=await this.ctx.storage.transaction(txn=>this.cupMatch(txn,now,category,String(body.match??''),account,cup));
       if(!found)return json({error:'That matchup is not in the bracket yet.'},400);
-      const {m,votes,pick,access}=found,tk=`cup:${this.cup.id}:${category}:thread:${m.id}`,comments=await this.ctx.storage.get(tk)??[];
+      const {m,votes,pick,access}=found,tk=`cup:${cup.id}:${category}:thread:${m.id}`,comments=await this.ctx.storage.get(tk)??[];
       if(!access.read)return json({locked:true,count:comments.filter(c=>!c.removed).length,live:isVotable(m,now),serverNow:now});
-      const counts={[m.a]:0,[m.b]:0};
-      if(m.result)Object.assign(counts,m.result.votes);else for(const v of Object.values(votes))if(v in counts)counts[v]++;
+      const counts=m.result?m.result.votes:countVotes(m,votes);
       const nicknames={};
       for(const a of new Set(comments.map(c=>c.account)))nicknames[a]=shownNickname(await this.ctx.storage.get(`user:${a}`));
       return json({comments,nicknames,counts,mine:pick,canComment:access.write,live:isVotable(m,now),serverNow:now});
@@ -676,7 +713,7 @@ export class CosmeticsVault {
       const pool=['open-player','build-player'].includes(body.action)?await this.packPool():body.action==='mini-lineup'?await this.packPool().catch(()=>[]):null;
       const result=await this.ctx.storage.transaction(async txn=>{
         // Settle the Cup before reading the caller's row, so a prize it sends them is in `saved`.
-        if(CUP_SETTLING.has(body.action))await this.cupSettle(txn);
+        if(CUP_SETTLING.has(body.action))await this.cupSettle(txn,this.now(),body.action==='pack-cards'?this.arcanaCup:this.cup);
         const key=`user:${account}`, saved=await txn.get(key);
         CUP_TOUCHED.set(txn,new Set());
         if(body.action==='session') {
@@ -1133,9 +1170,7 @@ export class CosmeticsVault {
             const view=await this.cupSettleCategory(txn,now,category,(await this.cupEntries(txn)).filter(e=>e.category===category));
             if(!view.late?.open)throw new Error(view.seeds?`The ${CATEGORIES[category].name} losers bracket is full.`:'Entries are closed.');
             // A random empty seat, not one facing your own last-minute card if another is free.
-            const lk=`cup:${cup.id}:${category}:late`,late=await txn.get(lk)??{},free=lateSeats(view.seeds).filter(s=>!late[s]);
-            const partner=s=>{const i=Number(s.split('-')[1]);return late[`w0-${i^1}`];},ownIds=new Set(mine.map(e=>e.id));
-            const pool=free.filter(s=>!ownIds.has(partner(s))),seats=pool.length?pool:free,seat=seats[Math.floor(secureRandom()*seats.length)];
+            const lk=`cup:${cup.id}:${category}:late`,late=await txn.get(lk)??{},seat=pickLateSeat(view.seeds,late,new Set(mine.map(e=>e.id)),secureRandom,cup);
             Object.assign(entry,{late:seat});
             await txn.put(lk,{...late,[seat]:entry.id});
           }
@@ -1161,15 +1196,15 @@ export class CosmeticsVault {
           result={state:saved,removed:entry.id,owner:entry.account,strikes};
         }
         else if(body.action==='cup-vote') {
-          // One pick per voter per match, changeable while it is open; null takes it back.
+          // One pick per voter per match, changeable while it is open; null takes it back. Two cards: the
+          // card's id. A group: [2-vote card, 1-vote card] (lib/cup-groups.js).
           const now=this.now(),category=categoryOf(body.category);
           if(!category)throw new Error('Choose Artistic or Funny.');
           const view=(await this.cupSettle(txn,now))[category];
           const m=view.rounds?.flat().find(x=>x.id===body.match);
           if(!m||!isVotable(m,now))throw new Error('That matchup is not open for votes.');
-          if(view.entries.some(e=>(e.id===m.a||e.id===m.b)&&e.account===account))throw new Error("You can't vote in a matchup with your card in it.");
-          const pick=body.pick??null;
-          if(pick!=null&&pick!==m.a&&pick!==m.b)throw new Error('Pick one of the two cards.');
+          if(view.entries.some(e=>cardsOf(m).includes(e.id)&&e.account===account))throw new Error("You can't vote in a matchup with your card in it.");
+          const pick=body.pick==null?null:cleanPick(m,body.pick,Object.fromEntries(view.entries.map(e=>[e.id,e])));
           const k=`cup:${this.cup.id}:${category}:votes:${m.id}`,votes={...(await txn.get(k)??{})};
           if(pick==null)delete votes[account];else votes[account]=pick;
           await txn.put(k,votes);
@@ -1191,9 +1226,9 @@ export class CosmeticsVault {
         }
         else if(body.action==='cup-comment-delete') {
           // The writer or Fav; a comment with replies stays as a "removed" placeholder.
-          const category=categoryOf(body.category),found=category&&await this.cupMatch(txn,this.now(),category,String(body.match??''),account);
+          const category=categoryOf(body.category),cup=this.cupFor(body.cup),found=category&&cup&&await this.cupMatch(txn,this.now(),category,String(body.match??''),account,cup);
           if(!found)throw new Error('That matchup is not in the bracket.');
-          const tk=`cup:${this.cup.id}:${category}:thread:${found.m.id}`,comments=deleteComment(await txn.get(tk),String(body.comment??''),account,{owner:null,admin:isAdmin(account)});
+          const tk=`cup:${cup.id}:${category}:thread:${found.m.id}`,comments=deleteComment(await txn.get(tk),String(body.comment??''),account,{owner:null,admin:isAdmin(account)});
           await txn.put(tk,comments);
           result={state:saved,match:found.m.id,comments};
         }
@@ -1305,7 +1340,7 @@ export async function cosmeticsRequest(req,env,allowedOrigins) {
   const vault=env.COSMETICS.get(env.COSMETICS.idFromName('league-v1'));
   if(req.method==='GET' && url.pathname==='/cosmetics/appearances') return respond(await vault.fetch('https://vault/appearances'));
   if(req.method==='GET' && url.pathname==='/cosmetics/gallery') return respond(await vault.fetch('https://vault/gallery'));
-  if(req.method==='GET' && url.pathname==='/cosmetics/cup') return respond(await vault.fetch('https://vault/cup'));
+  if(req.method==='GET' && url.pathname==='/cosmetics/cup') return respond(await vault.fetch(`https://vault/cup${url.searchParams.has('id')?`?id=${encodeURIComponent(url.searchParams.get('id'))}`:''}`));
   if(req.method==='GET' && url.pathname==='/cosmetics/pulls') return respond(await vault.fetch('https://vault/pulls'));
   if(req.method==='GET' && url.pathname==='/cosmetics/mini-fantasy') return respond(await vault.fetch('https://vault/mini-fantasy'));
   if(req.method==='GET' && url.pathname==='/cosmetics/feed') return respond(await vault.fetch(`https://vault/feed${url.search}`));

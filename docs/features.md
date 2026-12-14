@@ -1032,8 +1032,23 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
 - **Arcana Cup** (`#/gallery/cup`, the third Gallery sub-tab): a card-design contest for player
   packs in the next mini, with two lanes in a sub-tab switcher: **Artistic** (craft and taste) and
   **Funny** (the best joke), each its own bracket so a meme card never beats a carefully made one.
+  **Arcana Cup 2** is for Season 49: entries close 9pm ET Sat Jan 2 2027, round 1 runs to 9pm ET Mon Jan 4, then a
+  round a day (28 cards, cup 1's biggest lane, would finish Sun Jan 10). Cup 1 (Oct-Nov 2026) was for the Winter
+  Mini: its results stay one click away on the page ("Last cup"), its podium is still the Arcana cards in packs
+  (`ARCANA_CUP_ID`), and the S48 review shows it.
+  **Four cards at a time** (cup 2 on, `format: 'groups'`, `lib/cup-groups.js`): cards meet in groups of four
+  (three, or rarely two, when the numbers don't divide). A voter gives one card 2 votes and another 1. The
+  top 2 move on and the rest drop to the losers bracket, where only the top 1 moves on and the rest are out (Fav, Dec 14). The winners final and
+  losers final send one card each to the grand final, a 1v1 with one vote each. The page labels every group. 13 cards take 6 rounds, 16 take 6, 28
+  take 7. **Ties** that decide who moves on (or
+  3rd place, in the losers final) take Fav's ballot out of that matchup and count again. If that doesn't break it, or
+  Fav didn't vote there, the whole round stays open 24 more hours in both lanes, once per round (`tieStep`,
+  `cup:<id>:tied`), and every signed-in player gets a notice. After that: more 2-votes, then rarity ratings, then a
+  coin flip fixed by the group. The page says what broke each tie. A player's two cards
+  start in different groups. Last-minute entries take the empty seats in losers round 1's groups. A group with a
+  removed card votes on until only as many are left as move on. The two-at-a-time details below are cup 1's.
   Signed-in players enter up to three of their saved cards in all, each as Artistic or Funny with two at most in one, until
-  entries close (midnight ET Sat Oct 31 2026, extended from Fri Oct 30 9pm ET); round 1 opens at once. An entry is a frozen copy, so later
+  entries close; round 1 opens at once. An entry is a frozen copy, so later
   edits don't change it, and it can be withdrawn and re-entered until then. While round 1 is voted,
   last-minute entries (same limits, no withdrawing) go straight into losers round 1, one per seat a
   winners round-1 bye left empty; when those seats run out, the lane is full. Other players' entries
@@ -1057,7 +1072,11 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   back. Results show as a podium with each card's path (W/L, votes). Placings after 2nd go by the
   losers round a card went out in. The Winners bracket
   shows two-sided, March Madness style, with the winners final and grand final in the middle; the
-  losers bracket runs under it. The rules start open and can be folded away. Every matchup card has the usual Common–Legendary rating buttons, the
+  losers bracket runs under it. The rules start open while entries are, and folded (like the last-minute entry panel) once voting starts; the small
+  print is under "Full rules". A closed round leaves a one-line recap (who moved on, dropped and went out, your cards, your
+  top picks) that opens to the names. In a group bracket, lines join each card's rows from round to round
+  (`parts/arcana-cup-lines.js`), pointing at a card lights its path, and ↓ L2 marks a drop to losers round 2. On a
+  phone the rating buttons wait behind "Rate these cards". Every matchup card has the usual Common–Legendary rating buttons, the
   same votes as the Gallery's. When a grand final closes, that lane's 1st/2nd/3rd get a
   Legendary/Epic/Rare pack automatically ("Fav sent you"); the top 3 of each lane (6 in all) are to
   become Arcana player cards (not built yet) and design a signature, border or finish.
@@ -1067,11 +1086,14 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   on) and never wins a prize. Each removal is a strike against its owner; at 3 they can't enter any
   more (withdrawing your own entry is not a strike). **Launch notice** (`lib/cup-notice.js`): until entries
   close, every visitor gets a one-time card on launch (after the tour invite, never over it) with the days
-  left and an "Enter the Cup" button; either button dismisses it for good (`cup-notice-<id>-ext` since the extension). Rules `lib/arcana-cup.js` (dates in `CUP`,
+  left and an "Enter the Cup" button; either button dismisses it for good (`cup-notice-<id>`). Rules `lib/arcana-cup.js` (dates in `CUP`,
   lanes in `CATEGORIES`), page `parts/arcana-cup.js`, data in the collection Worker
-  (`cup:<id>:<lane>:*`, `cup:<id>:entry:*`, `cup:<id>:strikes:*`). Practice run on localhost:
-  `?cupPractice=1#/gallery/cup` plays both lanes from today's Gallery cards in the browser with
-  made-up voters, a Next round button and Fav's remove buttons; nothing is saved.
+  (`cup:<id>:<lane>:*`, `cup:<id>:entry:*`, `cup:<id>:strikes:*`). Test cup on localhost:
+  `?cupPractice=1#/gallery/cup` (`parts/arcana-cup-practice.js`) plays both lanes in the browser, entry phase to
+  results, with made-up voters and random cards from made-up players, or today's Gallery cards. The bar at the bottom closes a round, steps
+  back one, skips to the results, forces a tie, sets 6, 13, 16 or 28 cards a lane, and plays as a voter, a player with cards
+  in (enter, withdraw, last-minute entries, own-match rules) or Fav (removals). It's kept in that browser
+  through reloads and never reaches the Worker.
 - **Loading screen packs**: each contains five unowned screens and no card items. All 443 screens
   have equal drop chances. Every Steam player receives three packs once on their next visit,
   including new sign-ups, with a "Fav sent you" notice. Normal card packs also include two

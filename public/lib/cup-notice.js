@@ -2,8 +2,7 @@
 // design a card and enter it. Dismissed (either button) it never shows again for this cup.
 import { CUP } from "./arcana-cup.js";
 
-// "-ext": the entry extension shows it again to visitors who dismissed the first one.
-const SEEN_KEY = `cup-notice-${CUP.id}-ext`;
+const SEEN_KEY = `cup-notice-${CUP.id}`;
 const DAY = 864e5;
 
 // Shown only while entries are open and the visitor hasn't dismissed it.
@@ -14,6 +13,9 @@ export function timeLeft(now, cup = CUP) {
   const days = Math.ceil((cup.votingAt - now) / DAY);
   return days >= 2 ? `${days} days left` : "Last day";
 }
+
+// When entries close, in the league's time zone: "Sat, Jan 2, 9 PM ET".
+export const closesText = (cup = CUP) => `${new Date(cup.votingAt).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric" })} ET`;
 
 function seen() { try { return !!localStorage.getItem(SEEN_KEY); } catch { return false; } }
 function markSeen() { try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* not remembered */ } }
@@ -27,8 +29,8 @@ function show(go) {
   card.className = "tour-invite cup-notice";
   card.setAttribute("role", "dialog");
   card.setAttribute("aria-label", "Arcana Cup");
-  card.innerHTML = `<b>Arcana Cup: one more day</b><em>${timeLeft(Date.now())}</em>
-    <span>Entries are extended to midnight ET tonight, Sat Oct 31. Design a card and enter up to three in the Arcana Cup.
+  card.innerHTML = `<b>${CUP.name} is open</b><em>${timeLeft(Date.now())}</em>
+    <span>This one is for ${CUP.packs}. Design a card and enter up to ${CUP.maxEntries} by ${closesText()}.
     The top 3 in each lane become Arcana player cards.</span>
     <div class="tour-btns"><button type="button" class="tour-btn cup-later">Later</button><button type="button" class="tour-btn tour-primary cup-go">Enter the Cup</button></div>`;
   card.querySelector(".cup-later").onclick = close;

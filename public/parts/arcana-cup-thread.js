@@ -4,11 +4,12 @@
 // bracket's thread viewer. `act` is the cup's action function (the Worker, or practice).
 import { esc } from '../core.js';
 import { plainMentions } from '../lib/mentions.js';
+import { cardsOf, votesFor, tieText } from '../lib/arcana-cup.js';
 
 const ago = (ms) => { const m = Math.floor(Math.max(0, ms) / 6e4); return m < 1 ? 'now' : m < 60 ? `${m}m` : m < 1440 ? `${Math.floor(m / 60)}h` : `${Math.floor(m / 1440)}d`; };
 export const MAX_THREAD_TEXT = 280;
 
-// opts: act, category, match ({ id, a, b }), me (the viewer, null when signed out), fav, who(account,
+// opts: act, category, match (a bracket match: two cards or a group, lib/arcana-cup.js cardsOf), me (the viewer, null when signed out), fav, who(account,
 // nicknames) → display name, label(entryId) → card label, signIn, onGoVote (offered on a shut live thread).
 export async function drawThread(host, opts) {
   const { act, category, match, me, fav, who, label, signIn, onGoVote } = opts;
@@ -24,16 +25,17 @@ export async function drawThread(host, opts) {
   if (!host.isConnected) return;
   const redraw = () => drawThread(host, opts);
   if (r.locked) {
-    host.innerHTML = `<div class="cup-thread cup-locked"><p><b>Vote to open the discussion.</b> The vote count and the ${r.count} comment${r.count === 1 ? '' : 's'} stay hidden until you pick a card.</p>${r.live && onGoVote ? '<button type="button" data-go-vote>Go vote in this matchup</button>' : ''}</div>`;
+    host.innerHTML = `<div class="cup-thread cup-locked"><p><b>Vote to open the discussion.</b> The vote count and the ${r.count} comment${r.count === 1 ? '' : 's'} stay hidden until you ${match.picks === 2 ? 'place your 2 votes and your 1 vote' : 'pick a card'}.</p>${r.live && onGoVote ? '<button type="button" data-go-vote>Go vote in this matchup</button>' : ''}</div>`;
     host.querySelector('[data-go-vote]')?.addEventListener('click', onGoVote);
     return;
   }
-  const a = r.counts[match.a] ?? 0, b = r.counts[match.b] ?? 0, total = a + b, pct = (n) => (total ? Math.round((n / total) * 100) : 0);
+  const cards = cardsOf(match), n = (id) => r.counts[id] ?? 0, total = cards.reduce((s, id) => s + n(id), 0), pct = (id) => (total ? Math.round((n(id) / total) * 100) : 0);
+  const votesText = (k) => `${k} vote${k === 1 ? '' : 's'}`;
   const shown = r.comments.filter((c) => !c.removed);
-  const side = (id, n, cls) => `<span class="cup-split-${cls}${r.mine === id ? ' cup-split-mine' : ''}" style="flex:${total ? n : 1}"><small>${esc(label(id))}</small><b>${n}</b></span>`;
+  const side = (id, i) => `<span class="cup-split-${'abcd'[i]}${votesFor(match, r.mine, id) ? ' cup-split-mine' : ''}" style="flex:${total ? n(id) : 1}" title="${esc(label(id))}: ${votesText(n(id))}"><small>${esc(label(id))}</small><b>${n(id)}</b></span>`;
   host.innerHTML = `<div class="cup-thread">
-    <div class="cup-split${total ? '' : ' cup-split-empty'}" role="img" aria-label="${esc(label(match.a))} ${a} votes, ${esc(label(match.b))} ${b} votes">${side(match.a, a, 'a')}${side(match.b, b, 'b')}</div>
-    <p class="cup-note">${r.live ? `${total ? `${pct(a)}% to ${pct(b)}%` : 'No votes yet'} · live count, final when the round closes.` : 'Final count.'}</p>
+    <div class="cup-split${total ? '' : ' cup-split-empty'}" role="img" aria-label="${esc(cards.map((id) => `${label(id)} ${votesText(n(id))}`).join(', '))}">${cards.map(side).join('')}</div>
+    <p class="cup-note">${r.live ? `${total ? cards.length > 2 ? `${votesText(total)} so far` : `${pct(cards[0])}% to ${pct(cards[1])}%` : 'No votes yet'} · live count, final when the round closes.` : `${tieText(match.result) ? `${tieText(match.result)}. ` : ''}Final count.`}</p>
     <h5>Discussion (${shown.length})</h5>
     <ul class="cup-comments">${shown.map((c) => `<li data-comment="${esc(c.id)}"><div><b>${esc(who(c.account, r.nicknames))}</b> <time>${ago(r.serverNow - c.at)}</time>${String(c.account) === String(me) || fav ? ` <button type="button" class="linkish" data-del="${esc(c.id)}">Delete</button>` : ''}</div><p>${esc(plainMentions(c.text))}</p></li>`).join('') || '<li class="cup-note">Nobody has said anything yet.</li>'}</ul>
     ${r.canComment ? `<form class="cup-say"><input maxlength="${MAX_THREAD_TEXT}" placeholder="Say why you picked it…" aria-label="Add to the discussion" required><button type="submit">Post</button></form>` : `<p class="cup-note">${r.live ? 'Only people who voted in this matchup can post.' : 'Voting on this matchup is closed, so the thread is read-only.'}</p>`}

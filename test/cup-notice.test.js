@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { shouldShowCupNotice, timeLeft } from "../public/lib/cup-notice.js";
+import { shouldShowCupNotice, timeLeft, closesText } from "../public/lib/cup-notice.js";
 import { CUP } from "../public/lib/arcana-cup.js";
 
 const DAY = 864e5;
@@ -17,4 +17,8 @@ test("cup notice counts whole days left", () => {
   assert.equal(timeLeft(CUP.votingAt - 1.5 * DAY), "2 days left");
   assert.equal(timeLeft(CUP.votingAt - DAY), "Last day");
   assert.equal(timeLeft(CUP.votingAt - 3600e3), "Last day");
+});
+
+test("the close is shown in Eastern time", () => {
+  assert.match(closesText({ votingAt: Date.UTC(2027, 0, 3, 2) }), /^Sat, Jan 2,? (at )?9\sPM ET$/);
 });

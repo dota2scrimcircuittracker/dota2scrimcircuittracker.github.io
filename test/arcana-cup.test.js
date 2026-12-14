@@ -305,3 +305,33 @@ test('a reopened match uses its own window and stays open while later rounds wai
   assert.ok(isVotable(m, 2100));
   assert.deepEqual(dueMatches(rounds, 2100).map((x) => x.id), []);
 });
+
+test('a new cup: entries open with none of the last cup\'s, whose results and Arcana cards stay',async()=>{
+  const {CUPS,CUP,ARCANA_CUP_ID}=await import('../public/lib/arcana-cup.js');
+  assert.equal(CUP,CUPS.at(-1));assert.equal(new Set(CUPS.map(c=>c.id)).size,CUPS.length);assert.ok(CUPS.some(c=>c.id===ARCANA_CUP_ID));
+  const {CosmeticsVault}=await import('../workers/steam-auth/src/cosmetics.js');
+  const rows=new Map(),storage={get:async k=>structuredClone(rows.get(k)),put:async(k,v)=>rows.set(k,structuredClone(v)),delete:async k=>rows.delete(k),list:async({prefix})=>new Map([...rows].filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k,structuredClone(v)]))};storage.transaction=fn=>fn(storage);
+  const entry=id=>({id,account:id.split('-')[0],category:'artistic',slot:0,name:null,design:{hue:1},key:id,at:1}),top=[entry('501-1'),entry('502-1')];
+  for(const e of top)rows.set(`cup:1:entry:${e.id}`,e);
+  rows.set('cup:1:artistic:seeds',{seeds:['501-1','502-1'],at:CUPS[0].votingAt});
+  rows.set('cup:1:artistic:results',{'w0-0':{winner:'501-1',loser:'502-1',votes:{'501-1':2,'502-1':1}},gf:{winner:'501-1',loser:'502-1',votes:{'501-1':2,'502-1':1}}});
+  rows.set('cup:1:artistic:votes:gf',{600:'501-1'});
+  rows.set('cup:1:artistic:thread:gf',[{id:'t1',account:'600',text:'nice'}]);
+  for(const c of ['artistic','funny']){rows.set(`cup:1:${c}:awarded`,1);rows.set(`cup:1:${c}:podium`,c==='artistic'?top:[]);}
+  for(const k of ['2026-11-11-lf','2026-11-11-wf'])rows.set(`cup:1:reopened:${k}`,1);
+  const vault=new CosmeticsVault({storage});let n=0;
+  vault.cupConfig={...CUPS[1],votingAt:CUPS[0].votingAt+100*864e5};vault.clock=()=>CUPS[0].votingAt+60*864e5;
+  const get=async p=>{const r=await vault.fetch(new Request(`https://vault${p}`));return {status:r.status,...await r.json()};};
+  const as=async body=>(await vault.fetch(new Request('https://vault/action?account=600',{method:'POST',body:JSON.stringify({requestId:`cup2-request-${String(++n).padStart(6,'0')}`,...body})}))).json();
+  const now=await get('/cup');
+  assert.equal(now.cup.id,2);assert.deepEqual([now.categories.artistic.phase,now.categories.artistic.count],['entries',0]);
+  const past=await get('/cup?id=1');
+  assert.equal(past.cup.id,1);assert.deepEqual([past.categories.artistic.phase,past.categories.artistic.order],['done',['501-1','502-1']]);assert.equal(past.threadCounts.artistic.gf,1);
+  assert.equal((await get('/cup?id=9')).status,404);
+  assert.deepEqual((await vault.storedPodiums(storage)).artistic.order,['501-1','502-1']);
+  assert.deepEqual((await get('/player-cards?account=501')).arcana.map(c=>c.entry),['501-1']);
+  assert.deepEqual((await as({action:'cup-mine'})).votes,{});
+  assert.deepEqual((await as({action:'cup-mine',cup:1})).votes,{'artistic:gf':'501-1'});
+  assert.equal((await as({action:'cup-thread',cup:1,category:'artistic',match:'gf'})).comments.length,1);
+  assert.ok((await as({action:'cup-thread',category:'artistic',match:'gf'})).error);
+});

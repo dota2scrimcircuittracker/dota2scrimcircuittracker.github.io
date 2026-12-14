@@ -11,7 +11,7 @@ import { heroImg, HERO_META } from "../lib/hero-meta.js";
 import { heroArt } from "../lib/hero-art.js";
 import { screenArt, cardArtwork } from "../lib/card-art.js";
 import { CARD_ART } from "../lib/card-art-data.js";
-import { CATEGORIES as CUP_CATEGORIES, podium as cupPodium } from "../lib/arcana-cup.js";
+import { CATEGORIES as CUP_CATEGORIES, CUPS, podium as cupPodium } from "../lib/arcana-cup.js";
 import { ALL_SCREENS } from "../lib/legendary-screens.js";
 import { modelReads as liveReads, unpackReads } from "../lib/wrapped-reads.js";
 import { draftDataFor } from "../parts/cmdraft.js";
@@ -1319,7 +1319,9 @@ function runnersUp(src, a) {
 // New version (FAV_WALLS): the Arcana Cup's results, one slide per bracket, the only cards in the
 // season review: the winning card as it was entered, the podium under it. [] until a bracket settles.
 async function cupCards(src) {
-  const view = await cupView();
+  const cup = CUPS.find((c) => c.season === SEASON.name); // this season's cup, not the one running now
+  if (!cup) return [];
+  const view = await cupView(cup.id);
   // A podium player without a nickname takes their roster name: from All's file in its review (loaded
   // already), else the deploy's name list (data/wrapped-reads.json names), else every division's lite
   // copy (npm start has no file). Looked up only when one is needed.
