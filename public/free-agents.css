@@ -117,6 +117,20 @@ html.light .fa-chip-stat b { color: #6d4c0b; }
 .fa-field select, .fa-select select { min-height: 36px; padding: 6px 8px; border: 1px solid var(--seam-2); border-radius: 0; background: var(--ink); color: var(--bone); font: inherit; font-size: 15px; }
 .fa-field input:focus-visible, .fa-field textarea:focus-visible, #fa-q:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
+@media (max-width: 760px) {
+  /* Thumb-sized controls, and 16px fields so iOS doesn't zoom in (the rules in mobile.css, which loads before this file). */
+  .fa-filter, .fa-toggle, .fa-contact { min-height: 36px; }
+  .fa-field select, .fa-select select { font-size: 16px; }
+  /* Filters ran six rows before the first listing: the statuses scroll on one line, the two lists share one. */
+  .fa-filter-row:first-child { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .fa-filter-row:first-child::-webkit-scrollbar { display: none; }
+  .fa-filter-row:first-child .fa-filter { flex: none; padding-inline: 9px; }
+  .fa-filter-row .fa-filter-group { flex: 1 0 100%; }
+  .fa-select { flex: 1 1 0; min-width: 0; }
+  .fa-select select { flex: 1; min-width: 0; width: 100%; }
+  :is(.fa-you-acts, .fa-ask-acts) .linkish { padding: 12px 4px; }
+}
+
 /* Status on profiles (parts/free-agent-status.js) */
 .pp-row .pp-fa { flex-basis: 100%; margin: -6px 0 14px; font-size: 13px; color: var(--dust); }
 .pp-fa a { color: var(--fa); font-weight: 700; margin-right: 6px; }

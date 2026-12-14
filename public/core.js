@@ -915,6 +915,20 @@ export function sideBar(groups, now) {
   const top = document.querySelector(".top");
   if (top) new ResizeObserver(() => document.documentElement.style.setProperty("--head-h", `${getComputedStyle(top).position === "sticky" ? top.offsetHeight : 0}px`)).observe(top);
 }
+// Phones scroll a tab bar sideways (mobile.css): keeps the open tab in view, centred, and drops the
+// right-edge fade (more tabs this way) once the bar is at its end. Returns reveal(tab), for a switch.
+export function keepTabInView(bar) {
+  const open = () => bar.querySelector('[aria-selected="true"]');
+  const reveal = (b = open()) => {
+    if (!b || bar.scrollWidth <= bar.clientWidth) return;
+    const r = b.getBoundingClientRect(), box = bar.getBoundingClientRect();
+    bar.scrollLeft += r.left - box.left - (bar.clientWidth - r.width) / 2;
+  };
+  const edge = () => bar.classList.toggle("at-end", bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 2);
+  bar.addEventListener("scroll", edge, { passive: true });
+  requestAnimationFrame(() => { reveal(); edge(); });
+  return reveal;
+}
 export function wirePlayerTabs() {
   const bar = app.querySelector(".pp-tabs");
   if (!bar) return;
@@ -923,16 +937,7 @@ export function wirePlayerTabs() {
   const withTab = (id) => { const u = new URL(location.href); u.searchParams.set("tab", id); return u.pathname + u.search + u.hash; };
   // The tab this history entry shows, so Back to it (or a reload) opens it again.
   history.replaceState({ ...history.state, tab: btns.find((x) => x.getAttribute("aria-selected") === "true")?.dataset.tab }, "");
-  // Phones scroll the bar sideways (mobile.css): keep the open tab in view, centred.
-  const reveal = (b) => {
-    if (!b || bar.scrollWidth <= bar.clientWidth) return;
-    const r = b.getBoundingClientRect(), box = bar.getBoundingClientRect();
-    bar.scrollLeft += r.left - box.left - (bar.clientWidth - r.width) / 2;
-  };
-  // The right-edge fade (more tabs this way) drops once the bar is scrolled to its end.
-  const edge = () => bar.classList.toggle("at-end", bar.scrollLeft + bar.clientWidth >= bar.scrollWidth - 2);
-  bar.addEventListener("scroll", edge, { passive: true });
-  requestAnimationFrame(() => { reveal(btns.find((x) => x.getAttribute("aria-selected") === "true")); edge(); });
+  const reveal = keepTabInView(bar);
   const pick = (b, focus = false, push = true) => {
     for (const x of btns) {
       const on = x === b;
