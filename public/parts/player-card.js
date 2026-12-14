@@ -8,6 +8,7 @@ import { cardArtwork } from "../lib/card-art.js";
 import { teamLogoHtml } from "../lib/team-logos.js";
 import { cosmeticAttributes, cosmeticLayers, cosmeticBorder, cosmeticEmblems, playerEquipment, playerNickname, setArtAspect } from '../lib/cosmetics.js';
 import { livingBorderHtml, twinOf, twinHtml } from "../lib/card-arcana.js";
+import { livingArtHtml } from "../lib/living-art.js";
 import { BACK_STATS, backStats, backPartShown, partState } from '../lib/card-layout.js';
 import { plusSlot } from "../lib/hero-levels.js";
 
@@ -179,7 +180,7 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
     return `<div class="ft-card${alwaysName ? " ft-always-name" : ""}${t ? ` t-${t.tier}` : ""}${ha ? ` ${ha.cls}` : ""}${own ? " own" : ""}${ha?.crop ? " ft-custom-crop" : ""}${layout?.back?.positions === false ? " ft-no-posbars" : ""}${layout?.back?.heroes === false ? " ft-no-heroes" : ""}${partState(layout, "plus").show ? " ft-plus-on" : ""}${backPartShown(layout, "plus") ? " ft-back-plus-on" : ""}${backPartShown(layout, "tier") ? "" : " ft-back-no-tier"}${backPartShown(layout, "team") ? "" : " ft-back-no-team"}"${appearance} data-role="${role ?? 0}"${layout?.name != null ? ' data-renamed="1"' : ""}${ha ? ` data-style="${ha.style}"` : ""} data-pick="${p.account}" data-player-name="${esc(p.name)}" data-auto-hero="${HERO_META.find(([,name])=>name===top[0]?.hero)?.[0]??0}" data-card-hero="${ov?.hero??0}" data-card-art="${esc(ov?.art??'')}" data-card-style="${esc(ov?.style??'')}" data-card-pos="${ov?.pos??0}" data-card-crop="${esc(JSON.stringify(ov?.crop??null))}">
       <div class="ft-tilt"><div class="ft-flip">
         <div class="ft-face ft-front" role="group" aria-label="${esc(p.name)}, ${esc(p.team)}${t ? `, tier ${t.tier}` : ""}${face ? `, ${esc(face)}` : ""}">
-          <span class="ft-art" style="--grit:${gritAt(p.account)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy" data-wide="${esc(wide)}">` : ""}</span>
+          <span class="ft-art" style="--grit:${gritAt(p.account)}">${art ? `<img src="${esc(art)}" alt="" loading="lazy" data-wide="${esc(wide)}">` : ""}${livingArtHtml(ha?.id)}</span>
           ${part("tier", "ft-tier", t ? `${t.tier}<small>${t.rating}</small>` : "—")}
           ${pill}
           ${dv != null ? dvBadge(dv) : ""}

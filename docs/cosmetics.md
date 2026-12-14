@@ -58,6 +58,16 @@ To hand one out: flip `PERSONAL_LIVE`, deploy the Worker, then gift it with an i
   and trailing off the right. `smokeStyleOf` maps the item to it. Its texture `fx-brown-sand` (`cosmetics-fx.css`) is a plain
   brown frame under the sand and the no-WebGL fallback. Other sand takes: `public/_review/sand-wind.html`.
 
+## Backgrounds that move
+
+`lib/living-art.js` and `living-art.css`: layers drawn inside `.ft-art` over one background's picture, keyed by its art
+id, so they follow its framing (zoom, turn, mirror) and leave the finish and border slots free. They pace on the card's
+effect speed. Card art only: a profile background and the editor's thumbnails show the still picture.
+- Shadow Monarch (`scr:shadow-monarch`, gift-only, any hero), from a picture Rene al'Thor (154390881) sent. Stars, two
+  cloud banks and forked purple lightning pass behind the figure through a cutout of the sky; in front, the picture's own
+  purple light swells, a surge runs down the chest and small arcs jump. `scripts/gen/shadow-monarch.py <picture>` makes
+  the 5:7 picture and the three layer images. To hand it out: deploy the site and the Worker, then gift it as a loading screen.
+
 ## Living effects
 
 `SMOKE_CATALOG` (`lib/cosmetics-catalog.js`): each of the 36 WebGL styles in `lib/border-smoke.js` (elements, multi-colour,

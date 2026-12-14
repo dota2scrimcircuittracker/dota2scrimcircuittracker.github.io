@@ -4,7 +4,7 @@
 // Each sheet goes in before mobile.css, in index.html's old order, so the cascade is unchanged.
 export const CARD_SHEETS = [
   "cosmetics-effects.css", "cosmetics-fx.css", "cosmetics-expansion.css", "cosmetics-expansion-upgrades.css",
-  "cosmetics-wave.css", "cosmetics-wave2.css", "card-arcana.css", "cosmetics-wave3.css", "card-editor-ui.css",
+  "cosmetics-wave.css", "cosmetics-wave2.css", "card-arcana.css", "cosmetics-wave3.css", "living-art.css", "card-editor-ui.css",
 ];
 
 let ready = null;
