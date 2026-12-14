@@ -36,6 +36,7 @@ import {createEditorDrafts,positionAtPointer} from '../lib/card-editor-workspace
 import {mountCardEditorUI} from './card-editor-ui.js';
 import {mountPackCards} from './pack-cards.js';
 import {mountPlayerPacks} from './player-packs.js';
+import {refillPlayerPacks} from '../lib/player-packs.js';
 import {NEXT_MINI} from '../lib/minis.js';
 import {arcanaPlaceText} from '../lib/pack-card-view.js';
 import {cupRewardHtml} from '../lib/cup-rewards.js';
@@ -1047,7 +1048,31 @@ function nudgeCrop(crop,dx,dy,W,H,img) {
   }
   return {...crop,x:clamp(crop.x+px),y:clamp(crop.y+py)};
 }
-function updateGift(state) {const b=document.getElementById('collection-gift');if(b){const offer=availablePackOffers(state).length>0,packs=state?.packs.length??0;b.querySelector('span').textContent=packs||'';b.classList.toggle('has-offer',offer);b.setAttribute('aria-label',offer?`Bonus pack offer available; ${packs} packs available`:`Packs and collection: ${packs} packs available`);}}
+// The gift button's bubbles: packs ready (gold, top) and, under it, Winter player packs ready (blue). The
+// player count is worked out on this clock, so a pack that comes in while the page is open shows up.
+let playerPackTimer=0;
+function updateGift(state) {
+  const b=document.getElementById('collection-gift');
+  if(!b)return;
+  const offer=availablePackOffers(state).length>0,packs=state?.packs.length??0;
+  const due=state?.playerPacks!=null?refillPlayerPacks(state,Date.now()):null,players=due?.playerPacks??0;
+  b.querySelector('span').textContent=packs||'';
+  let bubble=b.querySelector('.gift-players');
+  if(!bubble){
+    bubble=document.createElement('span');bubble.className='gift-players';b.append(bubble);
+    // The blue bubble opens the player packs; so does the button when they're the only ones ready.
+    b.addEventListener('click',e=>{
+      if(!Number(bubble.textContent)||(e.target!==bubble&&b.querySelector('span').textContent))return;
+      packView='player';document.querySelector('[data-pack-view="player"][aria-selected="false"]')?.click();
+    },true);
+  }
+  bubble.textContent=players||'';bubble.title=players?`${players} player pack${players===1?'':'s'} ready`:'';
+  b.classList.toggle('has-offer',offer);
+  const also=players?`; ${players} player pack${players===1?'':'s'} ready`:'';
+  b.setAttribute('aria-label',(offer?`Bonus pack offer available; ${packs} packs available`:`Packs and collection: ${packs} packs available`)+also);
+  clearTimeout(playerPackTimer);
+  if(due?.nextPlayerPackAt)playerPackTimer=setTimeout(()=>updateGift(collectionState()??state),Math.max(1000,due.nextPlayerPackAt-Date.now()+1000));
+}
 addEventListener('collection-change',e=>updateGift(e.detail.state));
 addEventListener('pack-offer-change',()=>updateGift(collectionState()));
 

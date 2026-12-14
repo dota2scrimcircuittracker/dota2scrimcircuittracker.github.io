@@ -1171,6 +1171,8 @@ What is live before then (`parts/pack-cards.js`, on your own profile beside each
   list when they have no league games) and **two subs** (random, never the main). Copies are stored
   per pack (`pcards:<account>:…`) and listed at `GET /cosmetics/player-inventory/<account>`.
   `?testShop=1` on loopback opens packs from the real pool into a local test account.
+- **Player packs bubble**: the header's gift button has a second, blue bubble (bottom right) with the player
+  packs ready, counted up while the page is open. Clicking it opens the Packs tab on Player packs.
 - **Player collection** (the mini's Fantasy tab `#/winter26/fantasy`, not the Packs tab, which links to it;
   `parts/player-packs.js` `mountPlayerCollection`, `lib/player-collection.js`). Sign-in needed. One tile
   per pool player: rarest main found, stats found out of all, and the card you built. Copies fold into a
