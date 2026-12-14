@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { MINIS, NEXT_MINI, miniStatus, miniShape, percentile, historyValue } from "../public/lib/minis.js";
+import { MINIS, NEXT_MINI, miniStatus, currentLeague, nextNight, miniShape, percentile, historyValue } from "../public/lib/minis.js";
 import { DIVISIONS } from "../public/lib/divisions.js";
 import { parseCsv, readSignups, mergeSignups } from "../scripts/sync/mini-signups.js";
 
@@ -21,6 +21,18 @@ test("miniStatus: planning with no nights, then upcoming, live, done (nights at 
   assert.equal(miniStatus(mini, Date.UTC(2027, 0, 8, 13)), "live"); // early morning after the last night
   assert.equal(miniStatus(mini, Date.UTC(2027, 0, 8, 15)), "done");
   assert.equal(miniStatus(NEXT_MINI, Date.UTC(2026, 11, 1)), "upcoming");
+});
+
+test("currentLeague: the season until it's finished, then the mini, then the next season", () => {
+  const mini = { nights: ["2026-12-10", "2026-12-17", "2027-01-07"] };
+  const mid = Date.UTC(2026, 11, 14), after = Date.UTC(2027, 0, 8, 15);
+  assert.equal(currentLeague({ finished: false }, mini, mid), "season");
+  assert.equal(currentLeague({ finished: true }, mini, mid), "mini");
+  assert.equal(currentLeague({ finished: true }, mini, after), "next");
+  assert.equal(currentLeague({ finished: true }, null, mid), "next");
+  assert.equal(nextNight(mini, mid), "2026-12-17");
+  assert.equal(nextNight(mini, Date.UTC(2026, 11, 18, 5)), "2026-12-17"); // still being played
+  assert.equal(nextNight(mini, after), null);
 });
 
 test("miniShape: whole batches of 20 make groups of 4 teams, 2 through from each", () => {

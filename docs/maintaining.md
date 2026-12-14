@@ -165,7 +165,11 @@ read it. A new division or season:
 5. A new patch for vision: add its map dump to `VISION_MAPS` (`public/lib/vision.js`, keyed by
    OpenDota patch id); until then its games get no vision numbers.
 6. Season phase (`SEASON` in the same file): a new season starts `phase: "regular"`,
-   `regularEnd: null`, `regularIds: []`.
+   `finished: false`, `regularEnd: null`, `regularIds: []`.
+
+**Season over.** Set `finished: true` in `SEASON` after the last grand final. The Playoffs stamp goes, the home
+page tags the season Finished, and the current mini (`NEXT_MINI`) takes the top of the home page and league menu;
+after its last night `NEXT_SEASON` does (`currentLeague` in `lib/minis.js`).
 
 **Playoffs.** When the group stage ends, set `phase: "playoffs"` and `regularEnd` (unix seconds,
 after the last group-stage night). Series PlayOn posts after `regularEnd` are the postseason:

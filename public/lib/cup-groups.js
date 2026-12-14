@@ -1,11 +1,11 @@
-// The Arcana Cup's 4-card format (cup 2 on): double elimination voted in groups of up to four cards.
+// The Arcana Cup's group format (cup 2 on): double elimination voted in groups of up to five cards.
 // A voter gives one card in a group 2 votes and another 1. The top 2 of a winners group move on and
 // the rest drop to the losers bracket; in a losers group only the top 1 does and the rest are out. The winners final and the
 // losers final send one card each to the grand final, the only planned 1v1. lib/arcana-cup.js calls
 // these for a cup with format 'groups'; the rules only, no storage.
 
-const MAX = 4;
-// `count` cards as groups of at most four, as even as they go: 14 -> 4,4,3,3. Two is the smallest (5 -> 3,2).
+const MAX = 5;
+// `count` cards as groups of at most five, as even as they go: 16 -> 4,4,4,4. Three is the smallest with more than five cards (6 -> 3,3).
 export function groupSizes(count) {
   const n = Math.ceil(count / MAX);
   return Array.from({ length: n }, (_, i) => Math.floor(count / n) + (i < count % n ? 1 : 0));
@@ -16,7 +16,7 @@ const sum = (list) => list.reduce((s, n) => s + n, 0);
 
 // The shape of a bracket of n cards: how many cards play each winners round (w) and each losers
 // round (l, from voting round 2), and how many move on from a group (top). Winners groups send two on
-// until four or fewer are left; losers groups only ever send their top card on. A losers round with one
+// until five or fewer are left; losers groups only ever send their top card on. A losers round with one
 // card in it is null: it waits for the next drop. gfStep: the voting round of the grand final.
 const shapes = new Map();
 export function bracketShape(n) {

@@ -15,6 +15,15 @@ const FADE = 140, OUT = 420, HOLD = 220, IN = 460;
 // An animation can stall (a hidden tab pauses frames), so every step gives up waiting a little after it should have ended.
 const done = (anim, ms) => Promise.race([anim.finished, wait(ms + 250)]);
 const frames = () => Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), wait(120)]);
+// Wait until the browser keeps up: three quick frames in a row, or `most` ms. The first switch has new
+// cards to draw, and drawing them while the map stands still isn't seen; during the flight it is.
+const settled = async (most) => {
+  let last = performance.now(), calm = 0;
+  for (const t0 = last; calm < 3 && last - t0 < most;) {
+    await Promise.race([new Promise(requestAnimationFrame), wait(250)]);
+    const now = performance.now(); calm = now - last < 30 ? calm + 1 : 0; last = now;
+  }
+};
 
 // The voting stage's cards now: where the first one is, its width, the gaps and how many are in a row.
 const stageBox = () => {
@@ -90,7 +99,7 @@ export async function zoomBetween(fromId, toId, swap, { cards, thumbs, voted = [
     const area = rows ? { x: (l + r) / 2, y: (t + b) / 2, w: (r - l) * 1.5, h: (b - t) * 1.15 } : { x: W / 2, y: H / 2, w: W, h: H };
     const fit = Math.min(rows ? 0.6 : 1, (innerWidth * 0.96) / area.w, (innerHeight * 0.92) / area.h), whole = `translate(${innerWidth / 2 - area.x * fit}px, ${innerHeight / 2 - area.y * fit}px) scale(${fit})`;
     map.style.transform = first;
-    await frames();
+    await settled(700);
     if (!skipped) {
       const all = OUT + HOLD + IN;
       flight = map.animate([

@@ -6,17 +6,19 @@ and change it: [maintaining.md](maintaining.md).
 ## Leagues and getting around
 
 - **Home page** — `/` (also `/ad2l/`) is a league picker in the menu's order and colours: one
-  column of full-width cards, each tinted in its own colours: a folding card per AD2L season (AD2L
-  Season 48: its divisions and All divisions, open; tint and underline run through the divisions'
+  column of full-width cards, each tinted in its own colours. Between seasons the current league has the top card
+  (`lib/minis.js` currentLeague): the Winter Mini 2026 ("Now playing", its next night) until its last night is over, then
+  Season 49 on its own from the next visit. Then a folding card per AD2L season (AD2L
+  Season 48: its divisions and All divisions, tagged Finished; tint and underline run through the divisions'
   colours); **AD2L Minis** (each past mini a card, "Drafted <month>", folded); **AD2L Season 47** (its eight
   divisions, folded); **Wrapped**
   (`/#/wrapped`, gold: its own page outside any league, with a Season row (S48, S47) and a Mini row of chips
   at the top (`?w=now|s47|<mini key>`); the player and team finders and the review tiles below follow the pick, with your own Wrapped and your team's first if you played in it; a league's bare `/wrapped` forwards there); Gallery last. Cards glow in their colour and a sheen
   sweeps across on hover. Behind it (`app.js` hubBackdrop): two slow colour glows and a faint,
-  tilted wall of hero art (18 random heroes each visit, from `img/hero-art/`), held still,
-  faded out in the middle (moving, it kept Firefox's renderer busy). Phones show two league cards a row.
-- **League menu** — the same waterfall: AD2L Season 48 (divisions, All
-  divisions) AD2L Minis (Spring 2026 … Spring 2024) and AD2L Season 47, each a folding group. Only the group
+  tilted wall of hero art (18 random heroes each visit, from `img/hero-art/`) drifting slowly past,
+  faded out in the middle (still in performance mode and with reduced motion; the drift is heavy in Firefox). Phones show two league cards a row.
+- **League menu** — the same waterfall, the current league's group first: AD2L Minis (Winter 2026 … Spring 2024) while
+  the Winter Mini is on, AD2L Season 48 (divisions, All divisions) and AD2L Season 47, each a folding group. Only the group
   holding the league you're in is open; any other unfolds.
   The menu scrolls when it's taller than the window. Only Season 48 has division data on the site;
   a past season kept on the site would get a group of its own the same way (app.js menuGroup).
@@ -260,7 +262,7 @@ and change it: [maintaining.md](maintaining.md).
 - **Meta** — the Players and Heroes pages under one nav tab. Each page's title is a switch,
   "Players  Heroes", the other page a link. The Meta link opens Players.
 - **Tools** (`/<league>/tools`, `public/pages/tools.js`) — one card per tool, the same set in
-  every league, minis and past seasons too: Drafter, Upload, Scrim scheduler, Player schedule, Free agents,
+  every league, minis and past seasons too: Drafter, Upload, Scrim scheduler, Player schedule, Team builder, Free agents,
   Wrapped (a past league lists its own as well), Stream kit, Table builder, Feedback (turns on feedback mode).
   Upload works on one S48 division, so on All, minis and past seasons its card has a link per division; the
   Drafter's does on All. The table builder's top-bar button is gone;
@@ -859,8 +861,8 @@ fixture, so it shows under Upcoming scrims. The asking team can cancel an
 open request. Requests and answers drop off a day after their time. Roster membership is checked
 on the site, not in the rules: every write records the Steam account that made it.
 
-**Private teams** (`lib/private-teams.js`, `parts/team-editor.js`): for players who aren't on an AD2L
-roster yet. Anyone signed in makes a team (**+ New team**): a name, the division closest to its
+**Private teams** (`lib/private-teams.js`, made in the Team builder): for players who aren't on an AD2L
+roster yet. Anyone signed in makes a team (**+ New team** opens the Team builder): a name, the division closest to its
 level, and up to 10 players, found by name or added by friend ID or profile link (someone new to the
 site gets a typed name). It then shows under Acting for, next to their roster teams, for everyone on
 it, and does all a roster team does: asks for and answers scrims, player schedule, calendar. Its
@@ -869,6 +871,15 @@ deletes its hours and events); anyone else on it can leave. The division is fixe
 teams per maker. Only its players can read the team, its hours and its events, and only they can ask
 or answer as it: the rules enforce this (`scrim_teams` in `firebase/scrimleague.rules`). Other teams
 see just its name and division, with a "New team" tag instead of a team page link.
+
+**Team builder** (`/<league>/team-builder`, `pages/team-builder.js`, its own tool): add players one by one, or load a
+whole AD2L roster (your own in one click), and it names the **lowest league they qualify for**
+(with under five ranked players, the lowest still open and what the rest can add up to). It runs AD2L's calculator (`lib/ad2l-calculator.js`, the points from
+dota.playon.gg/calculator read Dec 14 2026) and lists every league as Fits, Too high (and who is over its cap) or Needs
+MMR. Five starters count; the rest are subs. Medals come from the latest roster, else a saved scout or OpenDota; the
+maker can set one, and an Immortal's MMR, kept in their browser and not on the team, as is an unsaved team. It works
+signed out; saving the players as a private team takes a Steam sign-in. The team's division follows the answer until its
+maker picks one, and being too high for it never stops a save. `/team-builder/<id>` edits or deletes a team you made.
 
 Player schedule (the page's second tab, `?tab=players`, `lib/availability.js`): for the team you're
 acting for. You paint the hours you can usually play on a week grid (tap or drag, in your own time
@@ -1033,19 +1044,19 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   packs in the next mini, with two lanes in a sub-tab switcher: **Artistic** (craft and taste) and
   **Funny** (the best joke), each its own bracket so a meme card never beats a carefully made one.
   **Arcana Cup 2** is for Season 49: entries close 9pm ET Sat Jan 2 2027, round 1 runs to 9pm ET Mon Jan 4, then a
-  round a day (28 cards, cup 1's biggest lane, would finish Sun Jan 10). Cup 1 (Oct-Nov 2026) was for the Winter
-  Mini: its results stay one click away on the page ("Last cup"), its podium is still the Arcana cards in packs
+  round a day (28 cards, cup 1's biggest lane, would finish Sat Jan 9). Cup 1 (Oct-Nov 2026) was for the Winter
+  Mini: its results stay linked in the info bubble ("Last cup"), its podium is still the Arcana cards in packs
   (`ARCANA_CUP_ID`), and the S48 review shows it.
-  **Four cards at a time** (cup 2 on, `format: 'groups'`, `lib/cup-groups.js`): cards meet in groups of four
-  (three, or rarely two, when the numbers don't divide). A voter gives one card 2 votes and another 1. The
+  **Up to five cards at a time** (cup 2 on, `format: 'groups'`, `lib/cup-groups.js`): cards meet in groups of up to five,
+  as even as the numbers go (16 cards are four groups of four). A voter gives one card 2 votes and another 1. The
   top 2 move on and the rest drop to the losers bracket, where only the top 1 moves on and the rest are out (Fav, Dec 14). The winners final and
-  losers final send one card each to the grand final, a 1v1 with one vote each. The page labels every group. 13 cards take 6 rounds, 16 take 6, 28
-  take 7. **Ties** that decide who moves on (or
+  losers final send one card each to the grand final, a 1v1 with one vote each. The page labels every group. 13 to 25 cards take 5 rounds, 26 to 48
+  take 6. **Ties** that decide who moves on (or
   3rd place, in the losers final) take Fav's ballot out of that matchup and count again. If that doesn't break it, or
   Fav didn't vote there, the whole round stays open 24 more hours in both lanes, once per round (`tieStep`,
   `cup:<id>:tied`), and every signed-in player gets a notice. After that: more 2-votes, then rarity ratings, then a
   coin flip fixed by the group. The page says what broke each tie. A player's two cards
-  start in different groups. Last-minute entries take the empty seats in losers round 1's groups. A group with a
+  start in different groups (five cards or fewer are one group). Last-minute entries take the empty seats in losers round 1's groups. A group with a
   removed card votes on until only as many are left as move on. The two-at-a-time details below are cup 1's.
   Signed-in players enter up to three of their saved cards in all, each as Artistic or Funny with two at most in one, until
   entries close; round 1 opens at once. An entry is a frozen copy, so later
@@ -1057,7 +1068,7 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   on opposite halves) in rounds of 48 hours for round 1, then 24 each: a first loss drops a card to the losers bracket, a second
   knocks it out, and the two brackets' winners meet in one grand final (no reset). 16 cards take 8
   rounds (9 days, round 1 being two), 32 take 10 (11 days). Pick one card per matchup, never in one with your own card. Voting
-  is a **stage**: one matchup at a time with a progress bar, numbered dots (voted / not / yours) and
+  is a **stage**: one matchup at a time with numbered dots (voted / not / yours) and
   Previous/Next. Every matchup has a **discussion thread** (`parts/arcana-cup-thread.js`, stored at
   `cup:<id>:<lane>:thread:<match>`, one line up to 280 chars, writer or Fav can delete, Fav's feed
   comment bans apply). While a match is live its thread and its **live vote count are shut until you
@@ -1072,12 +1083,13 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   back. Results show as a podium with each card's path (W/L, votes). Placings after 2nd go by the
   losers round a card went out in. The Winners bracket
   shows two-sided, March Madness style, with the winners final and grand final in the middle; the
-  losers bracket runs under it. The rules start open while entries are, and folded (like the last-minute entry panel) once voting starts; the small
-  print is under "Full rules". A closed round leaves a one-line recap (who moved on, dropped and went out, your cards, your
+  losers bracket runs under it. On this tab the page's title is the cup's name with an "i" beside it, whose bubble holds all
+  the rules and prizes, and the header also has the Artistic / Funny switch (middle) and the round, its clock and the last-minute link (top right), and Back, the dots, the bracket labels and Next share one line inside the matchup box. Last-minute entries and the
+  recap come after the matchup. A closed round leaves a one-line recap (who moved on, dropped and went out, your cards, your
   top picks) that opens to the names. In a group bracket, lines join each card's rows from round to round
-  (`parts/arcana-cup-lines.js`), pointing at a card lights its path, and ↓ L2 marks a drop to losers round 2. On a
-  phone the rating buttons wait behind "Rate these cards". Every matchup card has the usual Common–Legendary rating buttons, the
-  same votes as the Gallery's. When a grand final closes, that lane's 1st/2nd/3rd get a
+  (`parts/arcana-cup-lines.js`), pointing at a card lights its path (switching matchups
+  zooms out to this bracket and back in, a tap skips it: `parts/arcana-cup-zoom.js`), and ↓ L2 marks a drop to losers round 2. Cards can't be rated here (Fav, Dec 14): the
+  Gallery has the rating buttons, and its ratings still break a late tie. When a grand final closes, that lane's 1st/2nd/3rd get a
   Legendary/Epic/Rare pack automatically ("Fav sent you"); the top 3 of each lane (6 in all) are to
   become Arcana player cards (not built yet) and design a signature, border or finish.
   **Moderation:** only Fav (`ADMIN_ACCOUNT`) sees every entry, in a "Fav: review entries" panel, and

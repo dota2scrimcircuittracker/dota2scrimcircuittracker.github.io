@@ -95,6 +95,15 @@ export function miniStatus(m, now = Date.now()) {
   return now < first ? "upcoming" : now < last ? "live" : "done";
 }
 
+// What the site puts first (the home page's top card, the league menu's open group): "season" while this
+// season is on (lib/divisions.js SEASON.finished), then "mini" until the current mini is over, then
+// "next", the coming season (NEXT_SEASON), until SEASON moves on to it.
+export const currentLeague = (season, mini, now = Date.now()) =>
+  (!season.finished ? "season" : mini && miniStatus(mini, now) !== "done" ? "mini" : "next");
+
+// The mini's next night at `now` (ms), or the one being played: its "Y-M-D", null after the last.
+export const nextNight = (m, now = Date.now()) => m.nights?.find((d) => now < Date.parse(`${d}T14:00:00Z`) + 86400e3) ?? null;
+
 // What `signups` players make: accepted in batches of `batch` (4 teams of 5, one group), so
 // whole batches only. Each group of 4 sends its 2-0 and 2-1 teams to the playoffs.
 export function miniShape(signups, batch = 20) {

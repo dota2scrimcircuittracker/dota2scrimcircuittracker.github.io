@@ -467,7 +467,8 @@ export async function leavePrivateTeam(team) {
 export async function deletePrivateTeam(team) {
   await steamSigned();
   const b = writeBatch(fantasyDb);
-  for (const name of ["availability", "events"]) (await getDocs(query(ofPrivate(team, name), limit(240)))).docs.forEach((d) => b.delete(d.ref));
+  // 50: the most saved hours the rules let a team list at once. A team has 10 players at most.
+  for (const [name, n] of [["availability", 50], ["events", 240]]) (await getDocs(query(ofPrivate(team, name), limit(n)))).docs.forEach((d) => b.delete(d.ref));
   b.delete(doc(privateTeams, String(team.id)));
   await b.commit();
 }

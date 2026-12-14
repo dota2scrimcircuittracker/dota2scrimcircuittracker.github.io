@@ -861,10 +861,10 @@ details.hist-drafts > summary { display: none; }
   /* Schedule: the "Acting for" list took its longest team name's width and ran off the right edge. */
   .sch-acting label { display: grid; gap: 6px; min-width: 0; width: 100%; }
   .sch-acting select { width: 100%; min-height: 40px; padding: 6px 8px; background: var(--ink); color: var(--bone); border: 1px solid var(--seam-2); border-radius: 0; }
-  .sch-acting .linkish { padding: 12px 4px; }
+  .sch-acting :is(.linkish, a:not(.sch-make)) { padding: 12px 4px; }
   .sch-upcoming td { white-space: normal; }
   .sch-upcoming td:last-child { white-space: nowrap; }
-  :is(.sch-card, .tm-editor, .sch-section) .fx-actions > button:not(.linkish) { min-height: 36px; }
+  :is(.sch-card, .sch-section) .fx-actions > button:not(.linkish) { min-height: 36px; }
   :is(.sch-card, .av-cal) .linkish { padding: 12px 4px; }
   details.fx-add summary { padding: 10px 0; }
 }

@@ -13,7 +13,7 @@ import { seedGroups, groupLateSeats, groupRounds, cleanBallot, ballotCounts, dec
 // UTC. Entries close and round 1 opens at votingAt; entries are open from the moment a cup ships.
 //   season: the season whose review shows its results (lib/divisions.js SEASON.name)
 //   packs: what its Arcana player cards are for
-//   format: 'groups' = four cards at a time, a 2-vote and a 1-vote each, ending in a 1v1 final
+//   format: 'groups' = up to five cards at a time, a 2-vote and a 1-vote each, ending in a 1v1 final
 //     (lib/cup-groups.js). None = cup 1's two cards at a time, kept for its results.
 // Cup 1: midnight ET Sat Oct 31 2026 (EDT, so 04:00 UTC Nov 1), extended a day from Fri Oct 30.
 // Cup 2: 9pm ET Sat Jan 2 2027 (EST, so 02:00 UTC Jan 3). Rounds turn over at 9pm ET.

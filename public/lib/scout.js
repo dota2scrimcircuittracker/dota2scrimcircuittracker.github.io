@@ -74,6 +74,12 @@ export async function steamNames(accounts) {
   return new Map(accounts.map(String).filter((a) => kept[a]?.name).map((a) => [a, kept[a].name]));
 }
 
+// A player's medal (rank_tier) when no roster has it: their saved scout, else OpenDota. Null if neither knows.
+export async function steamRank(account) {
+  const saved = await savedScout(account).catch(() => null);
+  return saved?.report?.rank_tier ?? (await openDota(`/players/${encodeURIComponent(account)}`))?.rank_tier ?? null;
+}
+
 // The names the Worker already knows, as account (string) -> name: one quick request, so a page can draw
 // with these and fill in the rest from strangerNames when they come.
 export const knownNames = () => steamPlayers().then((known) => new Map([...known].filter(([, p]) => p?.name).map(([a, p]) => [a, p.name])));

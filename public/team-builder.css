@@ -1,0 +1,98 @@
+/* Team builder (pages/team-builder.js). Loaded by that file on first draw. */
+.tb-mine { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }
+.tb-mine a { padding: 10px 12px; border: 1px solid var(--seam-2); color: var(--bone); font: 600 14px/1.2 var(--body); letter-spacing: 0; text-transform: none; text-decoration: none; }
+.tb-mine a:hover { border-color: var(--accent); }
+.tb-mine a[aria-current] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+
+.tb { display: grid; grid-template-columns: minmax(0, 1fr) 340px; grid-template-areas: "main verdict" "main ladder" "main save"; grid-template-rows: auto auto 1fr; gap: 28px 40px; align-items: start; max-width: 1080px; }
+.tb-verdict { grid-area: verdict; }
+.tb-main { grid-area: main; min-width: 0; }
+.tb-ladder { grid-area: ladder; }
+.tb-save { grid-area: save; }
+.tb h2, .tb h3, .tb p { margin: 0; }
+.tb h2, .tb h3 { display: block; text-transform: none; letter-spacing: 0; color: var(--bone); }
+.tb h2 { font: 600 16px/1.3 var(--body); }
+.tb :is(h2, h3)::before, .tb :is(h2, h3)::after { content: none; }
+.tb small { color: var(--dust); font-size: 13px; font-weight: 400; }
+.tb p { font-size: 14px; line-height: 1.5; color: var(--dust); }
+.tb p b { color: var(--bone); }
+.tb input, .tb select { box-sizing: border-box; min-height: 42px; padding: 8px 10px; background: var(--ink); color: var(--bone); border: 1px solid var(--seam-2); border-radius: 0; font: 400 15px var(--body); }
+
+/* The answer, in the league's colour */
+.tb-verdict { --v: var(--vc, var(--dust)); padding: 18px 20px; background: var(--stone); border-top: 3px solid var(--v); }
+html.light .tb-verdict { --v: var(--vl, var(--dust)); }
+.tb .tb-verdict h2 { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; font-size: 14px; }
+.tb-verdict h2 span { color: var(--dust); font-weight: 400; }
+.tb .tb-big { margin: 8px 0 6px; font: 900 46px/1 var(--display); text-transform: uppercase; color: var(--v); }
+.tb .tb-warn { margin-top: 4px; color: var(--warn); }
+
+/* Players */
+.tb-h { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 10px; }
+.tb-h h2 small { margin-left: 6px; }
+.tb-find { position: relative; }
+.tb-find > input { width: 100%; min-height: 48px; font-size: 16px; }
+.tb-results { position: absolute; z-index: 5; top: 100%; left: 0; right: 0; max-height: 420px; overflow-y: auto; padding: 4px 14px; background: var(--stone-2); border: 1px solid var(--seam-2); border-top: 0; box-shadow: 0 12px 28px rgba(0, 0, 0, .35); }
+.tb-results:empty { display: none; }
+.tb-results > p { padding: 10px 0; }
+.tb-results ul, .tb-subs ul, .tb-five, .tb-ladder ul { list-style: none; margin: 0; padding: 0; }
+.tb-results li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--seam); }
+.tb-results li:last-child { border-bottom: 0; }
+.tb-results li > span { min-width: 0; overflow-wrap: anywhere; }
+.tb-results button { flex: none; padding: 8px 14px; }
+.tb-unknown { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; padding: 10px 0; }
+.tb-unknown label { display: grid; gap: 6px; flex: 1 1 220px; font-size: 14px; }
+.tb-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tb-quick:empty { display: none; }
+.tb-five { margin-top: 12px; }
+.tb-p, .tb-empty { display: grid; grid-template-columns: minmax(0, 1fr) 222px 92px; align-items: center; gap: 12px; min-height: 58px; border-bottom: 1px solid var(--seam); }
+.tb-empty { color: var(--dim); font-size: 14px; }
+.tb-name { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+.tb-name small { margin-left: 4px; }
+.tb-rank { display: flex; gap: 6px; }
+.tb-rank select { width: 134px; }
+.tb-rank input { width: 82px; }
+.tb .tb-blank { border-color: var(--warn); }
+.tb-acts { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.tb-acts .linkish { padding: 8px 4px; }
+button.tb-x { width: 36px; height: 36px; padding: 0; display: grid; place-items: center; background: none; border: 0; color: var(--dust); font: 400 26px/1 "Segoe UI", sans-serif; clip-path: none; }
+button.tb-x:hover:not(:disabled) { color: var(--ember); background: none; }
+.tb-subs:not(:empty) { margin-top: 24px; }
+.tb-subs h3 { font: 600 15px/1.4 var(--body); }
+.tb-subs h3 small { margin-left: 6px; }
+
+/* Every league */
+.tb-ladder ul { margin: 8px 0 10px; }
+.tb-ladder li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: baseline; gap: 10px; padding: 9px 10px; border-bottom: 1px solid var(--seam); font-size: 14px; }
+.tb-ladder li b { font-weight: 600; }
+.tb-ladder li small { text-align: right; overflow-wrap: anywhere; }
+.tb-ladder li span { min-width: 62px; text-align: right; font-weight: 600; color: var(--dust); }
+.tb-ladder li.fits span { color: var(--jade); }
+.tb-ladder li.high span { color: var(--ember); }
+.tb-ladder li.on { background: var(--stone-2); }
+.tb .tb-ladder p { font-size: 13px; }
+.tb-ladder p a { color: var(--bone); }
+
+/* Save */
+.tb-save { display: grid; gap: 12px; }
+.tb-save label { display: grid; gap: 6px; font-size: 14px; color: var(--bone); }
+.tb-save :is(input, select) { width: 100%; }
+.tb .tb-err { color: var(--ember); }
+.tb-err:empty, .tb-join[hidden] { display: none; }
+.tb-go { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.tb-signin { padding: 12px 18px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
+.tb-signin:hover { filter: brightness(1.1); }
+.tb-del { color: var(--ember); }
+
+@media (max-width: 900px) {
+  .tb { grid-template-columns: minmax(0, 1fr); grid-template-areas: "verdict" "main" "ladder" "save"; grid-template-rows: none; gap: 24px; }
+}
+@media (max-width: 560px) {
+  .tb input, .tb select { font-size: 16px; }
+  .tb .tb-big { font-size: 40px; }
+  /* Name and buttons on one line, the rank under them. */
+  .tb-p { grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; }
+  .tb-empty { grid-template-columns: 1fr; min-height: 44px; }
+  .tb-rank { grid-area: 2 / 1 / auto / -1; }
+  .tb-rank select { width: 150px; }
+  button.tb-x { width: 40px; height: 40px; }
+}

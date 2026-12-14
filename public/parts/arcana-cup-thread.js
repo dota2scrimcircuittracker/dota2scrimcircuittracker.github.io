@@ -32,7 +32,7 @@ export async function drawThread(host, opts) {
   const cards = cardsOf(match), n = (id) => r.counts[id] ?? 0, total = cards.reduce((s, id) => s + n(id), 0), pct = (id) => (total ? Math.round((n(id) / total) * 100) : 0);
   const votesText = (k) => `${k} vote${k === 1 ? '' : 's'}`;
   const shown = r.comments.filter((c) => !c.removed);
-  const side = (id, i) => `<span class="cup-split-${'abcd'[i]}${votesFor(match, r.mine, id) ? ' cup-split-mine' : ''}" style="flex:${total ? n(id) : 1}" title="${esc(label(id))}: ${votesText(n(id))}"><small>${esc(label(id))}</small><b>${n(id)}</b></span>`;
+  const side = (id, i) => `<span class="cup-split-${'abcde'[i]}${votesFor(match, r.mine, id) ? ' cup-split-mine' : ''}" style="flex:${total ? n(id) : 1}" title="${esc(label(id))}: ${votesText(n(id))}"><small>${esc(label(id))}</small><b>${n(id)}</b></span>`;
   host.innerHTML = `<div class="cup-thread">
     <div class="cup-split${total ? '' : ' cup-split-empty'}" role="img" aria-label="${esc(cards.map((id) => `${label(id)} ${votesText(n(id))}`).join(', '))}">${cards.map(side).join('')}</div>
     <p class="cup-note">${r.live ? `${total ? cards.length > 2 ? `${votesText(total)} so far` : `${pct(cards[0])}% to ${pct(cards[1])}%` : 'No votes yet'} · live count, final when the round closes.` : `${tieText(match.result) ? `${tieText(match.result)}. ` : ''}Final count.`}</p>

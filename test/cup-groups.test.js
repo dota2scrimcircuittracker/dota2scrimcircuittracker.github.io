@@ -18,12 +18,12 @@ test('cup 2 is played in groups; cup 1 keeps its own format',()=>{
   assert.equal(CUP.format,'groups');assert.equal(CUPS[0].format,undefined);
 });
 
-test('groups are four cards, or as close as the numbers go',()=>{
-  assert.deepEqual(groupSizes(16),[4,4,4,4]);assert.deepEqual(groupSizes(14),[4,4,3,3]);assert.deepEqual(groupSizes(5),[3,2]);
+test('groups are five cards at most, or as close as the numbers go',()=>{
+  assert.deepEqual(groupSizes(20),[5,5,5,5]);assert.deepEqual(groupSizes(16),[4,4,4,4]);assert.deepEqual(groupSizes(13),[5,4,4]);assert.deepEqual(groupSizes(6),[3,3]);assert.deepEqual(groupSizes(5),[5]);
 });
 
-test('fewer rounds than two at a time: 28 cards in 7 (was 10), 13 in 6 (was 8)',()=>{
-  assert.equal(bracketShape(28).gfStep+1,7);assert.equal(bracketShape(13).gfStep+1,6);
+test('fewer rounds than two at a time: 28 cards in 6 (was 10), 13 in 5 (was 8)',()=>{
+  assert.equal(bracketShape(28).gfStep+1,6);for(const n of [13,16,20,25])assert.equal(bracketShape(n).gfStep+1,5);
   // A losers group only ever sends its top card on.
   for(const n of [5,13,16,28,40])assert.ok(groupPlan(n).filter(g=>g.bracket==='l').every(g=>g.top===1));
 });
@@ -33,7 +33,7 @@ test('every size: double elimination, nobody out before a second loss, a 1v1 fin
     const plan=groupPlan(n),rounds=play(ids(n),randomBallots),all=rounds.flat(),losses={};
     assert.ok(Array.from(rounds,r=>r?.length>0).every(Boolean),`${n}: no empty round`);
     assert.ok(all.every(m=>m.result&&m.cards.every(Boolean)&&new Set(m.cards).size===m.cards.length),`${n}: all settled`);
-    assert.ok(plan.every(g=>g.size>=2&&g.size<=4));
+    assert.ok(plan.every(g=>g.size>=2&&g.size<=5));
     const gf=all.find(m=>m.id==='gf');assert.equal(gf.cards.length,2);assert.equal(gf.step,rounds.length-1);
     for(const m of all.filter(m=>m.id!=='gf'))for(const id of m.cards)if(!movedOn(m,id))losses[id]=(losses[id]??0)+1;
     for(const id of ids(n))assert.equal(losses[id]??0,id===gf.cards[0]?0:id===gf.cards[1]?1:2,`${n}: ${id}`);
@@ -49,7 +49,7 @@ test('cards from one group are kept apart in the next when there is room',()=>{
 });
 
 test('seeding keeps a player\'s cards in different first groups',()=>{
-  for(const n of [5,8,13,28]){
+  for(const n of [6,8,13,28]){
     const entries=Array.from({length:n},(_,i)=>({id:`e${i}`,account:String(Math.floor(i/2))}));
     for(let k=0;k<20;k++){
       const seeds=seedBracket(entries,random,cup),owner=id=>Math.floor(Number(id.slice(1))/2);

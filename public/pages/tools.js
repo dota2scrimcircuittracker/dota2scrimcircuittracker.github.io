@@ -15,10 +15,11 @@ export function toolList(src) {
     // One page, two tabs (pages/schedule.js); it acts for your S48 or private team whatever league you're in.
     { id: "scrims", name: "Scrim scheduler", sub: "Ask other teams for a scrim, or answer one. Works for new teams too.", href: `${src.root}/schedule?tab=scrims` },
     { id: "players", name: "Player schedule", sub: "Set when you can play, and see when your team is free. Pick the players yourself if you're not on a roster yet.", href: `${src.root}/schedule?tab=players` },
+    { id: "teambuilder", name: "Team builder", sub: "Put players together, see the lowest league they qualify for, and save them as a team for scrims.", href: `${src.root}/team-builder` },
     { id: "freeagents", name: "Free agents", sub: "Players looking for a team and stacks looking for players, with last season's numbers.", href: `${src.root}/free-agents` },
     // A past league also has its own review (pages/wrapped.js).
     src.past && { id: "wrapped", name: `${src.division} Wrapped`, sub: `${src.mini ? "The mini" : "The division"} in review: its awards, drafts and season averages.`, href: `${src.root}/wrapped/review` },
-    { id: "wrapped", name: `${SEASON.name} Wrapped`, sub: "The season in review: every division's awards and any player's own Wrapped. Opens when the season ends.", href: "#/wrapped" },
+    { id: "wrapped", name: `${SEASON.name} Wrapped`, sub: `The season in review: every division's awards and any player's own Wrapped.${SEASON.finished ? "" : " Opens when the season ends."}`, href: "#/wrapped" },
     { id: "stream", name: "Stream kit", sub: "Any teams' or players' cards for OBS: animated, transparent, ready to import.", href: `${src.root}/stream-kit` },
     { id: "table", name: "Table builder", sub: "Any stat, any filter, as one sortable table, or as a Wrapped card.", href: `${src.root}/search?table=team` },
     { id: "feedback", name: "Feedback", sub: "Mark up any page and say what you'd change.", action: "feedback" },
@@ -34,6 +35,7 @@ const ICONS = {
   scrims: '<rect x="3.5" y="5" width="17" height="15" rx="1"/><path d="M3.5 10h17M8 3v4M16 3v4M9 13l6 4M15 13l-6 4"/>',
   players: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7v5l3.5 2"/>',
   freeagents: '<circle cx="9" cy="8" r="3.2"/><path d="M3.5 19c.6-3.3 2.8-5 5.5-5s4.9 1.7 5.5 5"/><path d="M17 8v6M14 11h6"/>',
+  teambuilder: '<path d="M12 3l7.5 3v5.5c0 4.5-3 7.8-7.5 9.5-4.5-1.7-7.5-5-7.5-9.5V6z"/><path d="M12 8.5v6M9 11.5h6"/>',
   table: '<rect x="3.5" y="4.5" width="17" height="15" rx="1"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/>',
   stream: '<rect x="3.5" y="5" width="17" height="11" rx="1.5"/><path d="M8 20h8M12 16v4M10 8.5l4 2.5-4 2.5z"/>',
   feedback: '<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h6M12 7.5v6"/>',

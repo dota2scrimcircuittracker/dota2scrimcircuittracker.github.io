@@ -1,14 +1,15 @@
 // Gallery › Arcana Cup (lib/arcana-cup.js has the rules, the collection Worker the data). Two
-// brackets, Artistic and Funny, each with its own sub-tab. While entries are open: how it works,
-// your entries and your saved cards to enter. Once voting starts: this round's matchups, each card
-// with a Vote button and the usual rarity rating under it, then the whole bracket. When the grand
+// brackets, Artistic and Funny, each with its own sub-tab. The rules sit in the info bubble by the
+// page's title. While entries are open: your entries and your saved cards to enter. Once voting
+// starts: this round's matchups, each card with its vote buttons under it,
+// then the last round's recap and the whole bracket. When the grand
 // final is settled: the bracket's top 3, who become Arcana player cards. Fav sees every entry and
 // can remove one (it counts as a strike against its owner).
 import { esc, SOURCES } from '../core.js';
 import { readableName, commonName } from '../lib/nicknames.js';
 import { cardData, NO_CARD_DATA } from './card-data.js';
 import { listCards } from '../lib/store.js';
-import { collectionState, collectionAction, cupView, myCardVotes } from '../lib/cosmetics.js';
+import { collectionState, collectionAction, cupView } from '../lib/cosmetics.js';
 import { cardDesignState, cardSlotName } from '../lib/cosmetics-engine.js';
 import { ARCANA_PLACES, CATEGORIES, MAX_STRIKES, matchLabel, CUP, CUPS, podium, cardsOf, matchReady, movedOn, votesFor, tieText, roundRecap } from '../lib/arcana-cup.js';
 import { groupEdges } from '../lib/cup-groups.js';
@@ -17,41 +18,40 @@ import { isAdmin } from '../lib/pack-gifts.js';
 import { createPlayerCards, PAINT_FILTER, wirePlayerCards, fitDesignCards } from './player-card.js';
 import { steamName } from './me.js';
 import { strangerNames } from '../lib/scout.js';
-import { mountRating } from './card-rating.js';
 import { drawThread } from './arcana-cup-thread.js';
 import { zoomBetween } from './arcana-cup-zoom.js';
 
 const when = (at) => new Date(at).toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const left = (ms) => { const h = Math.max(0, Math.floor(ms / 36e5)), d = Math.floor(h / 24); return d ? `${d}d ${h % 24}h` : h ? `${h}h` : `${Math.max(1, Math.ceil(ms / 6e4))}m`; };
-const PLACE = ['1st', '2nd', '3rd'];
+const PLACE = ['1st', '2nd', '3rd', '4th', '5th'];
 const CATS = Object.keys(CATEGORIES);
 let tab = CATS[0]; // the open sub-tab; kept while the page redraws
 const stageAt = {}; // the matchup the voting stage shows in each bracket; kept while the page redraws
-// The rules and the last-minute entry panel: the rules start open while entries are, and both start
-// folded once voting does, so the matchups come first. Your own fold or unfold wins while the page redraws.
-let introOpen = null, lateShown = false, rulesOpen = false, recapOpen = false;
+let lateShown = false, recapOpen = false; // the folded panels you opened, kept while the page redraws
 let pastId = null; // a past cup whose results are on show; null = the current cup
 const pastArg = () => pastId == null ? {} : { cup: pastId };
 
-function introHtml(cup, phase) {
-  return `<details class="cup-intro"${introOpen ?? phase === 'entries' ? ' open' : ''}>
-    <summary><span class="cup-intro-title">${esc(cup.name)}</span> <small>${cup.packs ? `For ${esc(cup.packs)} · ` : ''}How it works and what you win</small></summary>
+// The info bubble: everything about the cup in one place, opened from the "i" by the title.
+function infoHtml(cup, past) {
+  return `<div class="cup-info" popover role="dialog" aria-label="How the ${esc(cup.name)} works">
+    <button type="button" class="cup-info-close" data-info-close aria-label="Close">✕</button>
+    <h3>How it works and what you win</h3>
     <div class="cup-how">
       <section><h4>1. Enter</h4><p>Up to ${cup.maxEntries} of your saved cards, each as <b>Artistic</b> or <b>Funny</b>. Entries close <b>${esc(when(cup.votingAt))}</b>.</p></section>
-      <section><h4>2. Vote</h4><p>Four cards at a time: <b>2 votes</b> to one, <b>1 vote</b> to another. The top 2 move on, the rest drop to the losers bracket. There, only the top card moves on.</p></section>
+      <section><h4>2. Vote</h4><p>Up to five cards at a time: <b>2 votes</b> to one, <b>1 vote</b> to another. The top 2 move on, the rest drop to the losers bracket. There, only the top card moves on.</p></section>
       <section><h4>3. Win, in each bracket</h4><ul class="cup-prizes"><li><b data-rarity="legendary">1st</b> Legendary pack</li><li><b data-rarity="epic">2nd</b> Epic pack</li><li><b data-rarity="rare">3rd</b> Rare pack</li></ul><p><b class="cup-arcana">All three</b> become Arcana cards in ${esc(cup.packs ?? 'the next mini')} packs and design a new signature, border or finish.</p></section>
     </div>
-    <details class="cup-rules"${rulesOpen ? ' open' : ''}><summary>Full rules</summary><ul>
-      <li><b>Entries:</b> two at most in one category. Fav removes troll entries from Artistic; three removals and you can't enter.</li>
+    <ul class="cup-rules">
+      ${CATS.map((c) => `<li><b>${CATEGORIES[c].name}:</b> ${esc(CATEGORIES[c].blurb)}</li>`).join('')}
+      <li><b>Entries:</b> two at most in one category, hidden until voting starts. Three removals by Fav and you can't enter.</li>
       <li><b>Last-minute entries:</b> taken during round 1 while seats last. They start in the losers bracket.</li>
       <li><b>Rounds:</b> round 1 runs 48 hours, the rest 24. The winners final sends only its top card on. The grand final is 1v1.</li>
       <li><b>Your own card:</b> you can't vote in a matchup it's in.</li>
-      <li><b>Ties:</b> Fav's vote is taken out and it's counted again. Still tied, or no vote from Fav: the round stays open 24 more hours, once. Then more 2-votes, rarity ratings, a coin flip.</li>
+      <li><b>Ties:</b> Fav's vote is taken out and it's counted again. Still tied, or no vote from Fav: the round stays open 24 more hours, once. Then more 2-votes, rarity ratings from the Gallery, a coin flip.</li>
       <li><b>Threads:</b> vote to see a matchup's count and comments. They open to everyone when the round closes.</li>
-      <li><b>Ratings:</b> rate cards Common to Legendary as you vote. It helps set the rarity of player cards.</li>
-    </ul></details>
-    ${phase === 'cancelled' ? '<p class="cup-note">Fewer than two cards were entered here, so this bracket did not run.</p>' : ''}
-  </details>`;
+    </ul>
+    ${past}
+  </div>`;
 }
 
 // The live cup: the collection Worker. On localhost, a new cup the live Worker doesn't have yet shows
@@ -77,12 +77,12 @@ export async function drawCup(body, { viewer, signIn }) {
   // A redraw keeps the page up until the new one is ready, so it doesn't jump to the top.
   if (!body.querySelector('.cup')) body.innerHTML = '<p>Loading the Arcana Cup…</p>';
   const practicing = isPractice(), src = practicing ? (await import('./arcana-cup-practice.js')).PRACTICE : LIVE;
-  let view, mine, votes, data, overrides, admin;
+  let view, mine, data, overrides, admin;
   try {
     view = await src.view();
     if (practicing) viewer = src.me(); // who you play as
-    [mine, admin, votes, data, overrides] = await Promise.all([src.mine(viewer), src.all(viewer),
-      viewer == null || practicing ? {} : myCardVotes().catch(() => ({})), cardData().catch(() => NO_CARD_DATA), listCards().catch(() => new Map())]);
+    [mine, admin, data, overrides] = await Promise.all([src.mine(viewer), src.all(viewer),
+      cardData().catch(() => NO_CARD_DATA), listCards().catch(() => new Map())]);
   } catch (e) { body.innerHTML = `<p>${esc(e.message)}</p>`; return; }
   if (!body.isConnected) return;
   const me = viewer;
@@ -123,8 +123,8 @@ export async function drawCup(body, { viewer, signIn }) {
   // How many of a group move on, and the cards still in it (Fav can remove one mid-vote).
   const topText = (m) => m.bracket === 'gf' ? 'One vote each' : `Top ${m.top} ${m.top === 1 ? 'moves' : 'move'} on`;
   const inPlay = (m) => cardsOf(m).filter((id) => byId.get(id) && !byId.get(id).removed);
-  // The cards of a matchup side by side: two with "vs" between them, or a group of up to four.
-  const tableHtml = (htmls) => htmls.length === 2 ? `<div class="cup-pair">${htmls[0]}<span class="cup-vs">vs</span>${htmls[1]}</div>` : `<div class="cup-pair cup-four" style="--n:${htmls.length}">${htmls.join('')}</div>`;
+  // The cards of a matchup side by side: two with "vs" between them, or a group of up to five.
+  const tableHtml = (htmls) => htmls.length === 2 ? `<div class="cup-pair">${htmls[0]}<span class="cup-vs">vs</span>${htmls[1]}</div>` : `<div class="cup-pair cup-four cup-n${htmls.length}" style="--n:${htmls.length}">${htmls.join('')}</div>`;
   // Which bracket a matchup is in: the lane (Artistic or Funny), then winners or losers, then the round.
   const whereHtml = (m) => { const round = matchLabel(m, bracket.size).replace(/^(Winners|Losers) /, ''); return `<div class="cup-where"><span class="cup-chip cup-chip-cat cup-lane-${tab}">${esc(CATEGORIES[tab].name)}</span><span class="cup-chip cup-chip-br cup-br-${m.bracket}">${m.bracket === 'w' ? 'Winners bracket' : m.bracket === 'l' ? 'Losers bracket' : 'Grand final'}</span>${m.bracket === 'gf' ? '' : `<b>${esc(round[0].toUpperCase() + round.slice(1))}</b>`}${m.cards ? `<span class="cup-chip cup-top">${topText(m)}</span>` : ''}</div>`; };
   const wasTied = (m) => !m.result && !!cup.tied?.[m.step]?.includes(`${tab}:${m.id}`);
@@ -132,12 +132,24 @@ export async function drawCup(body, { viewer, signIn }) {
   const ownsMatch = (m) => cardsOf(m).some((id) => myIds.has(id));
   let live = [], bracket = null, stageApi = null;
   const cup = { ...CUPS.find((c) => c.id === view.cup.id), ...view.cup }, entriesOpen = cat.phase === 'entries';
-  const bar = `<div class="pp-tabs cup-tabs" role="tablist" aria-label="Arcana Cup brackets">${CATS.map((c) => `<button type="button" role="tab" data-cat="${c}" aria-selected="${c === tab}" tabindex="${c === tab ? 0 : -1}">${CATEGORIES[c].name} <small>${view.categories[c].count}</small>${view.categories[c].phase === 'done' ? ' <span class="cup-badge cup-done-tag">Completed</span>' : ''}</button>`).join('')}</div>`;
+  const bar = `<div class="cup-tabs" role="tablist" aria-label="Arcana Cup brackets">${CATS.map((c) => `<button type="button" role="tab" data-cat="${c}" aria-selected="${c === tab}" tabindex="${c === tab ? 0 : -1}">${CATEGORIES[c].name} <small>${view.categories[c].count}</small>${view.categories[c].phase === 'done' ? ' <span class="cup-done-tag" title="Voting is over" aria-label="completed">✓</span>' : ''}</button>`).join('')}</div>`;
   // The cup before this one: its results, or the way back from them.
   const before = practicing ? null : CUPS[CUPS.findIndex((c) => c.id === cup.id) - 1];
-  const pastNav = pastId != null ? `<p><button type="button" class="linkish" data-cup="">← Back to ${esc(CUP.name)}</button></p><h3 class="cup-intro-title">${esc(cup.name)} results</h3>`
+  const pastNav = pastId != null ? `<button type="button" class="linkish" data-cup="">← Back to ${esc(CUP.name)}</button>`
     : before ? `<p class="cup-note">Last cup: <button type="button" class="linkish" data-cup="${before.id}">see the ${esc(before.name)} results</button></p>` : '';
-  const parts = [`<div class="cup">${PAINT_FILTER}${pastId != null ? pastNav : introHtml(cup, cat.phase) + pastNav}${bar}<p class="cup-lane"><b>${CATEGORIES[tab].name}.</b>${cat.phase === 'done' ? ' <span class="cup-badge cup-done-tag">Completed</span> Voting is over; the results and full bracket stay up below.' : ''} ${esc(CATEGORIES[tab].blurb)}</p><p class="cup-status" role="status"></p>`];
+  // The cup's name is the page's title (pages/gallery.js), with the info bubble beside it; the
+  // collection dialog has no title of its own for it, so there it heads the cup.
+  const title = `${cup.name}${pastId != null ? ' results' : ''}`, pageTitle = body.closest('dialog') ? null : document.querySelector('[data-cup-title]');
+  const lanesEl = pageTitle && document.querySelector('[data-cup-lanes]'), whenEl = pageTitle && document.querySelector('[data-cup-when]'); // both in the page's header
+  if (pageTitle) { pageTitle.textContent = title; lanesEl.innerHTML = bar; }
+  // Where the cup is and a way to the panels under the cards: in the page's header, or over the cards in the dialog.
+  const topHtml = (text, extra = '') => {
+    const html = `<p class="cup-clock">${text}</p>${extra}${pastId != null ? pastNav : ''}`;
+    if (whenEl) whenEl.innerHTML = html;
+    return `${whenEl ? '' : `<div class="cup-when">${html}</div>`}<p class="cup-status" role="status"></p>`;
+  };
+  const all$ = (sel) => [...(whenEl?.querySelectorAll(sel) ?? []), ...(lanesEl?.querySelectorAll(sel) ?? []), ...body.querySelectorAll(sel)]; // the header's buttons too
+  const parts = [`<div class="cup">${PAINT_FILTER}${pageTitle ? '' : `<div class="cup-title-row"><h3 class="cup-title">${esc(title)}<button type="button" class="cup-info-btn" data-cup-info aria-label="How the Arcana Cup works and what you win">i</button></h3><div class="cup-lanes">${bar}</div></div>`}${infoHtml(cup, pastId != null ? '' : pastNav)}`];
   // Your entries and the cards you can enter: until entries close, then as last-minute entries while
   // round 1 is voted. Those take an empty losers round-1 seat and can't be withdrawn.
   const enterHtml = (late) => {
@@ -156,10 +168,10 @@ export async function drawCup(body, { viewer, signIn }) {
         <div class="gallery-grid cup-slots">${designs.map((d, slot) => d && `<figure data-slot="${slot}">${renderer.card({ account: Number(viewer), name: nameOf({ account: viewer }), team: roster.get(String(viewer))?.team ?? 'AD2L' }, null, { own: true, equipmentOverride: d }).replace('data-pick=', 'data-cup-entry=')}<figcaption>${esc(cardSlotName(designs, slot))}<div class="cup-enter-btns">${CATS.map((c) => `<button type="button" data-enter="${slot}" data-category="${c}"${full || laneFull(c) || seatless(c) ? ` disabled title="${why(c)}"` : ''}>Enter ${CATEGORIES[c].name}</button>`).join('')}</div></figcaption></figure>`).filter(Boolean).join('') || '<p>Save a card in Customize first.</p>'}</div>`;
   };
   if (entriesOpen) {
-    parts.push(`<p class="cup-clock">Entries close in <b>${left(cup.votingAt - now())}</b> · ${cat.count} card${cat.count === 1 ? '' : 's'} in ${CATEGORIES[tab].name} so far. Entries stay hidden until voting starts.</p>`);
+    parts.push(topHtml(`Entries close in <b>${left(cup.votingAt - now())}</b>`, '<button type="button" class="linkish" data-cup-info>How it works and what you win</button>'));
     parts.push(enterHtml(false));
   } else if (cat.rounds) {
-    if (cat.late?.open) parts.push(`<details class="cup-late"${lateShown ? ' open' : ''}><summary><b>Last-minute entries</b> · ${cat.late.seats} ${CATEGORIES[tab].name} seat${cat.late.seats === 1 ? '' : 's'} left in losers round 1 · closes in ${left(cat.late.closesAt - now())}</summary>${enterHtml(true)}</details>`);
+    const lateHtml = () => !cat.late?.open ? '' : `<details class="cup-late"${lateShown ? ' open' : ''}><summary><b>Last-minute entries</b> · ${cat.late.seats} ${CATEGORIES[tab].name} seat${cat.late.seats === 1 ? '' : 's'} left in losers round 1 · closes in ${left(cat.late.closesAt - now())}</summary>${enterHtml(true)}</details>`;
     const rounds = cat.rounds, size = rounds[0].filter((m) => m.bracket === 'w').length * 2, all = rounds.flat(), done = cat.phase === 'done';
     // What the last round did, in one line that opens to the names: who moved on, dropped and went out,
     // how your cards did and how many of your 2-vote picks went through.
@@ -168,7 +180,7 @@ export async function drawCup(body, { viewer, signIn }) {
       if (!r) return '';
       const names = (ids) => ids.map((id) => esc(labelOf(id))).join(', '), n = (ids, text) => ids.length ? [`<b>${ids.length}</b> ${text}`] : [];
       const picked = r.matches.map((m) => [m, mine?.votes?.[`${tab}:${m.id}`]]).filter(([, p]) => Array.isArray(p)), hits = picked.filter(([m, p]) => movedOn(m, p[0])).length;
-      const own = r.matches.flatMap((m) => m.cards.filter((id) => myIds.has(id)).map((id) => `<li><b>${esc(labelOf(id))}</b> (yours) finished ${['1st', '2nd', '3rd', '4th'][m.result.order.indexOf(id)]} of ${m.cards.length} and ${movedOn(m, id) ? 'moved on' : m.bracket === 'w' ? 'dropped to the losers bracket' : 'is out'}.</li>`));
+      const own = r.matches.flatMap((m) => m.cards.filter((id) => myIds.has(id)).map((id) => `<li><b>${esc(labelOf(id))}</b> (yours) finished ${PLACE[m.result.order.indexOf(id)]} of ${m.cards.length} and ${movedOn(m, id) ? 'moved on' : m.bracket === 'w' ? 'dropped to the losers bracket' : 'is out'}.</li>`));
       return `<details class="cup-recap"${recapOpen ? ' open' : ''}><summary><b>Round ${step + 1} recap:</b> ${[...n(r.through, 'moved on'), ...n(r.dropped, 'dropped to losers'), ...n(r.out, 'out')].join(' · ')}${picked.length ? ` · <b>${hits} of ${picked.length}</b> of your top picks made it` : ''}</summary><ul>${own.join('')}<li><b>Moved on:</b> ${names(r.through)}</li>${r.dropped.length ? `<li><b>Dropped to the losers bracket:</b> ${names(r.dropped)}</li>` : ''}${r.out.length ? `<li><b>Out:</b> ${names(r.out)}</li>` : ''}</ul></details>`;
     };
     live = all.filter((m) => !m.result && matchReady(m) && now() >= m.opensAt && now() < m.closesAt);
@@ -177,35 +189,36 @@ export async function drawCup(body, { viewer, signIn }) {
       const top = podium(cat.order, cat.entries);
       // How each card got there: every match it played, with the votes, each one opening its thread.
       const path = (id) => all.filter((m) => m.result && matchReady(m) && cardsOf(m).includes(id)).sort((x, y) => x.step - y.step).map((m) => {
-        if (m.cards && m.bracket !== 'gf') return `<li><button type="button" class="linkish" data-thread="${esc(m.id)}" title="Read this matchup's thread"><b class="${movedOn(m, id) ? 'cup-w' : 'cup-l'}">${['1st', '2nd', '3rd', '4th'][m.result.order.indexOf(id)] ?? ''}</b> of ${m.cards.length}, ${m.result.votes[id] ?? 0} vote${m.result.votes[id] === 1 ? '' : 's'} <small>${esc(matchLabel(m, size))}</small></button></li>`;
+        if (m.cards && m.bracket !== 'gf') return `<li><button type="button" class="linkish" data-thread="${esc(m.id)}" title="Read this matchup's thread"><b class="${movedOn(m, id) ? 'cup-w' : 'cup-l'}">${PLACE[m.result.order.indexOf(id)] ?? ''}</b> of ${m.cards.length}, ${m.result.votes[id] ?? 0} vote${m.result.votes[id] === 1 ? '' : 's'} <small>${esc(matchLabel(m, size))}</small></button></li>`;
         const other = cardsOf(m).find((x) => x !== id), won = m.result.winner === id;
         return `<li><button type="button" class="linkish" data-thread="${esc(m.id)}" title="Read this matchup's thread"><b class="${won ? 'cup-w' : 'cup-l'}">${won ? 'W' : 'L'}</b> ${m.result.votes[id] ?? 0}–${m.result.votes[other] ?? 0} vs ${esc(labelOf(other))} <small>${esc(matchLabel(m, size))}</small></button></li>`;
       }).join('');
-      parts.push(`<h4>Results</h4><p class="cup-note">The top ${ARCANA_PLACES} in ${CATEGORIES[tab].name} are Arcana player cards for ${esc(cup.packs ?? 'the next mini')}. ${practicing ? 'In the real cup, prize packs go out now.' : 'Prize packs have been sent.'} Tap a result under a card to read that matchup's thread.</p><div class="cup-podium">${top.map((e, i) => `<div class="cup-place cup-p${i + 1}"><p class="cup-medal">${PLACE[i]} · <b class="cup-arcana">Arcana</b></p>${cardOf(e)}<ul class="cup-path">${path(e.id)}</ul></div>`).join('')}</div>`);
+      parts.push(topHtml('<b>Voting is over</b>'));
+      parts.push(`<p class="cup-note">The top ${ARCANA_PLACES} in ${CATEGORIES[tab].name} are Arcana player cards for ${esc(cup.packs ?? 'the next mini')}. ${practicing ? 'In the real cup, prize packs go out now.' : 'Prize packs have been sent.'} Tap a result under a card to read that matchup's thread.</p><div class="cup-podium">${top.map((e, i) => `<div class="cup-place cup-p${i + 1}"><p class="cup-medal">${PLACE[i]} · <b class="cup-arcana">Arcana</b></p>${cardOf(e)}<ul class="cup-path">${path(e.id)}</ul></div>`).join('')}</div>`);
     } else if (live.length) {
       // The voting stage: one matchup at a time. Vote, and its count and thread open under it.
       const votable = live.filter((m) => !ownsMatch(m)), voted = votable.filter((m) => pickOf(m)).length;
       const firstOpen = live.findIndex((m) => !ownsMatch(m) && !pickOf(m)), kept = live.findIndex((m) => m.id === stageAt[tab]), idx = kept >= 0 ? kept : Math.max(0, firstOpen);
       stageAt[tab] = live[idx].id;
       const tied = live.filter(wasTied);
-      parts.push(`<h4>${CATEGORIES[tab].name} bracket · Round ${live[0].step + 1} of ${rounds.length}</h4><p class="cup-clock">Voting closes in <b>${left(live[0].closesAt - now())}</b>. ${live[0].cards && live.some((m) => m.picks === 2) ? 'In each matchup, give one card 2 votes and another card 1 vote.' : 'Vote in each matchup.'} Then read what others said.</p>${cup.tied?.[live[0].step] ? `<p class="cup-tied"><b>Tie.</b> ${tied.length ? `${tied.length === 1 ? 'A matchup here' : `${tied.length} matchups here`} ended level` : `A matchup in ${CATEGORIES[CATS.find((c) => c !== tab)].name} ended level`}, so this round stays open 24 more hours in both lanes.</p>` : ''}`);
+      parts.push(topHtml(`Round ${live[0].step + 1} of ${rounds.length} · closes in <b>${left(live[0].closesAt - now())}</b>`, cat.late?.open ? '<button type="button" class="linkish" data-late>Last-minute entries</button>' : ''));
+      parts.push(`${cup.tied?.[live[0].step] ? `<p class="cup-tied"><b>Tie.</b> ${tied.length ? `${tied.length === 1 ? 'A matchup here' : `${tied.length} matchups here`} ended level` : `A matchup in ${CATEGORIES[CATS.find((c) => c !== tab)].name} ended level`}, so this round stays open 24 more hours in both lanes.</p>` : ''}`);
       if (me == null) parts.push('<p><button type="button" data-signin>Sign in with Steam to vote</button></p>');
       const dot = (m) => ownsMatch(m) ? 'own' : pickOf(m) ? 'done' : 'todo';
       const section = (m, i) => {
         const ownMatch = ownsMatch(m), pick = pickOf(m), off = me == null || ownMatch ? ' disabled' : '';
         const btn = (e, weight, text) => `<button type="button" class="cup-vote-btn" data-vote="${esc(m.id)}" data-pick="${esc(e.id)}" data-weight="${weight}" aria-pressed="${votesFor(m, pick, e.id) === weight}"${off}>${text}</button>`;
         const side = (e) => cardOf(e, `${m.picks === 2 ? `<div class="cup-votes">${btn(e, 2, '2 votes')}${btn(e, 1, '1 vote')}</div>` : `<br>${btn(e, 1, votesFor(m, pick, e.id) ? 'Your vote' : 'Vote')}`}${removeBtn(e)}`);
-        return `<section class="cup-match cup-${m.bracket}" data-match="${esc(m.id)}"${i === idx ? '' : ' hidden'}>${whereHtml(m)}${wasTied(m) ? '<p class="cup-tied"><b>This one is tied.</b> A new or changed vote can break it.</p>' : ''}${tableHtml(inPlay(m).map((id) => side(byId.get(id))))}${m.picks === 2 && !off ? `<p class="cup-note cup-ballot" role="status">${pick ? 'Vote saved. Change it any time before the round closes.' : 'Give one card 2 votes and another card 1 vote.'}</p>` : ''}${ownMatch ? '<p class="cup-note">Your card is in this one, so you can\'t vote here. You can read the thread.</p>' : ''}<button type="button" class="cup-rate-toggle" aria-expanded="false">Rate these cards</button><div class="cup-thread-host" data-thread-host></div></section>`;
+        return `<section class="cup-match cup-${m.bracket}" data-match="${esc(m.id)}"${i === idx ? '' : ' hidden'}>${wasTied(m) ? '<p class="cup-tied"><b>This one is tied.</b> A new or changed vote can break it.</p>' : ''}${tableHtml(inPlay(m).map((id) => side(byId.get(id))))}${m.picks === 2 && !off ? `<p class="cup-note cup-ballot" role="status">${pick ? 'Vote saved. Change it any time before the round closes.' : 'Give one card 2 votes and another card 1 vote.'}</p>` : ''}${ownMatch ? '<p class="cup-note">Your card is in this one, so you can\'t vote here. You can read the thread.</p>' : ''}<div class="cup-thread-host" data-thread-host></div></section>`;
       };
-      parts.push(recapHtml(live[0].step - 1));
       parts.push(`<div class="cup-stage" data-stage>
-        <div class="cup-progress"><div class="cup-bar" role="progressbar" aria-label="Matchups you have voted in" aria-valuemin="0" aria-valuemax="${votable.length}" aria-valuenow="${voted}"><i style="width:${votable.length ? (voted / votable.length) * 100 : 0}%"></i></div>
-          <p><b data-pos>Matchup ${idx + 1} of ${live.length}</b> · <span data-voted>${voted} of ${votable.length} voted</span></p>
-          <div class="cup-dots">${live.map((m, i) => `<button type="button" class="cup-dot ${dot(m)}" data-goto="${i}" aria-label="Matchup ${i + 1}${ownsMatch(m) ? ', your card' : pickOf(m) ? ', voted' : ', not voted'}"${i === idx ? ' aria-current="true"' : ''}>${i + 1}</button>`).join('')}</div></div>
-        <nav class="cup-nav" aria-label="Change matchup"><button type="button" class="cup-back" data-step="-1">← Back</button><span class="cup-swipe">Swipe to change matchup</span><button type="button" class="cup-next" data-step="1">Next matchup →</button></nav>
+        <nav class="cup-nav" aria-label="Change matchup"><div class="cup-nav-left"><button type="button" class="cup-back" data-step="-1">← Back</button>
+          <div class="cup-progress"><div class="cup-dots">${live.map((m, i) => `<button type="button" class="cup-dot ${dot(m)}" data-goto="${i}" aria-label="Matchup ${i + 1}${ownsMatch(m) ? ', your card' : pickOf(m) ? ', voted' : ', not voted'}"${i === idx ? ' aria-current="true"' : ''}>${i + 1}</button>`).join('')}</div><span data-voted>${voted} of ${votable.length} voted</span></div></div>
+          <div data-where>${whereHtml(live[idx])}</div>
+          <button type="button" class="cup-next" data-step="1">Next<span> matchup</span> →</button></nav>
         ${live.map(section).join('')}
-      </div>`);
-    } else parts.push('<p class="cup-clock">The next round is about to open.</p>');
+      </div>`, lateHtml(), recapHtml(live[0].step - 1));
+    } else parts.push(topHtml('The next round is about to open.'));
     // Where a card that missed the cut in a group went: the losers round it dropped to, or out.
     const dropMark = (m, id) => {
       if (!m.cards || !m.result || m.bracket === 'gf' || movedOn(m, id)) return '';
@@ -237,25 +250,33 @@ export async function drawCup(body, { viewer, signIn }) {
     const yours = me != null && myIds.size && !done ? `<p class="cup-yours"><b>Your cards:</b> ${nextOwn ? `${esc(matchLabel(nextOwn, size))}, ${matchReady(nextOwn) ? (now() < nextOwn.opensAt ? `opens in ${left(nextOwn.opensAt - now())}` : `closes in ${left(nextOwn.closesAt - now())}`) : 'waiting on its opponents'}.` : 'all out.'} <button type="button" data-jump>Find them in the bracket</button></p>` : '';
     parts.push(`<h4>Winners bracket</h4><p class="cup-note">Tap any matchup to open its thread. ${groups ? 'Point at a card to follow it; ↓ L1 means it dropped to losers round 1. ' : ''}<span class="cup-arcana">Arcana path:</span> the outlined matches decide the top 3.</p>${yours}<div class="cup-bracket">${early.map((ms, r) => column(shown(half(ms, false)), label(r), 'left')).join('')}${finals}${early.map((ms, r) => column(shown(half(ms, true)), label(r), 'right')).reverse().join('')}</div>${losers ? `<h4>Losers bracket</h4><p class="cup-note">${groups ? "Cards that miss the cut in the winners bracket drop here. Miss it again and you're out." : "Lose once and you drop here. Lose again and you're out."} The winner meets the winners bracket's winner in the grand final.</p><div class="cup-bracket cup-losers">${losers}</div>` : ''}`);
   }
+  if (!entriesOpen && !cat.rounds) parts.push(topHtml(cat.phase === 'cancelled' ? 'Fewer than two cards were entered here, so this bracket did not run.' : ''));
   // Fav: every entry in this bracket, seen even before voting starts, with each owner's strikes.
   if (fav && admin) {
     const list = admin.entries.filter((e) => e.category === tab && !e.removed);
-    parts.push(`<details class="cup-fav" open><summary>Fav: review ${CATEGORIES[tab].name} entries (${list.length})</summary><p class="cup-note">Remove an entry that doesn't belong. It counts as a strike against its owner, and at ${admin.maxStrikes ?? MAX_STRIKES} strikes they can't enter. Before voting the entry is deleted; during voting it forfeits its match.</p>${!practicing && live.length ? '<p class="cup-note">Round running long? <button type="button" data-extend="24">Extend 24h</button> <button type="button" data-extend="48">Extend 48h</button> Every later round moves back by the same time.</p>' : ''}<div class="gallery-grid">${list.map((e) => cardOf(e, ` · ${admin.strikes?.[e.account] ?? 0}/${admin.maxStrikes ?? MAX_STRIKES} strikes${removeBtn(e)}`)).join('') || '<p>No entries.</p>'}</div></details>`);
+    parts.push(`<details class="cup-fav"${entriesOpen ? ' open' : ''}><summary>Fav: review ${CATEGORIES[tab].name} entries (${list.length})</summary><p class="cup-note">Remove an entry that doesn't belong. It counts as a strike against its owner, and at ${admin.maxStrikes ?? MAX_STRIKES} strikes they can't enter. Before voting the entry is deleted; during voting it forfeits its match.</p>${!practicing && live.length ? '<p class="cup-note">Round running long? <button type="button" data-extend="24">Extend 24h</button> <button type="button" data-extend="48">Extend 48h</button> Every later round moves back by the same time.</p>' : ''}<div class="gallery-grid">${list.map((e) => cardOf(e, ` · ${admin.strikes?.[e.account] ?? 0}/${admin.maxStrikes ?? MAX_STRIKES} strikes${removeBtn(e)}`)).join('') || '<p>No entries.</p>'}</div></details>`);
   }
   if (practicing) parts.push(src.bar());
   parts.push('</div>');
   body.innerHTML = parts.join('');
-  body.querySelectorAll('[data-cat]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.cat; drawCup(body, { viewer, signIn }); }));
-  body.querySelectorAll('[data-cup]').forEach((b) => b.addEventListener('click', () => { pastId = b.dataset.cup ? Number(b.dataset.cup) : null; drawCup(body, { viewer, signIn }); }));
+  all$('[data-cat]').forEach((b) => b.addEventListener('click', () => { tab = b.dataset.cat; drawCup(body, { viewer, signIn }); }));
+  all$('[data-cup]').forEach((b) => b.addEventListener('click', () => { pastId = b.dataset.cup ? Number(b.dataset.cup) : null; drawCup(body, { viewer, signIn }); }));
   body.querySelectorAll('[data-signin]').forEach((b) => b.addEventListener('click', signIn));
   body.querySelectorAll('[data-enter]').forEach((b) => b.addEventListener('click', () => act('cup-enter', { cardSlot: Number(b.dataset.enter), category: b.dataset.category }, `Entered as ${CATEGORIES[b.dataset.category].name}. Good luck.`)));
   body.querySelectorAll('[data-withdraw]').forEach((b) => b.addEventListener('click', () => act('cup-withdraw', { entry: b.dataset.withdraw }, 'Withdrawn.')));
   body.querySelectorAll('[data-remove]').forEach((b) => b.addEventListener('click', () => confirm('Remove this entry? It counts as a strike against its owner.') && act('cup-remove', { entry: b.dataset.remove }, 'Removed. That is a strike against its owner.')));
-  body.querySelector('.cup-intro > summary')?.addEventListener('click', (ev) => { introOpen = !ev.currentTarget.parentElement.open; });
-  body.querySelector('.cup-rules > summary')?.addEventListener('click', (ev) => { rulesOpen = !ev.currentTarget.parentElement.open; });
+  // The info bubble opens under the "i" that was pressed, inside the window.
+  const infoEl = body.querySelector('.cup-info'), openInfo = (ev) => {
+    if (!infoEl.isConnected || infoEl.matches(':popover-open')) return;
+    const r = ev.currentTarget.getBoundingClientRect(), top = Math.max(12, Math.min(r.bottom + 10, innerHeight / 2));
+    infoEl.style.top = `${top}px`; infoEl.style.maxHeight = `${innerHeight - top - 12}px`;
+    infoEl.showPopover();
+    infoEl.style.left = `${Math.max(12, Math.min(r.left - 20, document.documentElement.clientWidth - infoEl.offsetWidth - 12))}px`;
+  };
+  for (const b of [...(pageTitle ? pageTitle.parentElement.querySelectorAll('[data-cup-info]') : []), ...all$('[data-cup-info]')]) b.onclick = openInfo;
+  infoEl.querySelector('[data-info-close]').addEventListener('click', () => infoEl.hidePopover());
+  all$('[data-late]').forEach((b) => b.addEventListener('click', () => { const d = body.querySelector('.cup-late'); d.open = lateShown = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
   body.querySelector('.cup-recap > summary')?.addEventListener('click', (ev) => { recapOpen = !ev.currentTarget.parentElement.open; });
-  // On a phone the rating buttons wait behind this, so a group of four fits closer to one screen.
-  body.querySelectorAll('.cup-rate-toggle').forEach((b) => b.addEventListener('click', () => { const on = b.closest('.cup-match').classList.toggle('cup-rating-on'); b.setAttribute('aria-expanded', String(on)); b.textContent = on ? 'Hide ratings' : 'Rate these cards'; }));
   body.querySelector('.cup-late > summary')?.addEventListener('click', (ev) => { lateShown = !ev.currentTarget.parentElement.open; });
   body.querySelectorAll('[data-extend]').forEach((b) => b.addEventListener('click', () => confirm(`Give this round ${b.dataset.extend} more hours? Every later round moves back too.`) && act('cup-extend', { hours: Number(b.dataset.extend) }, 'Round extended.')));
   body.querySelector('[data-jump]')?.addEventListener('click', () => body.querySelector('.cup-bracket .cup-own')?.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' }));
@@ -276,8 +297,8 @@ export async function drawCup(body, { viewer, signIn }) {
     const show = (i) => {
       at = Math.max(0, Math.min(live.length - 1, i)); stageAt[tab] = live[at].id;
       sections.forEach((s, j) => { s.hidden = j !== at; });
+      stageEl.querySelector('[data-where]').innerHTML = whereHtml(live[at]);
       dots.forEach((d, j) => (j === at ? d.setAttribute('aria-current', 'true') : d.removeAttribute('aria-current')));
-      stageEl.querySelector('[data-pos]').textContent = `Matchup ${at + 1} of ${live.length}`;
       refreshNav();
       if (!loaded.has(at)) loadThread(at);
     };
@@ -288,6 +309,8 @@ export async function drawCup(body, { viewer, signIn }) {
     const art = new Map();
     const artOf = (e) => { if (!art.has(e.id)) art.set(e.id, cardHtml(e).match(/<span class="ft-art[\s\S]*?<img[^>]*\ssrc="([^"]+)"/)?.[1] ?? ''); return art.get(e.id); };
     const zoomThumbs = (id) => { const m = bracket.rounds.flat().find((x) => x.id === id); return m && matchReady(m) ? inPlay(m).map((c) => byId.get(c)).map((e) => `<div class="cup-zoom-card cup-zoom-thumb">${artOf(e) ? `<img src="${artOf(e)}" alt="">` : ''}<b>${esc(nameOf(e))}</b></div>`).join('') : null; };
+    // Fetch the map's pictures while the first matchup is being looked at, so the first switch is as smooth as the rest.
+    setTimeout(() => { if (stageEl.isConnected) for (const m of live) for (const c of inPlay(m)) { const src = artOf(byId.get(c)); if (src) { const img = new Image(); img.src = src; img.decode().catch(() => {}); } } }, 600);
     let busy = false;
     const go = async (i) => {
       i = Math.max(0, Math.min(live.length - 1, i));
@@ -303,17 +326,16 @@ export async function drawCup(body, { viewer, signIn }) {
       show,
       // A vote (or a taken-back one) updates the dots and the bar, and opens or shuts that thread.
       voted(id) {
-        const i = live.findIndex((m) => m.id === id), votable = live.filter((m) => !ownsMatch(m)), n = votable.filter((m) => pickOf(m)).length, bar = stageEl.querySelector('.cup-bar');
+        const i = live.findIndex((m) => m.id === id), votable = live.filter((m) => !ownsMatch(m)), n = votable.filter((m) => pickOf(m)).length;
         dots[i].className = `cup-dot ${pickOf(live[i]) ? 'done' : 'todo'}`;
         stageEl.querySelector('[data-voted]').textContent = `${n} of ${votable.length} voted`;
-        bar.setAttribute('aria-valuenow', String(n)); bar.firstElementChild.style.width = `${votable.length ? (n / votable.length) * 100 : 0}%`;
         refreshNav(); loadThread(i);
       },
     };
     // Swipe on a touch screen: left for the next matchup, right for the one before. Ignored when the
     // gesture is mostly vertical (scrolling) or starts in the comments or the box.
     let t0 = null;
-    stageEl.addEventListener('touchstart', (ev) => { t0 = ev.touches.length === 1 && !ev.target.closest('.cup-comments, input, .cup-dots, .cup-bar') ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null; }, { passive: true });
+    stageEl.addEventListener('touchstart', (ev) => { t0 = ev.touches.length === 1 && !ev.target.closest('.cup-comments, input, .cup-dots') ? { x: ev.touches[0].clientX, y: ev.touches[0].clientY } : null; }, { passive: true });
     stageEl.addEventListener('touchend', (ev) => {
       if (!t0) return;
       const dx = ev.changedTouches[0].clientX - t0.x, dy = ev.changedTouches[0].clientY - t0.y; t0 = null;
@@ -394,9 +416,4 @@ export async function drawCup(body, { viewer, signIn }) {
   body.querySelectorAll('[data-practice]').forEach((b) => b.addEventListener('click', () => act(b.dataset.practice, {}, b.dataset.practice === 'tie' ? 'The first matchup you can vote in is now tied in each lane. Close the round to see what happens.' : '')));
   body.querySelectorAll('[data-practice-set]').forEach((el) => el.addEventListener('change', () => act(el.dataset.practiceSet, { value: el.value })));
   body.querySelectorAll('.gallery-grid, .cup-pair, .cup-podium').forEach(finish);
-  // Rarity ratings under every card in a live matchup: the same votes as the Gallery's.
-  if (cat.phase === 'voting') for (const fig of body.querySelectorAll('.cup-match figure[data-entry]')) {
-    const e = byId.get(fig.dataset.entry);
-    mountRating(fig, e.account, { slot: e.slot, key: e.key, counts: e.counts, total: e.total, pick: e.pick }, { viewer: me, votes, send: (rating) => src.act('cup-rate', { entry: e.id, rating }) });
-  }
 }

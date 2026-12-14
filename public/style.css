@@ -559,6 +559,10 @@ h1 { font: 900 clamp(44px, 7vw, 84px)/.9 var(--display); text-transform: upperca
    AD2L season and the minis fold open in place; their underline runs through their leagues' colours. */
 .hub-rows { display: flex; flex-direction: column; gap: 12px; width: 100%; max-width: 750px; }
 .hub-rows > .hub-all { max-width: none; }
+/* The current league's own card on top, between seasons (app.js renderHub): --lead is its colour. */
+.hub-lead { --lead: var(--gold); }
+.hub-rows > .hub-lead { border-color: var(--lead); }
+.hub-lead::after { background: var(--lead); }
 .hub-wrapped::after { background: var(--gold); }
 .hub-wrapped b { color: var(--gold); }
 .hub-group { position: relative; background: var(--stone-2); border: 1px solid var(--seam-2); }
@@ -629,18 +633,23 @@ h1 { font: 900 clamp(44px, 7vw, 84px)/.9 var(--display); text-transform: upperca
 .hub-group-body .hub-inner { background: linear-gradient(135deg, rgba(var(--bone-rgb), .1), rgba(var(--bone-rgb), .02)), var(--stone-2); }
 html.light .hub-group[open] .hub-group-body { background: rgba(255, 255, 255, .35); }
 
-/* Home page backdrop (app.js hubBackdrop): two colour glows and a faint tilted wall of hero art, faded
-   out in the middle so the cards stay easy to read. Held still: drifting, they kept Firefox's renderer
-   at a third of a CPU core on a fast PC and pinned it on slower ones (Dec 2026). */
+/* Home page backdrop (app.js hubBackdrop): two colour glows drifting and a faint tilted wall of hero art
+   sliding slowly past, faded out in the middle so the cards stay easy to read. The motion is heavy in
+   Firefox (a third of a CPU core on a fast PC, pinned on slower ones, Dec 2026): performance mode
+   (html.perf below) holds it still, and turns itself on where the site lags. */
 .hub-bg { position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
-.hub-bg::before, .hub-bg::after { content: ""; position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: .2; }
+.hub-bg::before, .hub-bg::after { content: ""; position: absolute; width: 70vmax; height: 70vmax; border-radius: 50%; opacity: .2; will-change: transform; animation: hub-orb 28s ease-in-out infinite alternate; }
 .hub-bg::before { top: -30vmax; left: -25vmax; background: radial-gradient(circle, #5aa9e6 0, #a58bff 30%, transparent 65%); }
-.hub-bg::after { bottom: -35vmax; right: -25vmax; background: radial-gradient(circle, #ff9a3c 0, #ef6b73 30%, transparent 65%); }
+.hub-bg::after { bottom: -35vmax; right: -25vmax; background: radial-gradient(circle, #ff9a3c 0, #ef6b73 30%, transparent 65%); animation-delay: -14s; }
 .hub-wall-mask { position: absolute; inset: 0; -webkit-mask-image: radial-gradient(ellipse 42% 48% at 50% 46%, transparent 35%, #000 100%); mask-image: radial-gradient(ellipse 42% 48% at 50% 46%, transparent 35%, #000 100%); }
 .hub-wall {
   position: absolute; inset: -25% -15%; display: grid; grid-template-columns: repeat(6, 1fr); gap: 14px; align-content: start;
-  transform: rotate(-9deg); opacity: .14;
+  transform: rotate(-9deg); opacity: .14; will-change: transform;
+  animation: hub-drift 40s ease-in-out infinite alternate;
 }
+@keyframes hub-drift { from { transform: rotate(-9deg) translate3d(0, 0, 0); } to { transform: rotate(-9deg) translate3d(-7%, -10%, 0); } }
+@keyframes hub-orb { to { transform: translate3d(14vmax, 10vmax, 0); } }
+html.perf .hub-bg::before, html.perf .hub-bg::after, html.perf .hub-wall { will-change: auto; }
 .hub-wall img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
 html.light .hub-wall { opacity: .1; }
 html.light .hub-bg::before, html.light .hub-bg::after { opacity: .12; }
@@ -5622,26 +5631,9 @@ dialog.pb-modal { width: min(1320px, 96vw); }
 
 
 /* Scrim scheduler (#/scrims/schedule, pages/schedule.js) */
-/* Private teams (parts/team-editor.js). */
+/* Private teams (made in pages/team-builder.js). */
 .sch-div.sch-new { color: var(--jade); border-color: var(--jade); }
-.tm-editor { margin: 0 0 18px; max-width: 680px; }
-.tm-editor h2, .tm-editor h3, .tm-editor p { margin: 0; }
-.tm-editor h2 { font: 800 22px/1.1 var(--display); letter-spacing: .03em; }
-.tm-editor h3 { font: 600 14px/1.2 var(--body); color: var(--bone); }
-.tm-editor small { color: var(--dust); font-size: 13px; font-weight: 400; }
-.tm-count { color: var(--dust); font-weight: 400; margin-left: 6px; }
-.tm-editor label { display: grid; gap: 6px; font-size: 14px; color: var(--bone); align-content: start; }
-.tm-editor input, .tm-editor select { box-sizing: border-box; width: 100%; min-height: 40px; padding: 8px 10px; background: var(--ink); color: var(--bone); border: 1px solid var(--seam-2); border-radius: 0; font: 16px var(--body); }
-.tm-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
-.tm-players, .tm-results ul { list-style: none; margin: 0; padding: 0; }
-.tm-players li, .tm-results li { display: flex; justify-content: space-between; align-items: center; gap: 12px; min-height: 40px; border-bottom: 1px solid var(--seam); }
-.tm-players li > span, .tm-results li > span { min-width: 0; overflow-wrap: anywhere; }
-.tm-results button[data-add], .tm-results button[data-add-new] { padding: 8px 14px; flex: none; }
-.tm-unknown { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
-.tm-unknown label { flex: 1 1 220px; }
-.tm-err { color: var(--ember); }
-.tm-err:empty, .tm-results:empty { display: none; }
-.tm-del { margin-left: auto; color: var(--ember); }
+.sch-make { padding: 10px 16px; background: var(--accent); color: var(--on-accent); font-weight: 600; text-decoration: none; }
 .sch-section { margin-top: 28px; }
 .sch-section > h2 { font: 600 13px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dust); margin: 0 0 12px; }
 .sch-section > .sch-card + .sch-card { margin-top: 10px; }

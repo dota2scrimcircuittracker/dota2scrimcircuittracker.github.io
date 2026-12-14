@@ -1,18 +1,15 @@
 // Scrim scheduler (#/<league>/schedule, under Tools): teams ask for scrims, others answer, the asking team
 // confirms one, and confirmed scrims list as upcoming. Acting for a team takes a Steam sign-in on that team's AD2L roster,
-// or on a private team (parts/team-editor.js) for players who aren't on a roster yet. Loaded on demand.
+// or on a private team (made in pages/team-builder.js) for players who aren't on a roster yet. Loaded on demand.
 // Player schedule (?tab=players): your weekly availability, when your team is free, and the
 // team's calendar, for the teams whose roster has you.
 import { esc, app, pageHead, teamLink, SOURCES, DIVISIONS, ALL_DIVS, divLite, playerTabs, wirePlayerTabs } from "../core.js";
 import { loading, errorBox } from "../parts/lanes.js";
 import { SCHEDULE_TABS, pageTabs } from "../lib/pagetabs.js";
-import { steamAccount, steamLoginUrl, listFixtures, listScrimRequests, listScrimOffers, postScrimRequest, cancelScrimRequest, offerScrim, withdrawScrimOffer, confirmScrim, listAvailability, saveAvailability, listTeamEvents, addTeamEvent, deleteTeamEvent, listPrivateTeams, createPrivateTeam, updatePrivateTeam, leavePrivateTeam, deletePrivateTeam } from "../lib/store.js";
-import { rosterTeams, requestProblem, offerProblem, openRequests, myRequests, myOffers, upcomingScrims, fixtureName, NOTE_MAX } from "../lib/scheduler.js";
-import { isPrivateTeam, MAX_OWNED } from "../lib/private-teams.js";
-import { openTeamEditor } from "../parts/team-editor.js";
+import { steamAccount, steamLoginUrl, listFixtures, listScrimRequests, listScrimOffers, postScrimRequest, cancelScrimRequest, offerScrim, withdrawScrimOffer, confirmScrim, listAvailability, saveAvailability, listTeamEvents, addTeamEvent, deleteTeamEvent, listPrivateTeams, leavePrivateTeam } from "../lib/store.js";
+import { rosterTeams, requestProblem, offerProblem, openRequests, myRequests, myOffers, upcomingScrims, fixtureName, NOTE_MAX, TEAM_KEY } from "../lib/scheduler.js";
+import { isPrivateTeam } from "../lib/private-teams.js";
 import { zoneOffset, localGrid, fromGrid, overlap, bestHours, eventProblem, teamCalendar, EVENT_MINUTES, EVENT_TITLE_MAX } from "../lib/availability.js";
-
-const TEAM_KEY = "scrim-acting-team";
 
 // <input type="datetime-local"> value for a Date, in the viewer's time zone, and back.
 const localInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16);
@@ -57,13 +54,12 @@ export async function renderSchedule(src) {
   const acting = !teams.length ? "" : teams.length === 1 ? `<span>Acting for ${team(me.div, me.id, me.name)} ${divTag(me.div)}</span>`
     : `<label>Acting for <select id="sch-team">${teams.map((t) => `<option value="${t.div}:${t.id}" ${t === me ? "selected" : ""}>${esc(label(t))}</option>`).join("")}</select></label>`;
   const who = account == null
-    ? `<div class="notice">Ask for or answer scrims for your AD2L team, or for a new team you put together here. <a href="${esc(steamLoginUrl())}">Sign in with Steam</a> to start.</div>`
+    ? `<div class="notice">Ask for or answer scrims for your AD2L team, or for a new team you put together in the <a href="${src.root}/team-builder">Team builder</a>. <a href="${esc(steamLoginUrl())}">Sign in with Steam</a> to start.</div>`
     : `${teams.length ? "" : `<div class="notice">Your Steam account isn't on an AD2L roster. Make a team and pick its players to ask for scrims and see when everyone's free.</div>`}
       <div class="sch-acting">${acting}
-        ${me?.private ? `<button type="button" class="linkish" data-team-act="${owns ? "edit" : "leave"}">${owns ? "Edit team" : "Leave team"}</button>` : ""}
-        <button type="button" class="${teams.length ? "linkish" : "primary"}" data-team-act="new">+ New team</button></div>
-      ${privates ? "" : `<div class="notice err">Couldn't load the teams you've made or been added to.</div>`}
-      <div id="sch-editor"></div>`;
+        ${!me?.private ? "" : owns ? `<a href="${src.root}/team-builder/${me.id}">Edit team</a>` : `<button type="button" class="linkish" data-team-act="leave">Leave team</button>`}
+        <a ${teams.length ? "" : `class="sch-make"`} href="${src.root}/team-builder">+ New team</a></div>
+      ${privates ? "" : `<div class="notice err">Couldn't load the teams you've made or been added to.</div>`}`;
 
   const head = (r) => `<div class="sch-head">${team(r.div, r.team, r.team_name)} ${divTag(r.div)}</div>
     <div class="fx-meta"><b>${esc(whenLabel(r.start))}</b> · Bo${r.best_of} · open to ${r.open_to.map((k) => esc(DIVISIONS[k]?.short ?? k)).join(", ")}</div>
@@ -136,7 +132,7 @@ export async function renderSchedule(src) {
   const ps = me ? playerSchedule({ me, account, roster, avail, events, requests, off, now }) : null;
   const playersHtml = account == null
     ? `<p class="muted">Sign in with Steam to set when you can play and see when your team is free.</p>`
-    : !me ? `<p class="muted">Make a team above to see when everyone on it is free.</p>` : ps.html;
+    : !me ? `<p class="muted">Make a team in the <a href="${src.root}/team-builder">Team builder</a> to see when everyone on it is free.</p>` : ps.html;
   const tabs = playerTabs(pageTabs(SCHEDULE_TABS, src, [["scrims", scrimsHtml], ["players", playersHtml]]), { store: "scheduleTab", label: "Schedule sections" });
   app.innerHTML = `${pageHead(src.kicker, "Schedule", "Times show in your time zone.", tabs.bar)}
     ${who}
@@ -156,31 +152,9 @@ export async function renderSchedule(src) {
 
   if (ps) ps.wire(run, say);
 
-  // Make, edit or leave a private team.
-  const actAs = (t) => { try { localStorage.setItem(TEAM_KEY, `${t.div}:${t.id}`); } catch { /* not remembered */ } };
-  const edit = (t) => openTeamEditor(app.querySelector("#sch-editor"), {
-    account, team: t, div: me?.div ?? (ALL_DIVS.includes(src.key) ? src.key : ALL_DIVS[0]),
-    save: async (d) => {
-      if (t) await updatePrivateTeam(t, d);
-      else actAs({ div: d.div, id: await createPrivateTeam(d) });
-      renderSchedule(src);
-    },
-    remove: async () => {
-      // Nobody could confirm or cancel these once the team is gone.
-      for (const r of mineReq) if (r.div === t.div && r.team === t.id) await cancelScrimRequest(r.id);
-      for (const o of mineOff) if (o.state === "waiting" && o.div === t.div && o.team === t.id) await withdrawScrimOffer(o.id);
-      await deletePrivateTeam(t);
-      renderSchedule(src);
-    },
-  });
-  app.querySelector(".sch-acting")?.addEventListener("click", (e) => {
-    const act = e.target.closest("[data-team-act]")?.dataset.teamAct;
-    if (act === "new") {
-      if ((privates ?? []).filter((t) => Number(t.owner) === Number(account)).length >= MAX_OWNED) { say("err", `You can make ${MAX_OWNED} teams. Delete one first.`); return; }
-      edit(null);
-    }
-    if (act === "edit") edit(me);
-    if (act === "leave" && confirm(`Leave ${me.name}? Only its maker can add you back.`)) run(() => leavePrivateTeam(me), "Couldn't leave it");
+  // Leave a private team. Making and editing one is the Team builder's (pages/team-builder.js).
+  app.querySelector('[data-team-act="leave"]')?.addEventListener("click", () => {
+    if (confirm(`Leave ${me.name}? Only its maker can add you back.`)) run(() => leavePrivateTeam(me), "Couldn't leave it");
   });
 
   app.querySelector("#sch-form")?.addEventListener("submit", (e) => {

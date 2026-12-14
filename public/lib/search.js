@@ -27,7 +27,7 @@ const gameMs = (g) => {
 // no roster (lib/scout.js), each opening their profile under `root`; one already in a league is
 // skipped. A player's `team` is the one they last played a game for in that league (their roster
 // team when they have no games), `last` that game's time (ms, 0 for none), and `standin` whether
-// it isn't their roster team; `rostered` whether they're on a roster there.
+// it isn't their roster team; `rostered` whether they're on a roster there; `rank` their medal (rank_tier) or null.
 export function buildSearchIndex(leagues, scrims = null, steam = null) {
   const out = [], inLeague = new Set();
   for (const lg of leagues) {
@@ -57,7 +57,7 @@ export function buildSearchIndex(leagues, scrims = null, steam = null) {
         const team = t?.name ?? p.team_name ?? (p.team === "a" ? g.team_a : g.team_b);
         const home = r?.t ?? t;
         players.set(k, { kind: "player", account: k, name: r ? displayName(r.p) : displayName(p), ...at(home), team, teamHref: t ? `${teamRoot(t)}/teams/${t.id}` : null,
-          captain: !!r?.p.captain && r.t === t, rostered: !!r, standin: !r || (t ? r.t !== t : team !== r.t.name), last: gameMs(g),
+          captain: !!r?.p.captain && r.t === t, rank: r?.p.rank_tier ?? p.rank_tier ?? null, rostered: !!r, standin: !r || (t ? r.t !== t : team !== r.t.name), last: gameMs(g),
           href: `${teamRoot(home)}/player/${encodeURIComponent(k)}`, terms: [...new Set([...(r ? playerNames(r.p) : []), ...playerNames(p)])] });
       }
     }
@@ -65,7 +65,7 @@ export function buildSearchIndex(leagues, scrims = null, steam = null) {
     for (const [k, { t, p }] of roster) {
       if (players.has(k)) continue;
       players.set(k, { kind: "player", account: k, name: displayName(p), ...at(t), team: t.name, teamHref: `${teamRoot(t)}/teams/${t.id}`,
-        captain: !!p.captain, rostered: true, standin: false, last: 0, href: `${teamRoot(t)}/player/${encodeURIComponent(k)}`, terms: playerNames(p) });
+        captain: !!p.captain, rank: p.rank_tier ?? null, rostered: true, standin: false, last: 0, href: `${teamRoot(t)}/player/${encodeURIComponent(k)}`, terms: playerNames(p) });
     }
     // Listed only on a bye week: still findable, with no team.
     for (const t of data.teams.filter(isBye)) for (const p of t.players) {
@@ -145,7 +145,7 @@ export function mergePlayers(list) {
     for (const x of byRank) (x.terms ?? []).forEach((t, i) => { if (!terms.includes(t)) { terms.push(t); folded.push(x.folded?.[i] ?? fold(t)); } });
     const leagues = byTime.filter((x, i) => byTime.findIndex((y) => y.tag === x.tag) === i)
       .map(({ league, leagueLabel, tag, href, team, standin }) => ({ league, leagueLabel, tag, href, team, standin }));
-    out.push({ ...p, team: now.team, teamHref: now.teamHref, standin: now.standin, captain: now.captain, last: now.last,
+    out.push({ ...p, team: now.team, teamHref: now.teamHref, standin: now.standin, captain: now.captain, last: now.last, rank: byTime.find((x) => x.rank)?.rank ?? null,
       alias: p.alias ?? g.find((x) => x.alias)?.alias ?? null, terms, folded, leagues });
   }
   return out;

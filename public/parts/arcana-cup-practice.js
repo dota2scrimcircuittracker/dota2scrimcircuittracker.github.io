@@ -12,8 +12,8 @@ import { HERO_META } from '../lib/hero-meta.js';
 import { CARD_STYLES } from '../lib/card-art.js';
 import { designKey } from '../lib/card-ratings.js';
 
-const CATS = Object.keys(CATEGORIES), KEY = 'ad2l-cup-practice-v2', FAV = String(ADMIN_ACCOUNT);
-export const SIZES = [6, 13, 16, 28]; // cards in each lane
+const CATS = Object.keys(CATEGORIES), KEY = 'ad2l-cup-practice-v3', FAV = String(ADMIN_ACCOUNT);
+export const SIZES = [6, 13, 16, 20, 28]; // cards in each lane
 // Who you play as: someone with no card in, a player whose cards are in, or Fav.
 export const ROLES = { voter: 'A voter', player: 'A player with cards in', fav: 'Fav' };
 const VOTER = 'you', MAX_THREAD_TEXT = 280; // as parts/arcana-cup-thread.js
@@ -40,7 +40,7 @@ const store = () => { try { localStorage.setItem(KEY, JSON.stringify(practice));
 const snapshot = () => { const { past, role, ...now } = practice; return JSON.stringify(now); };
 
 // A new cup from the Gallery's cards: `size` a lane, the real limits per player, entries still open.
-export function newPractice(cards, { size = 16, role = 'voter', source = 'random', now = Date.now() } = {}) {
+export function newPractice(cards, { size = 20, role = 'voter', source = 'random', now = Date.now() } = {}) {
   const entries = [], mine = (a, c) => entries.filter((e) => e.account === a && (!c || e.category === c));
   for (const c of [...cards].filter((x) => x.design).sort(() => Math.random() - 0.5)) {
     const account = String(c.account), counts = CATS.map((k) => entries.filter((e) => e.category === k).length);

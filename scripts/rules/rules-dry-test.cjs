@@ -245,8 +245,60 @@ const teamCases = [
   ["team event: outsider adds", tmReq("create", OUT, { path: TEV, data: tev({ account: 300 }) }), "DENY"],
   ["team event: outsider lists", tmReq("list", OUT, { path: TEV, old: tev(), limit: 500 }), "DENY"],
   ["team event: player deletes", tmReq("delete", TWO, { path: TEV, old: tev() }), "ALLOW"],
+  // The same calls lib/store.js makes: adding a player, leaving (drops your own hours in the batch),
+  // reading one document, and lists at the limits the rules allow.
+  ["team: maker adds a player", tmReq("update", STEAM, { old: tm(), data: tm({ members: [ME, 200, 300], names: { [ME]: "Me", 200: "Two", 300: "X" } }) }), "ALLOW"],
+  ["team: maker leaves their own team", tmReq("update", STEAM, { old: tm(), data: tm({ members: [200], names: { 200: "Two" } }) }), "DENY"],
+  ["team: player drops someone else", tmReq("update", TWO, { old: tm(), data: tm({ members: [200], names: { 200: "Two" } }) }), "DENY"],
+  ["team: 11 players", tmReq("create", STEAM, { data: tm({ members: [ME, ...Array(10).keys()], names: Object.fromEntries([ME, ...Array(10).keys()].map((a) => [a, "X"])) }) }), "DENY"],
+  ["team: list, signed out", tmReq("list", null, { old: tm(), limit: 50 }), "DENY"],
+  ["team: outsider deletes", tmReq("delete", OUT, { old: tm() }), "DENY"],
+  ["team hours: change own", tmReq("update", STEAM, { path: TAV, data: hours({ slots: "10".repeat(84) }), old: hours() }), "ALLOW"],
+  ["team hours: read, outsider", tmReq("get", OUT, { path: TAV, old: hours() }), "DENY"],
+  ["team hours: player leaving removes their own", tmReq("delete", TWO, { path: TAV.replace(String(ME), "200"), old: hours({ account: 200 }) }), "ALLOW"],
+  ["team hours: outsider removes", tmReq("delete", OUT, { path: TAV, old: hours() }), "DENY"],
+  ["team hours: list, over 50", tmReq("list", STEAM, { path: TAV, old: hours(), limit: 240 }), "DENY"],
+  ["team event: list, player", tmReq("list", TWO, { path: TEV, old: tev(), limit: 500 }), "ALLOW"],
+  ["team event: list, maker deleting the team", tmReq("list", STEAM, { path: TEV, old: tev(), limit: 240 }), "ALLOW"],
+  ["team event: read, outsider", tmReq("get", OUT, { path: TEV, old: tev() }), "DENY"],
+  ["team event: outsider deletes", tmReq("delete", OUT, { path: TEV, old: tev() }), "DENY"],
   ["sched request: as your private team", { request: sreqReq(sreq({ team: PT, div: "heroic" })), functionMocks: [mock("get", { data: tm() })] }, "ALLOW"],
   ["sched request: as someone else's private team", { request: sreqReq(sreq({ team: PT, div: "heroic", account: 300 }), OUT), functionMocks: [mock("get", { data: tm() })] }, "DENY"],
+];
+// Free agents board: one listing per Steam account, read by anyone.
+const FA_PATH = `${DOCS}/free_agents/${ME}`;
+const listing = (extra = {}) => ({ v: 1, account: ME, name: "Rules Test", status: "lft", positions: [1, 2], divs: ["ad2l", "heroic"], need: 0, server: "US East", times: "Weeknights after 8", strengths: ["drafter", "comms"], contact: "rulestest", note: "", updatedAt: NOW, ...extra });
+const faReq = (method, auth, { path = FA_PATH, data, old, limit } = {}) => ({
+  request: { auth, method, path, time: NOW, ...(data && { resource: { data } }), ...(limit && { query: { limit } }) },
+  ...(old && { resource: { data: old } }),
+});
+const ALL_STRENGTHS = ["shotcaller", "drafter", "laner", "teamfight", "vision", "pool", "flex", "comms", "reliable", "learner"];
+const freeAgentCases = [
+  ["free agent: post", faReq("create", STEAM, { data: listing() }), "ALLOW"],
+  ["free agent: post, only what's required", faReq("create", STEAM, { data: listing({ server: "", times: "", strengths: [] }) }), "ALLOW"],
+  ["free agent: post, everything at its longest", faReq("create", STEAM, { data: listing({ name: "x".repeat(24), status: "stack", need: 4, positions: [1, 2, 3, 4, 5], divs: ["ad2l", "heroic", "conqueror", "warrior", "challenger", "voyager", "explorer"], server: "South America", times: "x".repeat(60), strengths: ALL_STRENGTHS.slice(0, 4), contact: "x".repeat(40), note: "x".repeat(200) }) }), "ALLOW"],
+  ...["open", "standin"].map((status) => [`free agent: post as ${status}`, faReq("create", STEAM, { data: listing({ status }) }), "ALLOW"]),
+  ...["US West", "EU West", "Other"].map((server) => [`free agent: server ${server}`, faReq("create", STEAM, { data: listing({ server }) }), "ALLOW"]),
+  ...[ALL_STRENGTHS.slice(4, 8), ALL_STRENGTHS.slice(8)].map((strengths) => [`free agent: strengths ${strengths.join(", ")}`, faReq("create", STEAM, { data: listing({ strengths }) }), "ALLOW"]),
+  ["free agent: edit, or confirm it's still right", faReq("update", STEAM, { old: listing({ updatedAt: "2026-09-01T04:00:00Z" }), data: listing({ status: "open" }) }), "ALLOW"],
+  ["free agent: remove", faReq("delete", STEAM, { old: listing() }), "ALLOW"],
+  ["free agent: read one, signed out", faReq("get", null, { old: listing() }), "ALLOW"],
+  ["free agent: read the board, signed out", faReq("list", null, { old: listing(), limit: 500 }), "ALLOW"],
+  ["free agent: read the board, over the limit", faReq("list", null, { old: listing(), limit: 501 }), "DENY"],
+  ["free agent: post, signed out", faReq("create", null, { data: listing() }), "DENY"],
+  ["free agent: post, anonymous", faReq("create", { uid: "u1" }, { data: listing() }), "DENY"],
+  ["free agent: post on someone else's account", faReq("create", OUT, { data: listing() }), "DENY"],
+  ["free agent: post under someone else's id", faReq("create", OUT, { data: listing({ account: 300 }) }), "DENY"],
+  ["free agent: post naming someone else", faReq("create", OUT, { path: FA_PATH.replace(String(ME), "300"), data: listing() }), "DENY"],
+  ["free agent: edit someone else's", faReq("update", OUT, { old: listing(), data: listing({ note: "x" }) }), "DENY"],
+  ["free agent: take over someone else's", faReq("update", OUT, { old: listing(), data: listing({ account: 300 }) }), "DENY"],
+  ["free agent: remove someone else's", faReq("delete", OUT, { old: listing() }), "DENY"],
+  ["free agent: remove, signed out", faReq("delete", null, { old: listing() }), "DENY"],
+  ["free agent: extra field", faReq("create", STEAM, { data: listing({ x: 1 }) }), "DENY"],
+  ["free agent: unknown status", faReq("create", STEAM, { data: listing({ status: "x" }) }), "DENY"],
+  ["free agent: long note", faReq("create", STEAM, { data: listing({ note: "x".repeat(201) }) }), "DENY"],
+  ["free agent: 5 strengths", faReq("create", STEAM, { data: listing({ strengths: ALL_STRENGTHS.slice(0, 5) }) }), "DENY"],
+  ["free agent: client time", faReq("create", STEAM, { data: listing({ updatedAt: "2030-01-01T00:00:00Z" }) }), "DENY"],
 ];
 const schedCases = [
   ["sched request: valid", sreqReq(sreq()), "ALLOW"],
@@ -488,6 +540,7 @@ const cases = [
   ...feedbackCases,
   ...schedCases,
   ...teamCases,
+  ...freeAgentCases,
   ...playerSchedCases,
 ];
 

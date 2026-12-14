@@ -20,6 +20,9 @@ export const offerId = (requestId, t) => `${requestId}_${t.div}_${t.id}`;
 const same = (a, b) => a.div === b.div && String(a.id) === String(b.id);
 const posterOf = (r) => ({ div: r.div, id: r.team });
 
+// localStorage: the team you act for on the Schedule page, "<div>:<id>".
+export const TEAM_KEY = "scrim-acting-team";
+
 // Every roster the account is on, as { div, id, name }: one per division it plays in. PlayOn's
 // bye-week placeholders list real players, so they're left out.
 // leagues: [{ key, data }] with each division's teams.

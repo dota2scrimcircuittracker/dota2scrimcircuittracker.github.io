@@ -12,14 +12,16 @@
 // postseason (week 8 tiebreakers, then the bracket): kept out of the group-stage table, SoS and
 // records, and read as best-of-3 with no tie on Up next and Predict. A group-stage make-up
 // played after it would read as postseason: list its PlayOn series id in regularIds.
+// finished: true once the last grand final is played. The season stops being the site's current league
+// (lib/minis.js currentLeague): its Playoffs stamp goes and the home page tags it Finished.
 // playoffNights: the night of each playoff week (PlayOn's brackets; Thanksgiving week is off,
 // so week 6, the grand final, is Dec 3). Bracket columns show them.
 // misticketed: match ids a lobby host ticketed to the wrong Dota league; the sync takes them as
 // this season's games anyway (they still need both sides on the division's rosters).
-// New season: phase "regular", regularEnd null, regularIds [], playoffNights [], misticketed [].
+// New season: phase "regular", finished false, regularEnd null, regularIds [], playoffNights [], misticketed [].
 export const SEASON = {
   name: "S48", long: "Season 48", dotaLeague: 20077,
-  phase: "playoffs", regularEnd: Date.UTC(2026, 9, 12) / 1000, regularIds: [],
+  phase: "playoffs", finished: true, regularEnd: Date.UTC(2026, 9, 12) / 1000, regularIds: [],
   playoffNights: ["2026-10-22", "2026-10-29", "2026-11-05", "2026-11-12", "2026-11-19", "2026-12-03"],
   // Conqueror WoT v Cult of the One Mag God game 1, Nov 5: ticketed to league 20056.
   misticketed: [9077998469],
