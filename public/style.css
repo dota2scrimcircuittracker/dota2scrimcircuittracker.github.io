@@ -85,35 +85,83 @@ html.grey.cb { --jade-dark: #1f2d3d; --ember-dark: #3d2c20; --ember: #fb9150; --
    that doubles as text darkens until it passes 4.5:1 on the paper, and chips filled with it
    take white text (--on-accent). Maps keep their dark overlays: the minimap is dark. */
 html.light {
-  --ink: #efe9df; --ink-rgb: 239, 233, 223;
-  --stone: #f8f4ed; --stone-2: #fffcf7;
-  --seam: #ddd3c3; --seam-2: #c7bba6;
+  --ink: #d2c9b9; --ink-rgb: 210, 201, 185;
+  --stone: #dcd4c5; --stone-2: #e5ded1;
+  --seam: #bbb09b; --seam-2: #a2957d;
   --bone: #1d1a16; --bone-rgb: 29, 26, 22;
-  --dust: #5f574c; --dim: #6b6358;
-  --hover: #ece4d6; --err-bg: #fde3dd;
+  --dust: #595147; --dim: #585148;
+  --hover: #c7bda9; --err-bg: #ebc6bb;
   /* Every colour that doubles as text clears 4.5:1 on the paper, so chips filled with them
      take white text (pale fixed fills set it back to dark, below). */
   --on-accent: #fff;
-  --jade: #18754c; --jade-rgb: 24, 117, 76; --jade-deep: #b9e6cf; --jade-dark: #f3faf6;
-  --jade-soft: #2a7553; --jade-pale: #17583a;
-  --ember: #bc3b1a; --ember-rgb: 188, 59, 26; --ember-deep: #f7c7b8; --ember-dark: #fdf3ef;
-  --ember-soft: #b54226;
-  --gold: #8a600e; --accent-rgb: 138, 96, 14;
-  --err: #bf3524; --warn: #8a600e;
+  --jade: #135d3d; --jade-rgb: 19, 93, 61; --jade-deep: #b9e6cf; --jade-dark: #cfdacb;
+  --jade-soft: #215c42; --jade-pale: #17583a;
+  --ember: #952e15; --ember-rgb: 149, 46, 21; --ember-deep: #f7c7b8; --ember-dark: #e6cfc2;
+  --ember-soft: #8f341e;
+  --gold: #6d4c0b; --accent-rgb: 109, 76, 11;
+  --err: #982a1c; --warn: #6d4c0b;
   color-scheme: light;
 }
 html.light.cb {
-  --jade: #236aab; --jade-rgb: 35, 106, 171; --jade-deep: #bcdaf7; --jade-dark: #f1f7fd;
-  --jade-soft: #2a6fae; --jade-pale: #184d80;
-  --ember: #a94d0f; --ember-rgb: 169, 77, 15; --ember-deep: #f8d3b6; --ember-dark: #fdf5ee;
-  --ember-soft: #a94d0f;
+  --jade: #1c5488; --jade-rgb: 28, 84, 136; --jade-deep: #bcdaf7; --jade-dark: #cbd6de;
+  --jade-soft: #205483; --jade-pale: #184d80;
+  --ember: #863d0c; --ember-rgb: 134, 61, 12; --ember-deep: #f8d3b6; --ember-dark: #e6d2bb;
+  --ember-soft: #863d0c;
 }
 html.light .grain { opacity: .035; }
 /* Fixed pale fills keep dark text in light mode. */
-html.light :is(.t-B, .ld-p2, .ld-p3, .sr-p2, .sr-p3, .sr-g-support, .ov-badge.ov-top.ov-2, .ov-badge.ov-top.ov-3, .div-badge, .div-switch a.active, .mx-s),
+html.light :is(.ld-p2, .ld-p3, .sr-p2, .sr-p3, .sr-g-support, .sr-g-objectives, .sr-g-draft, .ov-badge.ov-top.ov-2, .ov-badge.ov-top.ov-3, .div-badge, .div-switch a.active, .mx-s),
 html.light nav a.nav-cta:hover { --on-accent: #0c0b0a; }
-/* B tier's pale sage vanishes as text on paper: a deeper sage that still takes dark text. */
-html.light .t-B { --tc: #6e8079; --tc-rgb: 110, 128, 121; }
+/* B tier's pale sage vanishes as text on paper: a deeper sage that takes white text. */
+html.light .t-B:not(.ft-card) { --tc: #485450; --tc-rgb: 72, 84, 80; }
+html.light .t-C:not(.ft-card) { --tc: #595147; --tc-rgb: 89, 81, 71; }
+/* Text faded by opacity, or on a shaded strip, drops under 4.5:1 on paper. */
+html.light th.sortable .sort-ico { opacity: 1; }
+html.light .meta-switch a { opacity: 1; }
+html.light .chip-caret { background: rgba(0, 0, 0, .06); }
+html.light .chip:is(:hover, :focus-visible) .chip-caret { background: rgba(0, 0, 0, .1); }
+html.light .au-pos b { background: rgba(var(--accent-rgb), calc(var(--v) * .09)); }
+/* Pick and ban tags sit on black, the drafter's counts on jade: both keep the dark theme's pairing. */
+html.light .draft-tag { color: #ff8a6e; }
+html.light .draft-step.pick .draft-tag { color: #5fd39b; }
+html.light.cb .draft-tag { color: #f26b1d; }
+html.light.cb .draft-step.pick .draft-tag { color: #5aaeff; }
+html.light .hg-h em { color: #fff; }
+/* The lineup's glass case is dark in every theme, so what's in it uses the dark theme's colours. */
+html.light .ft-case {
+  --bone: #efe7da; --bone-rgb: 239, 231, 218; --dust: #b5aabb; --dim: #a99fad; --gold: #e8b64c; --accent: #e8b64c; --accent-rgb: 232, 182, 76;
+  --on-accent: #0c0b0a; --stone: #151310; --stone-2: #1d1a16; --seam: #2c2822; --seam-2: #3d372f; --hover: #262219;
+  --jade: #5fd39b; --jade-rgb: 95, 211, 155; --ember: #ff8a6e; --ember-rgb: 255, 138, 110; color: var(--bone);
+}
+/* Pale fixed text colours, deepened for paper. */
+html.light .notice.err { color: var(--err); }
+html.light .notice.warn { color: var(--warn); }
+html.light :is(.top-card.top-2 .k, .sr-ov-place.sr-p2 b, .hp-p2 b, .sr-p2 .sr-place b, .sr-p2.sr-place b) { color: #4b525c; }
+html.light :is(.top-card.top-3 .k, .sr-ov-place.sr-p3 b, .hp-p3 b, .sr-p3 .sr-place b, .sr-p3.sr-place b) { color: #7b4419; }
+html.light :is(.au-buys li.au-cap > a, .au-buys li.au-cap > :first-child, .au-buys li span.au-cap-tag, .supporter-badge) { color: var(--gold); border-color: currentColor; }
+html.light .sc-recent .l { color: var(--ember); }
+html.light .pp-need.bad { color: var(--err); }
+html.light .pp-need.warn { color: var(--warn); }
+html.light .pp-need.ok { color: var(--dust); }
+html.light :is(.ms-team, .sb-row).lost { opacity: .72; }
+html.light .plate.lost :is(.n, .team) { opacity: 1; }
+html.light .top-line .side { color: var(--dust); }
+html.light .ft-pick-captain { background: none; padding-inline: 0; }
+html.light .fb-tag.died { color: #9e201a; }
+html.light .sp-live { color: var(--err); }
+html.light .hero-strip b { color: #efe7da; }
+/* Player cards are dark art in every theme: grade, hero line and stats keep the dark theme's colours. */
+html.light .ft-card {
+  --gold: #e8b64c; --jade: #5fd39b; --jade-rgb: 95, 211, 155; --jade-soft: #9fe3c2; --jade-deep: #1c5a3f; --jade-dark: #10261c;
+  --ember: #ff5a36; --ember-rgb: 255, 90, 54; --ember-soft: #ff9a82; --ember-deep: #6b2012; --ember-dark: #2a0f09; --err: #ff6b5b; --warn: #e8b64c;
+  --on-accent: #0c0b0a; --ink: #0c0b0a; --ink-rgb: 12, 11, 10; --stone: #151310; --stone-2: #1d1a16; --seam: #2c2822; --seam-2: #3d372f;
+  --bone: #efe7da; --bone-rgb: 239, 231, 218; --dust: #9b9184; --dim: #918b83; --hover: #262219;
+}
+html.light.cb .ft-card { --jade: #5aaeff; --jade-rgb: 90, 174, 255; --jade-soft: #a9d3ff; --ember: #f26b1d; --ember-rgb: 242, 107, 29; --ember-soft: #ffb07a; }
+/* Picked and taken buttons lie on the card art, over a dark wash. */
+html.light :is(.ft-choice, .ft-card):is(.picked, [data-taken]:not([data-taken=""])) :is(.ft-choice-pick, .ft-pickbtn) { background: rgba(12, 11, 10, .85); color: #efe7da; }
+html.light :is(.ft-choice, .ft-card).picked :is(.ft-choice-pick, .ft-pickbtn) { color: #e8b64c; }
+html.light .ft-entry { background: var(--stone); border-color: var(--seam-2); }
 html.light :is(.fx-move, .fx-form) :is(input, select) { color-scheme: light; }
 html.light body[data-league] .brand-word b { color: var(--accent); }
 /* Overlays on the (dark) minimap keep light text. */
@@ -301,7 +349,7 @@ body[data-league]:not([data-league="scrim"]) .league-btn:hover, body[data-league
   color: var(--accent); border: 1.5px solid var(--accent); padding: 2px 5px 1px; border-radius: 2px;
   background: rgba(var(--ink-rgb), .82); box-shadow: 0 2px 10px rgba(0, 0, 0, .45); pointer-events: none;
 }
-html.light .po-stamp { background: rgba(255, 252, 247, .9); }
+html.light .po-stamp { background: rgba(229, 222, 209, .9); }
 
 nav { display: flex; gap: 2px; flex-wrap: wrap; }
 nav a {
@@ -3640,7 +3688,7 @@ a.discord-join, a.kofi-join, a.shop-join {
 }
 /* Each footer button keeps its own colour at rest: Discord blurple, Ko-fi red. */
 .foot a.discord-join { color: #8f98ff; border-color: color-mix(in srgb, #5865f2 55%, transparent); }
-html.light .foot a.discord-join { color: #3c46c2; }
+html.light .foot a.discord-join { color: #3a43ba; }
 /* Ko-fi: filled green, its label in the card holo finish (cosmetics-effects.css), shimmering. */
 .foot a.kofi-join { color: #55dada; background: #17543a; border-color: #2a8a5f; }
 .kofi-join span {
@@ -3659,7 +3707,7 @@ a.discord-join:hover { color: #fff; background: #5865f2; border-color: #5865f2; 
 a.kofi-join:hover, .foot a.kofi-join:hover { color: #e5e283; background: #1d6b49; border-color: #3fb57e; text-decoration: none; }
 /* Shop (footer): the token gold from shop.css, filled on hover. */
 .foot a.shop-join { color: #ffd879; border-color: color-mix(in srgb, #ffd879 50%, transparent); }
-html.light .foot a.shop-join { color: #8a6400; border-color: color-mix(in srgb, #b58500 55%, transparent); }
+html.light .foot a.shop-join { color: #6a4d00; border-color: color-mix(in srgb, #b58500 55%, transparent); }
 a.shop-join:hover, .foot a.shop-join:hover { color: #1a1406; background: #ffd879; border-color: #ffd879; text-decoration: none; }
 /* Footer: the tour ("New here?" / Resume) and the Discord invite, right of the disclaimer. */
 .foot { align-items: center; }

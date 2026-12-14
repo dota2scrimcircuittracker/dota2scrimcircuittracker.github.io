@@ -3,9 +3,9 @@
 .fa-s-open { --fa: var(--gold); }
 .fa-s-stack { --fa: #a58bff; }
 .fa-s-standin { --fa: #5aa9e6; }
-html.light .fa-s-stack { --fa: #6d52cd; }
-html.light .fa-s-standin { --fa: #276ca4; }
-html.light .fa-s-open { --fa: #8a600e; }
+html.light .fa-s-stack { --fa: #5741a3; }
+html.light .fa-s-standin { --fa: #1f5582; }
+html.light .fa-s-open { --fa: #6d4c0b; }
 
 /* Your listing bar */
 .fa-you { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; padding: 14px 18px; margin: 4px 0 18px; background: var(--stone); border: 1px solid var(--seam); border-left: 3px solid var(--accent); }
@@ -64,7 +64,7 @@ html.light .fa-s-open { --fa: #8a600e; }
 .fa-chip { padding: 3px 8px; font-size: 12px; border: 1px solid var(--seam-2); color: var(--bone); }
 .fa-chip-stat { border-color: color-mix(in srgb, var(--gold) 55%, transparent); background: color-mix(in srgb, var(--gold) 10%, transparent); }
 .fa-chip-stat b { color: var(--gold); font-variant-numeric: tabular-nums; }
-html.light .fa-chip-stat b { color: #8a600e; }
+html.light .fa-chip-stat b { color: #6d4c0b; }
 
 .fa-facts { display: grid; gap: 3px; margin: 0; font-size: 13px; }
 .fa-facts div { display: grid; grid-template-columns: 78px minmax(0, 1fr); gap: 8px; }

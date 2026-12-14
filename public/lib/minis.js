@@ -10,13 +10,13 @@
 //            so the hub needn't load the data file.
 // Winter Tournament 3 (league 15975, winter 2023-24) had no auction there, so no rosters: not listed.
 export const MINIS = [
-  { key: "spring24", hero: "Centaur Warrunner", name: "Spring Mini 2024", auction: 33, league: 16531, drafted: "2024-05-01", color: "#d98ad9", dark: "#9a4f9a", light: "#8a3f8a" },
-  { key: "winter25", hero: "Lich", name: "Winter Mini 2025", auction: 42, league: 17641, drafted: "2025-01-08", color: "#7fd1e8", dark: "#3f8fa6", light: "#2f7a90" },
-  { key: "summer25", hero: "Axe", name: "Summer Mini 2025", auction: 55, league: 18540, drafted: "2025-08-20", color: "#f2c46d", dark: "#b0862f", light: "#8a6514" },
-  { key: "spring26", hero: "Rubick", name: "Spring Mini 2026", auction: 63, league: 19553, drafted: "2026-04-15", color: "#8fe0a8", dark: "#4a9e64", light: "#2f7a48" },
+  { key: "spring24", hero: "Centaur Warrunner", name: "Spring Mini 2024", auction: 33, league: 16531, drafted: "2024-05-01", color: "#d98ad9", dark: "#9a4f9a", light: "#7a377a" },
+  { key: "winter25", hero: "Lich", name: "Winter Mini 2025", auction: 42, league: 17641, drafted: "2025-01-08", color: "#7fd1e8", dark: "#3f8fa6", light: "#225868" },
+  { key: "summer25", hero: "Axe", name: "Summer Mini 2025", auction: 55, league: 18540, drafted: "2025-08-20", color: "#f2c46d", dark: "#b0862f", light: "#6a4d0f" },
+  { key: "spring26", hero: "Rubick", name: "Spring Mini 2026", auction: 63, league: 19553, drafted: "2026-04-15", color: "#8fe0a8", dark: "#4a9e64", light: "#235d37" },
   // Being played (NEXT_MINI below): drafted Dec 8. AD2L tickets its games to the Season 48 league (20077);
   // the sync tells them from S48 games by the drafted players on each side. hero: a stand-in until its games show the most-picked one.
-  { key: "winter26", hero: "Crystal Maiden", name: "Winter Mini 2026", auction: 71, league: 20077, drafted: "2026-12-08", color: "#9cc8ff", dark: "#4a78b0", light: "#2f5f99" },
+  { key: "winter26", hero: "Crystal Maiden", name: "Winter Mini 2026", auction: 71, league: 20077, drafted: "2026-12-08", color: "#9cc8ff", dark: "#4a78b0", light: "#295386" },
 ];
 export const mini = (key) => MINIS.find((m) => m.key === key) ?? null;
 
@@ -63,7 +63,7 @@ export const miniWeight = (m, now = Date.now()) => 0.5 * 0.7 ** (Math.max(0, now
 // (scripts/sync/mini-signups.js, run by the sync).
 export const NEXT_MINI = {
   key: "winter26", name: "Winter Mini 2026", long: "AD2L Winter Mini 2026",
-  color: "#9cc8ff", dark: "#4a78b0", light: "#2f5f99",
+  color: "#9cc8ff", dark: "#4a78b0", light: "#295386",
   signupsClose: "2026-12-06T23:00:00-05:00",
   draft: "2026-12-08T21:00:00-05:00",
   nights: ["2026-12-10", "2026-12-17", "2027-01-07"], // Thursdays, 9 PM US Eastern

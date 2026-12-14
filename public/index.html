@@ -51,7 +51,7 @@
     const h = document.documentElement, theme = localStorage.getItem("theme");
     if (localStorage.getItem("colorblind") === "1") h.classList.add("cb");
     if (["1", "auto"].includes(localStorage.getItem("perfMode"))) h.classList.add("perf");
-    if (theme === "light" || theme === "grey") { h.classList.add(theme); document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#efe9df" : "#2b2d31"; }
+    if (theme === "light" || theme === "grey") { h.classList.add(theme); document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#d2c9b9" : "#2b2d31"; }
   } catch { /* storage blocked */ }</script>
 </head>
 <body>

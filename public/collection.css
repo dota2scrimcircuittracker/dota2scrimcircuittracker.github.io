@@ -848,3 +848,47 @@ dialog.pc-dialog{--tc:#eac47e;width:min(760px,94vw)}
 @media (prefers-reduced-motion:reduce){.mf-savebar[data-state=saving] .mf-save-dot{animation:none}}
 @media (max-width:640px){.mf-savebar{margin-inline:-12px;border-radius:0;border-inline:0}.mf-savebar .ft-msg{font-size:12.5px}}
 .mf-savebar #mf-save:disabled{opacity:.45;cursor:not-allowed}
+
+/* ---------- Light mode ----------
+   Everything above is painted for a dark surface. On a page (not a dialog) that surface is the
+   light paper, so text on it takes the theme's colours; panels and controls with their own dark
+   fill stay dark, and get light text and accents back through --cu-*. */
+html.light .collection-page{--cu-ink:var(--bone);--cu-soft:var(--dust);--cu-gold:var(--gold);--cu-link:var(--accent);color:var(--bone)}
+html.light dialog.collection-dialog,
+html.light .collection-page :is(button:not(.card-rating-votes button,.shop-chips button,.shop-pager button,.linkish),input,select,textarea,.feed-post,.feed-compose,.feed-view,.feed-pack-history,.feed-game,.feed-auto fieldset,.feed-emote-suggest,.feed-mention-suggest,.feed-more-menu,.dex-item,.dex-card-preview,.dex-filters,.recycle-card,.recycle-ghost,.recycle-bin,.card-settings,.appearance-settings,.image-adjustments,.name-editor,.pbg-open,.gift-notice,.reward-screens figure,.reward-card,.pack-box,.editor-savebar,.editor-design-header,.editor-adjustment-dock,[data-card-editor],.ach,.ach-summary li,.art-stage,.pc-row,.pack-switch,.wp-back,.wp-front,.wc-tile,.wc-preview,.wc-row,.mf-savebar,.pack-offer-steps>div,.shop-demo [data-demo-card]){--cu-ink:#ece7df;--cu-soft:#bfb7c4;--cu-gold:#eac47e;--cu-link:#eac47e;
+  --bone:#efe7da;--bone-rgb:239,231,218;--dust:#b5aabb;--dim:#a99fad;--gold:#e8b64c;--accent:#eac47e;--accent-rgb:234,196,126;--on-accent:#0c0b0a;--ink:#0c0b0a;--ink-rgb:12,11,10;--stone:#1d1920;--stone-2:#25212b;--seam:#3a3144;--seam-2:#504653;--hover:#352b3d;
+  --jade:#5fd39b;--jade-rgb:95,211,155;--ember:#ff8a6e;--ember-rgb:255,138,110;--err:#ff8a7a;--warn:#e8b64c;color-scheme:dark}
+html.light .collection-page :is(.feed-post,.feed-compose,.feed-view,.feed-pack-history,.feed-auto fieldset,.dex-item,.dex-card-preview,.dex-filters,.recycle-card,.recycle-bin,.card-settings,.appearance-settings,.image-adjustments,.name-editor,.pbg-open,.gift-notice,.reward-screens figure,.reward-card,.pack-box,.editor-savebar,.editor-design-header,.editor-adjustment-dock,[data-card-editor],.ach,.ach-summary li,.art-stage,.pc-row,.pack-switch,.wc-preview,.wc-row,.mf-savebar,.pack-offer-steps>div){color:var(--cu-ink)}
+/* Bare tags at low weight, so a panel's own tints still win, and never inside a card. */
+:where(html.light) .collection-page :is(p,small,legend):where(:not(.ft-card *,button *)){color:var(--cu-soft)}
+:where(html.light) .collection-page :is(h2,h3,h4,label):where(:not(.ft-card *,button *)){color:var(--cu-ink)}
+html.light .collection-page :is(.cup-note,.gallery-count,.mf-bonus,.mf-how,.pack-offer-guide>span){color:var(--cu-soft)}
+html.light .collection-page :is(.dex-progress strong,.cup-intro-title,.shop-chips button:not([aria-pressed=true]),.shop-pager button,.shop-why summary,.editor-preview-heading strong){color:var(--cu-ink)}
+html.light .collection-page :is(.collection-message,.collection-message a,.pack-odds,.pack-odds-all summary,.pack-offer-guide>strong,.pack-offer-promo :is(strong,span),.shop-balance strong,.cup-status,.cup-badge,.mf-how summary,.gallery-fresh,.gallery-grid figcaption,.shop-feature-price,.reward-screens h4,.pack-results h4){color:var(--cu-gold)}
+html.light .collection-page :is(.cup-intro summary small,.pack-odds small,.recycle-group h4 small){color:var(--cu-soft)}
+html.light .collection-page .cup-intro summary::after{color:var(--cu-soft)}
+/* Rarities as text on paper: the same hues, dark enough to read. */
+html.light .card-rating{--rc-common:#575149;--rc-rare:#1c5488;--rc-epic:#6b33aa;--rc-legendary:#734900}
+html.light :is(dialog.collection-dialog,.feed-post,.dex-item,.dex-card-preview,.cup-zoom) .card-rating{--rc-common:#b5b0a8;--rc-rare:#7dbbff;--rc-epic:#c79bff;--rc-legendary:#f0b33c}
+html.light .card-rating [data-rarity=common]{--rc:var(--rc-common)}html.light .card-rating [data-rarity=rare]{--rc:var(--rc-rare)}html.light .card-rating [data-rarity=epic]{--rc:var(--rc-epic)}html.light .card-rating [data-rarity=legendary]{--rc:var(--rc-legendary)}
+html.light .card-rating-votes button small{opacity:1}
+html.light .card-rating-votes button[aria-pressed=true]{color:var(--on-accent)}
+html.light .collection-page .card-rating-bar{background:var(--seam-2)}
+html.light .collection-page .cup-prizes [data-rarity=legendary]{color:#734900}html.light .collection-page .cup-prizes [data-rarity=epic]{color:#6b33aa}html.light .collection-page .cup-prizes [data-rarity=rare]{color:#1c5488}
+html.light .collection-page .pack-odds{color:var(--cu-gold)!important}
+html.light .collection-page .pack-odds b{color:#9a1764!important}
+html.light .collection-page .recycle-group h4{color:color-mix(in srgb,var(--rarity) 32%,#1d1a16)}
+html.light .collection-page :is(.shop-features-note,.shop-balance small,.shop-bundles small,.shop-feature p,.shop-items-head h3 span,.shop-demo-base-name){opacity:1}
+html.light .collection-page :is(.shop-balance,.shop-feature){background:var(--stone);border-color:var(--seam-2)}
+html.light .collection-page .mf-rarity{color:color-mix(in srgb,var(--rarity,var(--dust)) 32%,#1d1a16)}
+html.light .collection-page .mf-warn{color:var(--warn)}
+html.light .mf-page .wp-error{color:var(--err)}
+/* The same parts on a player's profile: captions on paper, achievement tiles dark. */
+html.light .profile-collection{--cu-ink:var(--bone);--cu-soft:var(--dust);--cu-gold:var(--gold)}
+html.light .profile-collection :is(figcaption,.card-slot-empty figcaption){color:var(--gold)}
+html.light .profile-collection :is(.card-rating-pick,.card-arcana-from,.ach-summary h5,.ach-summary-end small){color:var(--dust)}
+html.light .profile-collection .card-rating-bar{background:var(--seam-2)}
+html.light .ach-note{color:var(--jade)}html.light .achievements h3{color:var(--gold)}html.light .ach-odds{color:var(--dust)}
+html.light :is(.ach,.ach-summary li,.name-editor,.pbg-open,.gift-notice){--bone:#efe7da;--dust:#b5aabb;--dim:#a99fad;--gold:#e8b64c;--accent:#eac47e;--jade:#5fd39b;--ember:#ff8a6e;--seam:#3a3144;--seam-2:#504653;color:#ece7df;color-scheme:dark}
+/* The arcana shimmer is pastel: deeper stops on paper. */
+html.light :is(.collection-page,.profile-collection) .cup-arcana:not(:is(.feed-post,.ach,.dex-item,.ft-card,button) *){background-image:linear-gradient(90deg,#961873,#714a00,#095d46,#354ba3,#961873)}

@@ -147,7 +147,7 @@ railBox.onchange = () => {
   route();
 };
 // Theme: dark (no class), html.grey or html.light in style.css. The browser bar follows the page colour.
-const THEME_BAR = { dark: "#0c0b0a", grey: "#2b2d31", light: "#efe9df" };
+const THEME_BAR = { dark: "#0c0b0a", grey: "#2b2d31", light: "#d2c9b9" };
 const themeNow = ["light", "grey"].find((t) => document.documentElement.classList.contains(t)) ?? "dark";
 for (const r of document.querySelectorAll('input[name="theme"]')) {
   r.checked = r.value === themeNow;

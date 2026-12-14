@@ -185,13 +185,13 @@ export const playedPostseason = (rows) => rows.filter((r) => r.done && r.unposte
 // second half), text (the header's league name; none = the default), light (accent in the
 // light theme: 4.5:1 as text on the paper, with white text on it), mark (the mark's first half, when it isn't `color`).
 export const DIVISIONS = [
-  { key: "explorer", name: "Explorer", season: 670, color: "#3cc6c6", dark: "#1f8585", text: "#9fe6e6", light: "#167373" },
-  { key: "voyager", name: "Voyager", season: 671, color: "#ef6b73", dark: "#a83a44", text: "#f7b3b8", light: "#b83941" },
-  { key: "challenger", name: "Challenger", season: 672, color: "#9bd34a", dark: "#5e8f22", text: "#c2e88e", light: "#467315" },
-  { key: "warrior", name: "Warrior", season: 673, color: "#ff9a3c", dark: "#c4671c", text: "#ffb870", light: "#9e5413" },
-  { key: "conqueror", name: "Conqueror", season: 674, color: "#5aa9e6", dark: "#2f78b5", text: "#8cc4f0", light: "#276ca4" },
-  { key: "ad2l", slug: "champion", name: "Champion", season: 675, color: "#e8b64c", dark: "#b98a2e", light: "#8a600e", mark: "var(--gold)" },
-  { key: "heroic", name: "Heroic/Aegis", season: 676, views: ["a", "b"], color: "#a58bff", dark: "#6a4fd6", text: "#b9a6ff", light: "#6d52cd" },
+  { key: "explorer", name: "Explorer", season: 670, color: "#3cc6c6", dark: "#1f8585", text: "#9fe6e6", light: "#115b5b" },
+  { key: "voyager", name: "Voyager", season: 671, color: "#ef6b73", dark: "#a83a44", text: "#f7b3b8", light: "#932d34" },
+  { key: "challenger", name: "Challenger", season: 672, color: "#9bd34a", dark: "#5e8f22", text: "#c2e88e", light: "#375b10" },
+  { key: "warrior", name: "Warrior", season: 673, color: "#ff9a3c", dark: "#c4671c", text: "#ffb870", light: "#7e420f" },
+  { key: "conqueror", name: "Conqueror", season: 674, color: "#5aa9e6", dark: "#2f78b5", text: "#8cc4f0", light: "#1f5582" },
+  { key: "ad2l", slug: "champion", name: "Champion", season: 675, color: "#e8b64c", dark: "#b98a2e", light: "#6d4c0b", mark: "var(--gold)" },
+  { key: "heroic", name: "Heroic/Aegis", season: 676, views: ["a", "b"], color: "#a58bff", dark: "#6a4fd6", text: "#b9a6ff", light: "#5741a3" },
 ];
 
 export const division = (key) => DIVISIONS.find((d) => d.key === key) ?? null;
