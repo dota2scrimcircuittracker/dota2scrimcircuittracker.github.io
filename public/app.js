@@ -678,8 +678,8 @@ export function route() {
     // The current mini has no Predict: old /predict links land on Teams.
     else if (src.key === NEXT_MINI.key && /^\/predict(\/|\?|$)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
     else if (h.startsWith(`${r}/draft`) && !h.startsWith(`${r}/drafter`)) { section = "heroes"; tm = true; page = () => renderHeroes(t); } // old Draft tab: now part of Heroes
-    // A past league is read-only: Predict, Upload, Schedule and Free agents send you back to Teams.
-    else if (src.past && /^\/(predict|upload|edit|schedule|free-agents)(\/|$)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
+    // A past league is read-only: Predict and Upload send you back to Teams.
+    else if (src.past && /^\/(predict|upload|edit)(\/|$)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
     else if (src.all && /^\/(predict|drafter|upload|edit)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
     // AD2L Wrapped (pages/wrapped.js): #/wrapped (above, as All) every review as cards, /wrapped/review one
     // league's awards, /wrapped/<player> one player's, /wrapped/team/<team id> one team's.
@@ -697,7 +697,7 @@ export function route() {
     else if (new RegExp(`^${r}/edit/[0-9a-f]{32}$`).test(h)) { section = "week"; page = async () => (await uploadPage()).renderEdit(h.slice(`${r}/edit/`.length), src.key); }
     else if (h.startsWith(`${r}/upload`)) { section = "upload"; page = async () => { const { endEdit, upload, checkDraft, renderUpload } = await uploadPage(); endEdit(); upload.league = src.key; await src.data().catch(() => null); await divUploaded(src.key); if (upload.draft) upload.check = checkDraft(upload.draft); return renderUpload(); }; }
     else if (h.startsWith(`${r}/search`)) { section = "search"; page = async () => (await searchPage()).renderSearch(src); }
-    // The same page in every division and All: it acts for whichever teams have you on their roster.
+    // The same page in every league: it acts for whichever teams have you on their roster.
     else if (h.startsWith(`${r}/schedule`)) { section = "schedule"; page = async () => (await import("./pages/schedule.js")).renderSchedule(src); }
     else if (h.startsWith(`${r}/free-agents`)) { section = "freeagents"; page = async () => (await import("./pages/free-agents.js")).renderFreeAgents(src); }
     else if (h.startsWith(`${r}/tools`)) { section = "tools"; page = () => renderTools(src); }
@@ -755,15 +755,15 @@ export function route() {
   navSrc = src;
   // League menu: each league opens on the tab you're on (Players stays Players). A team,
   // game or player page opens that tab's list, since it needn't exist in the other league.
-  // Teams lands on the other league's Teams. The scrims have no Drafter
-  // and past leagues no Schedule: their Teams instead.
+  // Teams lands on the other league's Teams. The scrims have no Drafter:
+  // their Teams instead.
   // A section whose path differs from its name (the Stream kit lives at /stream-kit).
   // A mini's Draft tab (section "auction") lives at /draft and only minis have it: other leagues open on Teams.
   const tab = section === "standings" ? "" : ({ streamkit: "stream-kit", auction: "draft", freeagents: "free-agents" })[section] ?? section;
   leagueMenu.querySelectorAll("a").forEach((a) => {
     const l = a.dataset.league;
     if (!SOURCES[l]) return;
-    a.href = `${SOURCES[l].root}/${(l === "scrim" && tab === "drafter") || (SOURCES[l].past && (tab === "schedule" || tab === "free-agents")) || (section === "auction" && !SOURCES[l].mini) ? "" : tab}`;
+    a.href = `${SOURCES[l].root}/${(l === "scrim" && tab === "drafter") || (section === "auction" && !SOURCES[l].mini) ? "" : tab}`;
   });
   divisionBar(src, h);
   timeBar(src, tm);

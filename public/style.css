@@ -5629,6 +5629,10 @@ dialog.pb-modal { width: min(1320px, 96vw); }
 .tool-card:hover, .tool-card:focus-visible { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 6%, transparent); text-decoration: none; }
 .tool-icon { grid-area: icon; color: var(--accent); padding-top: 2px; }
 .tool-name { grid-area: name; font: 600 13px/1.2 var(--mono); letter-spacing: .12em; text-transform: uppercase; }
+.tool-pick { cursor: default; }
+.tool-divs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.tool-divs a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border: 1px solid var(--seam-2); color: var(--bone); font: 600 12px/1 var(--mono); text-decoration: none; }
+.tool-divs a:hover, .tool-divs a:focus-visible { border-color: var(--accent); color: var(--accent); }
 .tool-sub { grid-area: sub; color: var(--dust); font-size: 14px; line-height: 1.4; }
 @media (max-width: 480px) { .tool-grid { grid-template-columns: 1fr; } }
 

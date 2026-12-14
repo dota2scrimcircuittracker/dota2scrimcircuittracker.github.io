@@ -1,21 +1,24 @@
 // Tools (#/<league>/tools): the Drafter, Upload, the scrim and player schedules, the Stream kit, the table builder and Feedback, the things you
 // use rather than read. The nav's Tools dropdown lists the same entries (app.js NAV_MENUS.tools).
-import { app, pageHead, esc } from "../core.js";
+import { app, pageHead, esc, ALL_DIVS, DIVISIONS, SOURCES } from "../core.js";
 import { SEASON } from "../lib/divisions.js";
 
-// Each: { id, name, sub, href } or, for Feedback, { action: "feedback" } instead of a page.
-// The Drafter is AD2L-only (one division at a time); All divisions has no Upload.
+// Each: { id, name, sub, href }, or { action: "feedback" } instead of a page, or { picks: [[label, href]] }
+// when the tool works on one S48 division and this league isn't one: its card has a link per division, and the
+// nav's dropdown (its href) opens this page to choose. Every league lists every tool, minis and past seasons too.
 export function toolList(src) {
+  const inDiv = (path) => (src.all || src.past ? { href: `${src.root}/tools`, picks: ALL_DIVS.map((k) => [DIVISIONS[k].short, `${SOURCES[k].root}/${path}`]) } : { href: `${src.root}/${path}` });
   return [
-    src.ad2l && !src.all && { id: "drafter", name: "Drafter", sub: "Draft against a team with the draft model's picks and bans.", href: `${src.root}/drafter` },
-    !src.all && !src.past && { id: "upload", name: "Upload", sub: src.ad2l ? "Add an unticketed game from its screenshots." : "Add a scrim from its screenshots.", href: `${src.root}/upload` },
-    // S48 rosters only, so no past league has them. One page, two tabs (pages/schedule.js).
-    src.ad2l && !src.past && { id: "scrims", name: "Scrim scheduler", sub: "Ask other teams for a scrim, or answer one. Works for new teams too.", href: `${src.root}/schedule?tab=scrims` },
-    src.ad2l && !src.past && { id: "players", name: "Player schedule", sub: "Set when you can play, and see when your team is free. Pick the players yourself if you're not on a roster yet.", href: `${src.root}/schedule?tab=players` },
-    src.ad2l && !src.past && { id: "freeagents", name: "Free agents", sub: "Players looking for a team and stacks looking for players, with last season's numbers.", href: `${src.root}/free-agents` },
-    // A past league links to its own review (pages/wrapped.js); this season's to the Wrapped page.
+    // The Drafter works on a past league (its own teams); All has too many teams for one draft.
+    { id: "drafter", name: "Drafter", sub: "Draft against a team with the draft model's picks and bans.", ...(src.past ? { href: `${src.root}/drafter` } : inDiv("drafter")) },
+    { id: "upload", name: "Upload", sub: `Add an unticketed ${src.all || src.past ? `${SEASON.name} game` : "game"} from its screenshots.`, ...inDiv("upload") },
+    // One page, two tabs (pages/schedule.js); it acts for your S48 or private team whatever league you're in.
+    { id: "scrims", name: "Scrim scheduler", sub: "Ask other teams for a scrim, or answer one. Works for new teams too.", href: `${src.root}/schedule?tab=scrims` },
+    { id: "players", name: "Player schedule", sub: "Set when you can play, and see when your team is free. Pick the players yourself if you're not on a roster yet.", href: `${src.root}/schedule?tab=players` },
+    { id: "freeagents", name: "Free agents", sub: "Players looking for a team and stacks looking for players, with last season's numbers.", href: `${src.root}/free-agents` },
+    // A past league also has its own review (pages/wrapped.js).
     src.past && { id: "wrapped", name: `${src.division} Wrapped`, sub: `${src.mini ? "The mini" : "The division"} in review: its awards, drafts and season averages.`, href: `${src.root}/wrapped/review` },
-    src.ad2l && !src.past && { id: "wrapped", name: `${SEASON.name} Wrapped`, sub: "The season in review: every division's awards and any player's own Wrapped. Opens when the season ends.", href: "#/wrapped" },
+    { id: "wrapped", name: `${SEASON.name} Wrapped`, sub: "The season in review: every division's awards and any player's own Wrapped. Opens when the season ends.", href: "#/wrapped" },
     { id: "stream", name: "Stream kit", sub: "Any teams' or players' cards for OBS: animated, transparent, ready to import.", href: `${src.root}/stream-kit` },
     { id: "table", name: "Table builder", sub: "Any stat, any filter, as one sortable table, or as a Wrapped card.", href: `${src.root}/search?table=team` },
     { id: "feedback", name: "Feedback", sub: "Mark up any page and say what you'd change.", action: "feedback" },
@@ -41,6 +44,7 @@ const icon = (id) => `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidde
 export function renderTools(src) {
   const card = (t) => {
     const body = `<span class="tool-icon">${icon(t.id)}</span><span class="tool-name">${esc(t.name)}</span><span class="tool-sub">${esc(t.sub)}</span>`;
+    if (t.picks) return `<div class="tool-card tool-pick">${body}<span class="tool-divs" role="group" aria-label="${esc(t.name)}: pick a division">${t.picks.map(([label, href]) => `<a href="${href}">${esc(label)}</a>`).join("")}</span></div>`;
     return t.action ? `<button type="button" class="tool-card" data-action="${t.action}">${body}</button>` : `<a class="tool-card" href="${t.href}">${body}</a>`;
   };
   app.innerHTML = `${pageHead(src.kicker, "Tools")}

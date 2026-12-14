@@ -52,7 +52,7 @@ and change it: [maintaining.md](maintaining.md).
   in its own division.
 - **Past minis** (`/spring24/`, `/winter25/`, `/summer25/`, `/spring26/`; the "AD2L Minis" group
   of the league menu and home page, newest first) — the short draft tournaments between seasons, read-only.
-  Teams, **Draft**, Content and Meta only (Predict, Upload, Tools and the like open Teams). `/<mini>/wrapped`
+  Teams, **Draft**, Content and Meta only (Predict and Upload open Teams), plus Tools. `/<mini>/wrapped`
   is the mini's awards (its own format, `lib/finish.js` miniMatches and miniResults: Bo1 groups of 4, top two into single elimination; Game of the mini in place of Series of the season; no Biggest upset or overachiever, as the model can't call minis; player awards need 4 games, not 8; player and team Wrappeds at `/<mini>/wrapped/<player>` and `/wrapped/team/<id>`, that league only, no pins or posts).
   **Draft** (`/<mini>/draft`, `pages/auction.js`, numbers from `lib/auction.js`): the player auction
   read against the mini. Headline tiles (spent of the budgets, players and $0 buys, bids and all-ins,
@@ -255,13 +255,15 @@ and change it: [maintaining.md](maintaining.md).
   recomputed over just those weeks; a short pick lowers the 3-game floor to the weeks picked).
 - **Nav dropdowns** — hovering a nav tab (or Arrow Down on it) opens a short list: Teams lists
   the team names, Content the weeks, Predict (AD2L) its page's own tabs (from `public/lib/pagetabs.js`),
-  **Meta** the Players and Heroes tabs grouped under each name, and **Tools** the Drafter (AD2L
-  divisions), Upload (not on All divisions), the table builder and Feedback.
+  **Meta** the Players and Heroes tabs grouped under each name, and **Tools** every
+  tool on the Tools page.
 - **Meta** — the Players and Heroes pages under one nav tab. Each page's title is a switch,
   "Players  Heroes", the other page a link. The Meta link opens Players.
-- **Tools** (`/<league>/tools`, `public/pages/tools.js`) — one card per tool: Drafter, Upload,
-  Scrim scheduler and Player schedule (S48 divisions and All),
-  Table builder, Feedback (turns on feedback mode). The table builder's top-bar button is gone;
+- **Tools** (`/<league>/tools`, `public/pages/tools.js`) — one card per tool, the same set in
+  every league, minis and past seasons too: Drafter, Upload, Scrim scheduler, Player schedule, Free agents,
+  Wrapped (a past league lists its own as well), Stream kit, Table builder, Feedback (turns on feedback mode).
+  Upload works on one S48 division, so on All, minis and past seasons its card has a link per division; the
+  Drafter's does on All. The table builder's top-bar button is gone;
   the Drafter, Upload and table-builder pages light up Tools in the nav.
 - **Phone nav** — Teams, Content, Meta and Predict, then **More ▾** (Tools, Gallery),
   on one line with no sideways scroll. More opens on a tap. The league name drops the season and
@@ -842,9 +844,9 @@ shrunk-resolution problem above, not a finding problem.
   days after. Odds come from a rating per team fitted to every scrim result, pulled toward even. A Bo3
   card also shows the model's score and each score's chance (picks are still just the winner).
 
-## Scrim scheduler (`#/<division or all>/schedule`, under Tools)
+## Scrim scheduler (`#/<league>/schedule`, under Tools)
 
-The same page in every S48 division and All; past seasons and minis don't have it.
+The same page in every league, minis and past seasons too.
 
 Teams find scrims here (`pages/schedule.js`, logic in `lib/scheduler.js`). Anyone signed in with
 Steam acts for the AD2L team whose roster has them (a pick list when they're on more than one;
