@@ -3056,6 +3056,8 @@ button.ga-go:hover:not(:disabled) { background: var(--accent); color: var(--on-a
   #app { transition: padding-left .22s cubic-bezier(.2, .8, .2, 1); }
   #app:has(> .side.open) { padding-left: calc(var(--side-w, 240px) + clamp(16px, 4vw, 48px)); }
   #app:has(> .side.still) { transition: none; }
+  /* The footer moves over too: it's on screen whenever the page fits the window. */
+  #app:has(> .side.open) ~ .foot { padding-left: calc(var(--side-w, 240px) + clamp(16px, 4vw, 48px)); }
 }
 /* Page tabs, stacked, styled like the tabs they came from: mono caps, the open one bright with
    the league-colour underline. */
@@ -3714,6 +3716,17 @@ a.shop-join:hover, .foot a.shop-join:hover { color: #1a1406; background: #ffd879
 .foot-links { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .foot-data { flex: 1 1 320px; text-transform: none; letter-spacing: .02em; }
 .foot-data a { text-decoration: underline; text-underline-offset: 3px; }
+/* Fit the window: less empty space round the page, so the footer sits higher, and a page that still
+   runs just past the window scales what's under its title by --page-fit (lib/fit-page.js). */
+@media (min-width: 1001px) {
+  main { padding-top: 24px; padding-bottom: 16px; }
+  .pp-head { margin-bottom: 14px; }
+  .foot { padding-block: 10px; }
+  #app.fit:not(:has([data-page-fit])) > :not(.page-head, .side, .pbg-layer, .hub-bg) { zoom: var(--page-fit); }
+  #app.fit-inset:not(:has([data-page-fit])) > :not(.page-head, .side, .pbg-layer, .hub-bg) { width: calc(100% * var(--page-fit)); margin-inline: auto; }
+  /* Cards fill their columns: the grid narrows with the scale, or they'd stay as tall. */
+  #app.fit [data-page-fit] { zoom: var(--page-fit); width: calc(100% * var(--page-fit)); margin-inline: auto; }
+}
 
 /* The Feedback button feedback.js adds to modal dialogs (they make the top-bar one unreachable). */
 button.fb-dialog-btn {

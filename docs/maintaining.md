@@ -75,6 +75,9 @@ the screenshot reader (and Tesseract) on the first upload; the guided tour and F
 the first page; the known player names for the review form on the upload page. A page loads its
 own division in full and every other division as a trimmed copy (below).
 
+A desktop page that runs up to 25% past the window shrinks to fit it, so the footer shows without scrolling
+  (`public/lib/fit-page.js`; its CSS is "Fit the window" in `style.css`). The card editor and recycling never shrink.
+
 ## Deploy
 
 Every push to `main` deploys to GitHub Pages (`.github/workflows/pages.yml`). It copies `public/`

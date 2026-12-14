@@ -16,6 +16,7 @@ import { watchPlusSlots } from "./lib/hero-levels.js";
 import { startCardMotion } from "./lib/card-motion.js";
 import { perfOn, setPerfMode, watchLag } from "./lib/perf-mode.js";
 import { reloadIfStale } from "./lib/stale-build.js";
+import { watchFit } from "./lib/fit-page.js";
 
 // Upload (and editing an upload) and Predictions load on first visit.
 // Stream card (parts/stream-card.js): hide the site from the first frame; the card opens once the profile loads.
@@ -959,6 +960,7 @@ countVisit();
 watchPlusSlots();
 // Card effects pause while scrolling and off screen (lib/card-motion.js).
 startCardMotion();
+watchFit(app, document.querySelector(".foot"));
 // Feedback mode (lib/feedback.js) and the guided tour (lib/tour.js) load after the first page
 // starts drawing, so they don't hold it up.
 // Feedback: the Feedback button in the top bar.

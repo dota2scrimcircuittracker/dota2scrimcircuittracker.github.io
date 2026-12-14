@@ -1268,7 +1268,7 @@ async function drawGallery(body,{viewer,signIn}) {
     body.innerHTML=`<div class="gallery-bar"><label>Sort <select data-gallery-sort><option value="newest">Newest</option><option value="rarity">Rarity (voted)</option><option value="votes">Most votes</option><option value="name">Player name</option></select></label>
       ${viewer!=null?`<label class="gallery-unrated"><input type="checkbox" data-gallery-unrated${unrated?' checked':''}> Not rated by me</label>`:'<button type="button" class="linkish" data-signin>Sign in with Steam to rate cards</button>'}
       <span class="gallery-count">${fresh?`<b class="gallery-fresh">${fresh} new</b> · `:''}${shown.length} card${shown.length===1?'':'s'}</span></div>
-      ${PAINT_FILTER}<div class="gallery-grid">${shown.map((c,i)=>`<figure data-gallery="${c.account}:${c.slot}" data-gallery-i="${i}"${isNew(c)?' class="gallery-new"':''}></figure>`).join('')||`<p>${unrated?"You've rated every card here.":'No custom cards yet.'}</p>`}</div>`;
+      ${PAINT_FILTER}<div class="gallery-grid" data-page-fit>${shown.map((c,i)=>`<figure data-gallery="${c.account}:${c.slot}" data-gallery-i="${i}"${isNew(c)?' class="gallery-new"':''}></figure>`).join('')||`<p>${unrated?"You've rated every card here.":'No custom cards yet.'}</p>`}</div>`;
     drawn=shown;
     body.querySelector('[data-gallery-sort]').value=sort;
     body.querySelector('[data-gallery-sort]').onchange=e=>{sort=e.target.value;page=0;try {localStorage.setItem('gallery-sort',sort);} catch {}draw();};

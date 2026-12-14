@@ -583,7 +583,9 @@ export function sortableTable(el, columns, rows, sortKey, { toolbar = false, dir
     while (over() && density < 2) { wrap().classList.remove(`d${density}`); density++; wrap().classList.add(`d${density}`); }
     if (!over()) return;
     // Pack the columns after the name into pages, using their widths at this density.
-    const widths = [...wrap().querySelectorAll("thead th")].map((th) => th.getBoundingClientRect().width);
+    // Rects are in screen px; clientWidth isn't when the page is scaled to fit (lib/fit-page.js).
+    const zoom = el.currentCSSZoom || 1;
+    const widths = [...wrap().querySelectorAll("thead th")].map((th) => th.getBoundingClientRect().width / zoom);
     const room = wrap().clientWidth - widths[0] - widths[1] - 2;
     const pack = (limit) => {
       const out = [];
@@ -884,7 +886,7 @@ export function sideBar(groups, now) {
   app.append(side);
   label();
   // As wide as its longest entry: the handle and the page's shift follow it.
-  const fit = () => { if (side.isConnected) app.style.setProperty("--side-w", `${Math.ceil(panel.getBoundingClientRect().width)}px`); };
+  const fit = () => { if (side.isConnected) document.documentElement.style.setProperty("--side-w", `${Math.ceil(panel.getBoundingClientRect().width)}px`); };
   fit();
   document.fonts?.ready.then(fit);
   // Docked open last time: open it again without sliding in.
