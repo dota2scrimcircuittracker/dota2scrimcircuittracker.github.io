@@ -1,5 +1,6 @@
 import { grantLogin, applyPackGrants, rollPack, recycleCards, openArcanaUpgrade, saveCardDesign, setCardPreferences, setCardName, setCardOrder, CARD_SLOTS, slotCount, cardAppearance, cardDesignState, setNickname, shownNickname, setProfileBackground, setWrappedPin } from '../../../public/lib/cosmetics-engine.js';
 import { designKey, castVote, tally, RATINGS, isPlainDesign } from '../../../public/lib/card-ratings.js';
+import { openingText } from '../../../public/lib/cup-notice.js';
 import { statsFor } from '../../../public/lib/card-bonus.js';
 import { PACK_CARDS_MAX, beforeLock, tiebreakOpen, WINTER } from '../../../public/lib/winter.js';
 import { assignSlots, selfDecides } from '../../../public/lib/player-cards.js';
@@ -349,10 +350,23 @@ export class CosmeticsVault {
   }
   async cupSettle(txn,now=this.now(),cup=this.cup) {
     await this.cupReopen(txn,cup);
+    await this.cupOpening(txn,now,cup);
     const out={},all=await this.cupEntries(txn,cup);
     await this.cupTies(txn,now,cup,all);
     for(const category of Object.keys(CATEGORIES))out[category]=await this.cupSettleCategory(txn,now,category,all.filter(e=>e.category===category),cup);
     return out;
+  }
+  // Entries are open: everyone with a collection hears about it, once a cup, the first time anything
+  // asks for the cup after the Worker that opens it is deployed.
+  async cupOpening(txn,now,cup) {
+    if(cup.format!=='groups'||now>=cup.votingAt)return;
+    const done=`cup:${cup.id}:opening-sent`;
+    if(await txn.get(done))return;
+    await txn.put(done,now);
+    const notice={kind:'cup',opens:cup.id,step:null,closesAt:cup.votingAt,from:ADMIN_ACCOUNT,fromName:'Fav',text:openingText(cup),at:now};
+    for(const [k,state] of await txn.list({prefix:'user:',limit:5000})) {
+      await txn.put(k,pushNotice({...state,notices:(state.notices??[]).filter(x=>x.kind!=='cup')},notice));cupTouched(txn,k);
+    }
   }
   // A closed round with a tie that Fav's vote can't break stays open 24 more hours, once, in both lanes
   // (lib/arcana-cup.js tieStep). Runs before anything settles; everyone signed in hears about it.

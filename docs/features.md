@@ -50,11 +50,11 @@ and change it: [maintaining.md](maintaining.md).
 - **All divisions** (`/all/`, under the picker and last in the league menu) — every division's
   files merged: Teams (one table with a Division column; Matches and Crosstable boxed per
   division, Heroic/Aegis per sub-division; no Race), Content, Players (one tier list, everyone
-  rated against the whole field) and Heroes. Read-only: no Predict or Upload, and a game opens
+  rated against the whole field) and Heroes. Read-only: no Predict, Upload asks which league, and a game opens
   in its own division.
 - **Past minis** (`/spring24/`, `/winter25/`, `/summer25/`, `/spring26/`; the "AD2L Minis" group
   of the league menu and home page, newest first) — the short draft tournaments between seasons, read-only.
-  Teams, **Draft**, Content and Meta only (Predict and Upload open Teams), plus Tools. `/<mini>/wrapped`
+  Teams, **Draft**, Content and Meta only (Predict opens Teams), plus Tools. `/<mini>/wrapped`
   is the mini's awards (its own format, `lib/finish.js` miniMatches and miniResults: Bo1 groups of 4, top two into single elimination; Game of the mini in place of Series of the season; no Biggest upset or overachiever, as the model can't call minis; player awards need 4 games, not 8; player and team Wrappeds at `/<mini>/wrapped/<player>` and `/wrapped/team/<id>`, that league only, no pins or posts).
   **Draft** (`/<mini>/draft`, `pages/auction.js`, numbers from `lib/auction.js`): the player auction
   read against the mini. Headline tiles (spent of the budgets, players and $0 buys, bids and all-ins,
@@ -264,8 +264,8 @@ and change it: [maintaining.md](maintaining.md).
 - **Tools** (`/<league>/tools`, `public/pages/tools.js`) — one card per tool, the same set in
   every league, minis and past seasons too: Drafter, Upload, Scrim scheduler, Player schedule, Team builder, Free agents,
   Wrapped (a past league lists its own as well), Stream kit, Table builder, Feedback (turns on feedback mode).
-  Upload works on one S48 division, so on All, minis and past seasons its card has a link per division; the
-  Drafter's does on All. The table builder's top-bar button is gone;
+  Upload works in every league; on All it asks which one. The Drafter's card has a link per division on All.
+  The home page has the same list (without Wrapped, which has its own row) under a folding **Tools** row. The table builder's top-bar button is gone;
   the Drafter, Upload and table-builder pages light up Tools in the nav.
 - **Phone nav** — Teams, Content, Meta and Predict, then **More ▾** (Tools, Gallery),
   on one line with no sideways scroll. More opens on a tap. The league name drops the season and
@@ -647,6 +647,10 @@ teams is detected and saved once.
   which missing game it is. They show as "Unticketed" and count on team, player, hero, weekly
   and tier pages; standings stay PlayOn's series scores. No draft, gold or ward data (those come
   from replays).
+- **Minis and past seasons** take uploads the same way. A past season's fills a game PlayOn scored that the
+  site doesn't have. A mini has no such list (its matches are made from the games found), so you pick the night
+  it was played; the Winter Mini also lists its matches with no game on the site. The game counts on that
+  night, and the mini's standings, bracket and Winter Fantasy don't change.
 - **Editing and deleting** — open the game. Whoever uploaded it (from the same browser) sees
   **Edit** and **Delete** straight away; anyone else opens **Edit or delete this scrim** and types
   the league password. Edit loads the game into the review form: fix names, heroes, stats, teams,
@@ -1043,8 +1047,8 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
 - **Arcana Cup** (`#/gallery/cup`, the third Gallery sub-tab): a card-design contest for player
   packs in the next mini, with two lanes in a sub-tab switcher: **Artistic** (craft and taste) and
   **Funny** (the best joke), each its own bracket so a meme card never beats a carefully made one.
-  **Arcana Cup 2** is for Season 49: entries close 9pm ET Sat Jan 2 2027, round 1 runs to 9pm ET Mon Jan 4, then a
-  round a day (28 cards, cup 1's biggest lane, would finish Sat Jan 9). Cup 1 (Oct-Nov 2026) was for the Winter
+  **Arcana Cup 2** is for Season 49: entries close midnight ET as 2027 starts (Fri Jan 1), round 1 runs to midnight ET Sun Jan 3, then a
+  round a day (28 cards, cup 1's biggest lane, would finish Fri Jan 8). Cup 1 (Oct-Nov 2026) was for the Winter
   Mini: its results stay linked in the info bubble ("Last cup"), its podium is still the Arcana cards in packs
   (`ARCANA_CUP_ID`), and the S48 review shows it.
   **Up to five cards at a time** (cup 2 on, `format: 'groups'`, `lib/cup-groups.js`): cards meet in groups of up to five,
@@ -1098,7 +1102,8 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   on) and never wins a prize. Each removal is a strike against its owner; at 3 they can't enter any
   more (withdrawing your own entry is not a strike). **Launch notice** (`lib/cup-notice.js`): until entries
   close, every visitor gets a one-time card on launch (after the tour invite, never over it) with the days
-  left and an "Enter the Cup" button; either button dismisses it for good (`cup-notice-<id>`). Rules `lib/arcana-cup.js` (dates in `CUP`,
+  left and an "Enter the Cup" button; either button dismisses it for good (`cup-notice-<id>`). Every player with a collection also gets one
+  notification when a cup opens (`cupOpening`, sent once: `cup:<id>:opening-sent`), which replaces that card. Rules `lib/arcana-cup.js` (dates in `CUP`,
   lanes in `CATEGORIES`), page `parts/arcana-cup.js`, data in the collection Worker
   (`cup:<id>:<lane>:*`, `cup:<id>:entry:*`, `cup:<id>:strikes:*`). Test cup on localhost:
   `?cupPractice=1#/gallery/cup` (`parts/arcana-cup-practice.js`) plays both lanes in the browser, entry phase to

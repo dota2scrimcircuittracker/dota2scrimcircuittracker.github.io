@@ -206,3 +206,23 @@ test('the page: lines join every seat filled from the same bracket, and a recap 
     assert.equal(roundRecap(rounds,rounds.length-1),null);assert.equal(roundRecap(buildBracket(seeds,{},cup),0),null);assert.equal(roundRecap(rounds,-1),null);
   }
 });
+
+test('vault: opening a cup tells every player once, and not after voting starts',async()=>{
+  const {CosmeticsVault}=await import('../workers/steam-auth/src/cosmetics.js');
+  const build=at=>{
+    const rows=new Map(),storage={get:async k=>structuredClone(rows.get(k)),put:async(k,v)=>rows.set(k,structuredClone(v)),delete:async k=>rows.delete(k),list:async({prefix})=>new Map([...rows].filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k,structuredClone(v)]))};storage.transaction=fn=>fn(storage);
+    rows.set('user:801',{coins:5,notices:[{kind:'cup',text:'old round',at:1},{kind:'reply',text:'hi',at:2}]});rows.set('user:802',{coins:7});
+    const vault=new CosmeticsVault({storage});vault.cupConfig={...cup,id:2,name:'Arcana Cup 2',packs:'Season 49'};vault.clock=()=>at;
+    return {rows,ask:()=>vault.fetch(new Request('https://vault/cup'))};
+  };
+  const {rows,ask}=build(500);
+  await ask();
+  const told=rows.get('user:801').notices;
+  assert.deepEqual(told.map(x=>x.kind),['reply','cup']);assert.equal(rows.get('user:801').coins,5);
+  assert.deepEqual([told[1].opens,told[1].closesAt],[2,1000]);assert.match(told[1].text,/^Arcana Cup 2 is open\. Enter up to 3/);
+  assert.equal(rows.get('user:802').notices.length,1);
+  rows.set('user:802',{coins:7,notices:[]});await ask();
+  assert.equal(rows.get('user:802').notices.length,0);
+  const late=build(1000);await late.ask();
+  assert.equal(late.rows.get('user:802').notices,undefined);
+});

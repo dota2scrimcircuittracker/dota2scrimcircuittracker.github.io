@@ -20,5 +20,5 @@ test("cup notice counts whole days left", () => {
 });
 
 test("the close is shown in Eastern time", () => {
-  assert.match(closesText({ votingAt: Date.UTC(2027, 0, 3, 2) }), /^Sat, Jan 2,? (at )?9\sPM ET$/);
+  assert.match(closesText({ votingAt: Date.UTC(2027, 0, 1, 5) }), /^Fri, Jan 1,? (at )?12\sAM ET$/);
 });

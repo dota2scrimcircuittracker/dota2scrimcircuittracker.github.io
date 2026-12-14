@@ -947,5 +947,6 @@ html.light .profile-collection :is(.card-rating-pick,.card-arcana-from,.ach-summ
 html.light .profile-collection .card-rating-bar{background:var(--seam-2)}
 html.light .ach-note{color:var(--jade)}html.light .achievements h3{color:var(--gold)}html.light .ach-odds{color:var(--dust)}
 html.light :is(.ach,.ach-summary li,.name-editor,.pbg-open,.gift-notice){--bone:#efe7da;--dust:#b5aabb;--dim:#a99fad;--gold:#e8b64c;--accent:#eac47e;--jade:#5fd39b;--ember:#ff8a6e;--seam:#3a3144;--seam-2:#504653;color:#ece7df;color-scheme:dark}
+html.light .gift-notice{--stone-2:#2c2535}
 /* The arcana shimmer is pastel: deeper stops on paper. */
 html.light :is(.collection-page,.profile-collection) .cup-arcana:not(:is(.feed-post,.ach,.dex-item,.ft-card,button) *){background-image:linear-gradient(90deg,#961873,#714a00,#095d46,#354ba3,#961873)}

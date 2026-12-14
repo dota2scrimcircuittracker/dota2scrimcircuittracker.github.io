@@ -1,5 +1,7 @@
 // Arcana Cup launch notice: once per visitor, until entries close, a small card asks them to
 // design a card and enter it. Dismissed (either button) it never shows again for this cup.
+// Players with a collection also get it in their notifications (the Worker's cupOpening), which
+// puts this card away.
 import { CUP } from "./arcana-cup.js";
 
 const SEEN_KEY = `cup-notice-${CUP.id}`;
@@ -14,7 +16,10 @@ export function timeLeft(now, cup = CUP) {
   return days >= 2 ? `${days} days left` : "Last day";
 }
 
-// When entries close, in the league's time zone: "Sat, Jan 2, 9 PM ET".
+// The notification every player with a collection gets once, when a cup opens for entries.
+export const openingText = (cup = CUP) => `${cup.name} is open. Enter up to ${cup.maxEntries} of your cards by ${closesText(cup)}, when voting starts. The top 3 in each lane become Arcana player cards for ${cup.packs}.`;
+
+// When entries close, in the league's time zone: "Fri, Jan 1, 12 AM ET".
 export const closesText = (cup = CUP) => `${new Date(cup.votingAt).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric" })} ET`;
 
 function seen() { try { return !!localStorage.getItem(SEEN_KEY); } catch { return false; } }
@@ -22,6 +27,7 @@ function markSeen() { try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* no
 
 let card = null;
 function close() { markSeen(); card?.remove(); card = null; }
+export const dropCupNotice = (id) => { if (id === CUP.id) close(); };
 
 function show(go) {
   if (card || !shouldShowCupNotice(Date.now(), seen())) return;
