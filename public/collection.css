@@ -686,13 +686,6 @@ html:has(dialog.collection-dialog[open]){overflow:hidden}.collection-dialog{over
 .arcana-card-pic .arcana-seal i{width:40px}
 @media (prefers-reduced-motion:reduce){.arcana-card-pic::after{animation:none}}
 
-/* Claude's cards (lib/claude-cards.js, ?claudeCards=1 on loopback). */
-.claude-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:28px 22px;margin:18px 0 40px}
-.claude-card{margin:0;display:grid;gap:10px;justify-items:center}
-.claude-card .ft-card{width:min(260px,100%)}
-.claude-card figcaption{display:grid;gap:3px;max-width:260px;text-align:center}
-.claude-card figcaption strong{font-size:.95rem}
-.claude-card figcaption span{font-size:.78rem;color:var(--muted,#9aa3b2);line-height:1.4}
 /* Winter pack cards on a profile (parts/pack-cards.js): the owner's one line above the cards, and the
    Manage pack cards dialog (style.css dialog.tier-modal) with a compact row per card. */
 .pc-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin:0 0 10px;font-size:12px;color:#bfb7c4}.pc-line p{margin:0}

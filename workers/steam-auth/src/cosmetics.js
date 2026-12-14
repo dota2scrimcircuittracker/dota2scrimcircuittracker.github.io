@@ -8,7 +8,6 @@ import { itemByKey } from '../../../public/lib/cosmetics-catalog.js';
 import { isAdmin, ADMIN_ACCOUNT, giftPacks, clearGifts, sendPack } from '../../../public/lib/pack-gifts.js';
 import { claimAchievement, fantasyFacts } from '../../../public/lib/achievements.js';
 import { checkImages } from './image-check.js';
-import { CLAUDE_ACCOUNT, CLAUDE_ACTIONS } from '../../../public/lib/claude-account.js';
 import { isRemovedAccount } from '../../../public/lib/removed-accounts.js';
 import { refillPlayerPacks, spendPlayerPack, openPlayerPack, applyPlayerPackGrants } from '../../../public/lib/player-packs.js';
 import { makeBuild, fantasyCards, PLAYER_BUILDS_OPEN } from '../../../public/lib/player-collection.js';
@@ -965,19 +964,13 @@ export class CosmeticsVault {
           if(await txn.get('feed-pin')===post)await txn.delete('feed-pin');
           result={state:saved,removed:post};
         }
-        // The Claude account clears itself out of the Feed: its posts and pulls (with their images,
-        // reactions and comments), its comments, its reactions on posts and comments, its poll votes.
-        else if(body.action==='feed-purge') {
-          if(String(account)!==CLAUDE_ACCOUNT)throw new Error('Only the Claude account can do that.');
-          result={state:{...saved,lastPosts:(saved.lastPosts??[]).map(()=>null)},removed:await purgeFeed(txn,CLAUDE_ACCOUNT)};
-        }
         // Fav removes a player from the site (lib/removed-accounts.js): everything purgeAccount
         // deletes. The Worker also clears their scout entry and refuses their sign-ins.
         else if(body.action==='account-purge') {
           if(!isAdmin(account))throw new Error('Only Fav can remove players.');
           const target=String(body.target??'');
           if(!/^\d{1,10}$/.test(target))throw new Error('Choose a player.');
-          if(target===account||target===CLAUDE_ACCOUNT)throw new Error("That account can't be removed.");
+          if(target===account)throw new Error("That account can't be removed.");
           result={state:forgetPlayer(saved,target),target,removed:await purgeAccount(txn,target,this.now(),account)};
         }
         // Fav pins one post to the top of the Feed, or unpins it (body.pinned false).
@@ -1258,8 +1251,7 @@ export class CosmeticsVault {
         const openedAt=Date.now();
         // Feed receipts keep only the post: its comments can be long and are read fresh anyway.
         await txn.put(receipt,{action:body.action,result:['react','comment','comment-delete','comment-react','poll-vote'].includes(body.action)?{post:result.post}:body.action==='post'?{post:result.post.id}:body.action==='post-delete'?{post:result.removed}:result,...(body.action==='open'?{openedAt,packType:saved.packs[body.packIndex]}:{})});
-        // The Claude account's pulls never go in the Feed.
-        const pull=body.action==='open'&&String(account)!==CLAUDE_ACCOUNT&&autoPullRow(saved,account,openedAt,saved.packs[body.packIndex],result);
+        const pull=body.action==='open'&&autoPullRow(saved,account,openedAt,saved.packs[body.packIndex],result);
         // A pack opened soon after the player's last pull post joins that post (lib/feed.js mergePull).
         if(pull){
           const recent=[...(await txn.list({prefix:'pull:',reverse:true,limit:100}))].find(([,v])=>String(v.account)===String(account));
@@ -1345,24 +1337,17 @@ export async function cosmeticsRequest(req,env,allowedOrigins) {
   // Feed posts carry images, so they go to their own path with a larger size limit.
   const limit=url.pathname==='/cosmetics/post'?Math.ceil(MAX_IMAGES*MAX_IMAGE_BYTES*4/3)+16000:12000;
   if(req.method!=='POST' || !['/cosmetics','/cosmetics/post'].includes(url.pathname)) return respond(json({error:'Not found.'},404));
-  // The Claude account (lib/claude-account.js) signs in with its bot key instead of Steam. Off
-  // until the CLAUDE_BOT_TOKEN secret is set; a wrong key is refused, never tried as a Steam token.
-  const botKey=/^Bot (.+)$/.exec(req.headers.get('authorization')??'')?.[1];
-  if(botKey!=null&&!(env.CLAUDE_BOT_TOKEN&&await sameSecret(botKey,String(env.CLAUDE_BOT_TOKEN).trim()))) return respond(json({error:'Unknown bot key.'},401));
-  if(botKey==null&&!env.FIREBASE_WEB_API_KEY) return respond(json({error:'Collection authentication is not configured yet.'},503));
+  if(!env.FIREBASE_WEB_API_KEY) return respond(json({error:'Collection authentication is not configured yet.'},503));
   const token=/^Bearer (.+)$/.exec(req.headers.get('authorization')??'')?.[1];
-  if(botKey==null&&!token) return respond(json({error:'Sign in with Steam first.'},401));
+  if(!token) return respond(json({error:'Sign in with Steam first.'},401));
   try {
-    let account=CLAUDE_ACCOUNT;
-    if(botKey==null) {
-      // The site's Firebase web key requires an allowed HTTP referrer. Use only the
-      // origin validated above; the Firebase ID token still verifies account identity.
-      const verification=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_WEB_API_KEY)}`,{method:'POST',headers:{'Content-Type':'application/json','Referer':`${origin??allowedOrigins[0]}/`},body:JSON.stringify({idToken:token})});
-      const data=await verification.json(), user=data.users?.[0];
-      if(!verification.ok && !['INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_DISABLED','USER_NOT_FOUND'].includes(data.error?.message)) return respond(json({error:'Collection authentication is temporarily unavailable. Please try again.'},503));
-      account=/^steam:(\d{1,10})$/.exec(user?.localId??'')?.[1];
-      if(!verification.ok || !account || user.disabled) return respond(json({error:'Your Steam session expired. Sign in again.'},401));
-    }
+    // The site's Firebase web key requires an allowed HTTP referrer. Use only the
+    // origin validated above; the Firebase ID token still verifies account identity.
+    const verification=await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(env.FIREBASE_WEB_API_KEY)}`,{method:'POST',headers:{'Content-Type':'application/json','Referer':`${origin??allowedOrigins[0]}/`},body:JSON.stringify({idToken:token})});
+    const data=await verification.json(), user=data.users?.[0];
+    if(!verification.ok && !['INVALID_ID_TOKEN','TOKEN_EXPIRED','USER_DISABLED','USER_NOT_FOUND'].includes(data.error?.message)) return respond(json({error:'Collection authentication is temporarily unavailable. Please try again.'},503));
+    const account=/^steam:(\d{1,10})$/.exec(user?.localId??'')?.[1];
+    if(!verification.ok || !account || user.disabled) return respond(json({error:'Your Steam session expired. Sign in again.'},401));
     if(isRemovedAccount(account)) return respond(json({error:'This account has been removed from the site.'},403));
     if(Number(req.headers.get('content-length')??0)>limit) return respond(json({error:'Request too large.'},413));
     const body=await req.text();if(body.length>limit) return respond(json({error:'Request too large.'},413));
@@ -1370,7 +1355,6 @@ export async function cosmeticsRequest(req,env,allowedOrigins) {
     // Anything carrying a picture (a post, or a comment with an image) must come through
     // /cosmetics/post, so it can't reach the vault from /cosmetics without being checked.
     let parsed;try {parsed=JSON.parse(body);} catch {parsed=null;}
-    if(botKey!=null&&!CLAUDE_ACTIONS.has(parsed?.action)) return respond(json({error:"The Claude account can't do that."},403));
     const hasImages=parsed?.action==='post'||(parsed?.action==='comment'&&parsed.image!=null);
     if(hasImages && url.pathname!=='/cosmetics/post') return respond(json({error:'Invalid request.'},400));
     if(parsed?.action==='stripe-checkout') return respond(await stripeCheckout(parsed,account,env,origin??allowedOrigins[0]));

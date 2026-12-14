@@ -21,7 +21,6 @@ import { dotaEmoticonSrc, dotaEmoticonLabel, emoticonParts, emoticonCompletion, 
 import { isAdmin } from '../lib/pack-gifts.js';
 import { createPlayerCards, PAINT_FILTER, wirePlayerCards, fitDesignCards } from './player-card.js';
 import { steamName } from './me.js';
-import { isClaude } from '../lib/claude-account.js';
 import { mentionParts, mentionDirectory } from '../lib/mentions.js';
 import { wireMentions, mentionsOf, forgetMentions } from './feed-mentions.js';
 import { strangerNames, knownNames } from '../lib/scout.js';
@@ -96,8 +95,7 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
   // Players on no roster go by their Steam name (lib/scout.js): the ones the Worker knows now, the rest
   // once they're in (lateNames).
   const nameOf = (a) => commonName(a) ?? readableName(nicknames[a]) ?? roster.get(String(a))?.name ?? strangers.get(String(a)) ?? steamName(Number(a)) ?? `Player ${a}`;
-  // The Claude account (lib/claude-account.js) is marked as an AI wherever it's named.
-  const who = (a) => `<a href="${SOURCES[roster.get(String(a))?.league]?.root ?? '#/all'}/player/${a}">${esc(nameOf(a))}</a>${isClaude(a) ? ' <span class="ai-tag" title="An AI account run by Fav">AI</span>' : ''}`;
+  const who = (a) => `<a href="${SOURCES[roster.get(String(a))?.league]?.root ?? '#/all'}/player/${a}">${esc(nameOf(a))}</a>`;
   const when = (at) => `<time datetime="${new Date(at).toISOString()}" title="${new Date(at).toLocaleString()}">${ago(at)}</time>`;
   const posts = new Map();
   // A post's header buttons: Delete (yours, or any for Fav), Follow, Block, and Ban for Fav.

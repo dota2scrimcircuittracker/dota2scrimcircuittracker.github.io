@@ -4,7 +4,6 @@
 // with their Steam name and avatar, at most every SCOUT_GAP. Everyone else reads the saved copy.
 import { steamIdToken } from "./store.js";
 import { scoutReport } from "./scout-report.js";
-import { isClaude } from "./claude-account.js";
 
 export const SCOUT_API = "https://steam-auth.ad2lstats.workers.dev/scout";
 const OPENDOTA = "https://api.opendota.com/api";
@@ -69,7 +68,7 @@ export async function steamNames(accounts) {
   let kept = {};
   try { kept = JSON.parse(localStorage.getItem(NAMES_KEY)) ?? {}; } catch { /* storage blocked */ }
   const fresh = (a) => kept[a] && Date.now() - kept[a].at < 864e5;
-  const missing = [...new Set(accounts.map(String))].filter((a) => /^\d+$/.test(a) && !isClaude(a) && !fresh(a)).slice(0, 20); // the Claude account isn't a Steam one
+  const missing = [...new Set(accounts.map(String))].filter((a) => /^\d+$/.test(a) && !fresh(a)).slice(0, 20);
   await Promise.all(missing.map(async (a) => { const p = await openDota(`/players/${a}`); if (p) kept[a] = { name: p.profile?.personaname ?? null, at: Date.now() }; }));
   if (missing.length) try { localStorage.setItem(NAMES_KEY, JSON.stringify(kept)); } catch { /* not kept */ }
   return new Map(accounts.map(String).filter((a) => kept[a]?.name).map((a) => [a, kept[a].name]));

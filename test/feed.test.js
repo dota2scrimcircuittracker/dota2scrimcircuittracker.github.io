@@ -528,9 +528,3 @@ test('dropCommenter removes one account from a post\'s comments and comment reac
   assert.deepEqual(dropCommenter(null,'4000000001'),[]);
   assert.deepEqual(dropCommenter([{id:'x',account:'101',at:1,text:'hi'}],'4000000001'),[{id:'x',account:'101',at:1,text:'hi'}]);
 });
-
-test('the Claude account can no longer post, comment, react or vote',async()=>{
-  const {CLAUDE_ACTIONS}=await import('../public/lib/claude-account.js');
-  for(const a of ['post','post-delete','react','comment','comment-delete','comment-react','poll-vote'])assert.ok(!CLAUDE_ACTIONS.has(a),a);
-  assert.ok(CLAUDE_ACTIONS.has('open')&&CLAUDE_ACTIONS.has('equip')&&CLAUDE_ACTIONS.has('feed-purge'));
-});

@@ -99,10 +99,10 @@ test('owned screens work as card art; hero screens only on their hero', () => {
   assert.ok(!cardArtOptions(1).some(o=>o.id===any.id));
 });
 
-test('an account grant goes to that account only: the Claude account starts with ten common packs',async()=>{
+test('an account grant goes to that account only: a rate-100 player gets their legendary pack',async()=>{
   const {applyPackGrants,grantLogin}=await import('../public/lib/cosmetics-engine.js');
-  const start=grantLogin(null),claude=applyPackGrants(start,1,'4000000001'),player=applyPackGrants(start,1,'101');
-  assert.equal(claude.packs.filter(p=>p==='common').length-player.packs.filter(p=>p==='common').length,10);
-  assert.ok(claude.grants.includes('claude-start-2026-11'));assert.ok(!player.grants.includes('claude-start-2026-11'));
-  assert.deepEqual(applyPackGrants(claude,2,'4000000001'),claude);
+  const start=grantLogin(null),owed=applyPackGrants(start,1,'173365627'),player=applyPackGrants(start,1,'101');
+  assert.equal(owed.packs.filter(p=>p==='legendary').length-player.packs.filter(p=>p==='legendary').length,1);
+  assert.ok(owed.grants.includes('rate-100-legendary-2026-12'));assert.ok(!player.grants.includes('rate-100-legendary-2026-12'));
+  assert.deepEqual(applyPackGrants(owed,2,'173365627'),owed);
 });
