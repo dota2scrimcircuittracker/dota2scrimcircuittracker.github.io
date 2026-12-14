@@ -74,6 +74,35 @@ export function openGames(d, uploads = [], until = Infinity, except = null) {
   return out.sort((a, b) => (b.series.time ?? 0) - (a.series.time ?? 0));
 }
 
+// A mini has no list of series with games missing (its series are made from the games found), so an
+// upload there says which night the two teams met. The rules need an int series_id: the series the
+// pair already has that night, else one made from the night and the two teams (16 digits, above every
+// PlayOn, OpenDota and group match id).
+// The league night a time (unix seconds) belongs to, "Y-M-D" US Eastern: nights run 4 AM to 4 AM.
+export const nightOf = (t) => new Date((t - 8 * 3600) * 1000).toISOString().slice(0, 10);
+export function miniSeriesId(d, night, a, b) {
+  const own = d.series.find((s) => s.time && nightOf(s.time) === night && [s.home, s.away].includes(a) && [s.home, s.away].includes(b));
+  return own?.id ?? Number(night.replace(/-/g, "")) * 1e8 + Math.min(a, b) * 1e4 + Math.max(a, b);
+}
+// When a past league's upload was played (unix seconds): its series' time, else the night in a mini's
+// series id (one from miniSeriesId, or a group or playoff match's, lib/mini-schedule.js matchId), 9 PM
+// US Eastern. Null when neither says.
+export function playedTime(d, id) {
+  const s = d.series.find((x) => x.id === id);
+  if (s?.time) return s.time;
+  const day = id >= 2e15 ? Math.floor(id / 1e8) : id >= 2e9 && id < 2.1e9 ? Math.floor(id / 100) : null;
+  if (day == null) return null;
+  const at = Date.UTC(Math.floor(day / 1e4), (Math.floor(day / 100) % 100) - 1, (day % 100) + 1, 2);
+  return Number.isFinite(at) ? at / 1000 : null;
+}
+// The current mini's matches that have been played (or are due) with no game on the site, newest first.
+// `ctx`: parts/mini-schedule.js miniGroupStage's result. A decided one may be a forfeit.
+export function miniOpenMatches(ctx, uploads = [], now = Date.now() / 1000) {
+  return [...(ctx?.stage?.series ?? []), ...(ctx?.playoffs?.series ?? [])]
+    .filter((s) => s.home != null && s.away != null && s.game == null && s.time <= now && !uploads.some((u) => u.series_id === s.id))
+    .sort((a, b) => b.time - a.time);
+}
+
 // Do the draft's two team names match this series' two teams (either way round)?
 export function sameTeams(d, s, a, b) {
   const ids = [teamByName(d, a)?.id, teamByName(d, b)?.id];

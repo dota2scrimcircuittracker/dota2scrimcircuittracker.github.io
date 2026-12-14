@@ -162,6 +162,7 @@ read it. A new division or season:
 3. Redraw the preview cards: `python scripts/gen/gen-og-images.py`.
 4. Add the division to the Firestore rules by hand (`knownColl()` regex and the two league
    lists; see "Firestore rules"). `test/divisions.test.js` fails until the repo copy has it.
+   A new mini or past season needs its `knownColl()` name too, for uploads (`test/unticketed.test.js`).
 5. A new patch for vision: add its map dump to `VISION_MAPS` (`public/lib/vision.js`, keyed by
    OpenDota patch id); until then its games get no vision numbers.
 6. Season phase (`SEASON` in the same file): a new season starts `phase: "regular"`,

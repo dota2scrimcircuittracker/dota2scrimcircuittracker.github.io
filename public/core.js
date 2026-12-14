@@ -10,7 +10,7 @@ import { goldCurves, teamObjectives, teamTimeline, BIG_LEAD } from "./lib/timeli
 import { lineChart, leadChart } from "./lib/charts.js";
 import { wardMapHtml } from "./lib/wardmap.js";
 import { teamLogoHtml } from "./lib/team-logos.js";
-import { aliasOf, openGames, asAd2l } from "./lib/unticketed.js";
+import { aliasOf, openGames, asAd2l, playedTime } from "./lib/unticketed.js";
 import { listMatches } from "./lib/store.js";
 import { info } from "./lib/glossary.js";
 import { ordinal, RANK_STATS, RANK_GROUPS } from "./lib/ranks.js";
@@ -217,7 +217,7 @@ export const DIVISIONS = Object.fromEntries(DIVISION_LIST.map((d) => [d.key,
   { name: fullName(d), short: d.name, file: `data/${d.key}.json`, ...(d.slug && { slug: d.slug }), ...(d.views && { views: d.views }) }]));
 // Past minis (lib/minis.js) and past seasons' divisions (lib/seasons-past.js): loaded like a
 // division, but kept out of DIVISIONS so nothing that walks every division (All Divisions, search,
-// Fantasy, Wrapped, tiers) picks them up. Read-only: no uploads, predictions or Fantasy.
+// Fantasy, Wrapped, tiers) picks them up. No predictions or Fantasy; unticketed games can be uploaded.
 export const PAST = Object.fromEntries([
   ...MINIS.map((m) => [m.key, { name: m.name, short: m.name, file: `data/${m.key}.json`, past: true, mini: true }]),
   ...PAST_SEASONS.map((s) => [s.key, { name: s.name, short: s.name, file: `data/${s.key}.json`, past: true }]),
@@ -334,11 +334,16 @@ function inDivision(d, div) {
   };
 }
 
+// An upload as one of the league's games. A past league's counts on the night it was played, not the
+// day someone uploaded it (kept as uploadedAt).
+export function uploadedGame(src, u, d) {
+  const g = withDerived(asAd2l(u, d)), t = src.past ? playedTime(d, u.series_id) : null;
+  return t == null ? g : { ...g, uploadedAt: g.createdAt, createdAt: new Date(t * 1000) };
+}
 async function divGames(src) {
   const d = await src.data();
-  if (src.past) return d.games; // past minis: no uploads
   const ids = src.view ? new Set(d.teams.map((t) => t.id)) : null;
-  const up = (await divUploaded(src.key)).filter((u) => !u.private).map((u) => withDerived(asAd2l(u, d)))
+  const up = (await divUploaded(src.key)).filter((u) => !u.private).map((u) => uploadedGame(src, u, d))
     .filter((g) => !isRemake(g) && (!ids || (ids.has(g.team_a_id) && ids.has(g.team_b_id))));
   return up.length ? [...d.games, ...up].sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0)) : d.games;
 }
@@ -359,7 +364,7 @@ export const SOURCES = {
 // (#/<slug>, else #/<key>), `data`/`cache` give that division's file.
 export const bySlug = Object.fromEntries([...Object.entries(DIVISIONS).map(([key, dv]) => [dv.slug ?? key, key]), ...Object.keys(PAST).map((k) => [k, k])]);
 // Past minis and seasons (#/<key>/...): the division pages that read a finished league. Teams, Content
-// and Meta only; app.js sends Predict, Upload, Drafter and the like back to Teams.
+// and Meta only, plus Tools; app.js sends Predict back to Teams.
 for (const [key, dv] of Object.entries(PAST)) {
   const root = `#/${key}`;
   SOURCES[key] = {
@@ -402,7 +407,7 @@ for (const [key, dv] of Object.entries(DIVISIONS)) {
 // Every division at once (#/all): the division files merged, each team tagged with its
 // league and, as `division`, the box it plays in (Heroic/Aegis per sub-division), so Matches
 // and Crosstable split by division. Team ids, series ids and match ids don't collide between
-// divisions. Read-only: no Predict or Upload, and a game opens in its own division.
+// divisions. Read-only: no Predict, Upload asks which league, and a game opens in its own division.
 export const ALL_DIVS = DIVISION_LIST.map((d) => d.key); // the menu's order
 export const gameLeague = new Map(); // match id -> division key, filled as the games load
 let allCache = null, allReady = null;

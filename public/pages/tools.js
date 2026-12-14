@@ -4,14 +4,14 @@ import { app, pageHead, esc, ALL_DIVS, DIVISIONS, SOURCES } from "../core.js";
 import { SEASON } from "../lib/divisions.js";
 
 // Each: { id, name, sub, href }, or { action: "feedback" } instead of a page, or { picks: [[label, href]] }
-// when the tool works on one S48 division and this league isn't one: its card has a link per division, and the
-// nav's dropdown (its href) opens this page to choose. Every league lists every tool, minis and past seasons too.
+// when the tool works on one division and this is All: its card has a link per division, and the nav's
+// dropdown (its href) opens this page to choose. Every league lists every tool, minis and past seasons too.
 export function toolList(src) {
-  const inDiv = (path) => (src.all || src.past ? { href: `${src.root}/tools`, picks: ALL_DIVS.map((k) => [DIVISIONS[k].short, `${SOURCES[k].root}/${path}`]) } : { href: `${src.root}/${path}` });
   return [
     // The Drafter works on a past league (its own teams); All has too many teams for one draft.
-    { id: "drafter", name: "Drafter", sub: "Draft against a team with the draft model's picks and bans.", ...(src.past ? { href: `${src.root}/drafter` } : inDiv("drafter")) },
-    { id: "upload", name: "Upload", sub: `Add an unticketed ${src.all || src.past ? `${SEASON.name} game` : "game"} from its screenshots.`, ...inDiv("upload") },
+    { id: "drafter", name: "Drafter", sub: "Draft against a team with the draft model's picks and bans.", ...(src.all ? { href: `${src.root}/tools`, picks: ALL_DIVS.map((k) => [DIVISIONS[k].short, `${SOURCES[k].root}/drafter`]) } : { href: `${src.root}/drafter` }) },
+    // Every league takes uploads; All's page asks which one (pages/upload.js).
+    { id: "upload", name: "Upload", sub: "Add an unticketed game from its screenshots.", href: `${src.root}/upload` },
     // One page, two tabs (pages/schedule.js); it acts for your S48 or private team whatever league you're in.
     { id: "scrims", name: "Scrim scheduler", sub: "Ask other teams for a scrim, or answer one. Works for new teams too.", href: `${src.root}/schedule?tab=scrims` },
     { id: "players", name: "Player schedule", sub: "Set when you can play, and see when your team is free. Pick the players yourself if you're not on a roster yet.", href: `${src.root}/schedule?tab=players` },

@@ -3499,7 +3499,7 @@ button.tour-open.paused { color: var(--on-accent); background: var(--accent); bo
 button.tour-open.paused:hover:not(:disabled) { background: color-mix(in srgb, var(--accent), #fff 18%); border-color: color-mix(in srgb, var(--accent), #fff 18%); }
 .tour-block { position: fixed; inset: 0; z-index: 90; }
 /* The tour only visits single divisions: while it waits for a pick, the rest is hidden. */
-body.tour-pick #league-menu a[data-league="all"], body.tour-pick .hub-all { display: none; }
+body.tour-pick #league-menu a[data-league="all"], body.tour-pick .hub-all, body.tour-pick .hub-group:has(.hub-tools) { display: none; }
 .tour-block.dim { background: rgba(6, 5, 4, .66); transition: background .25s; }
 /* The spotlight: a transparent box whose huge shadow darkens everything else. */
 .tour-box {
@@ -5688,6 +5688,9 @@ dialog.pb-modal { width: min(1320px, 96vw); }
 .tool-pick { cursor: default; }
 .tool-divs { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .tool-divs a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 10px; border: 1px solid var(--seam-2); color: var(--bone); font: 600 12px/1 var(--mono); text-decoration: none; }
+/* Upload on All Divisions: pick the league (pages/upload.js renderLeaguePick). */
+.upload-leagues { margin: 0 0 28px; }
+.upload-leagues a { min-height: 44px; padding: 0 16px; font-size: 13px; }
 .tool-divs a:hover, .tool-divs a:focus-visible { border-color: var(--accent); color: var(--accent); }
 .tool-sub { grid-area: sub; color: var(--dust); font-size: 14px; line-height: 1.4; }
 @media (max-width: 480px) { .tool-grid { grid-template-columns: 1fr; } }

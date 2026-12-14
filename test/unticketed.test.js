@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { aliasOf, asAd2l, guessTeams, openGames, rosterQuestions } from "../public/lib/unticketed.js";
+import { aliasOf, asAd2l, miniOpenMatches, miniSeriesId, nightOf, playedTime, guessTeams, openGames, rosterQuestions } from "../public/lib/unticketed.js";
 import { playerLeaderboard } from "../public/lib/stats.js";
 
 const d = JSON.parse(readFileSync(new URL("../public/data/ad2l.json", import.meta.url), "utf8"));
@@ -113,4 +113,39 @@ test("a forfeit against a bye week isn't a game anyone can upload", () => {
     assert.ok(open.length > 0, file);
     assert.equal(open.filter((g) => g.series.home === bye.id || g.series.away === bye.id).length, 0, file);
   }
+});
+
+test("a mini's upload lands on the night its teams met", () => {
+  const w = JSON.parse(readFileSync(new URL("../public/data/spring24.json", import.meta.url), "utf8"));
+  const s = w.series[0], night = nightOf(s.time);
+  // The pair's own series that night, either way round.
+  assert.equal(miniSeriesId(w, night, s.away, s.home), s.id);
+  assert.equal(playedTime(w, s.id), s.time);
+  // No series: one made from the night and the teams, the same whichever side is first.
+  const id = miniSeriesId({ series: [] }, "2024-05-31", 1296, 1295);
+  assert.equal(id, 2024053112951296);
+  assert.equal(miniSeriesId({ series: [] }, "2024-05-31", 1295, 1296), id);
+  assert.ok(Number.isSafeInteger(id));
+  assert.equal(nightOf(playedTime({ series: [] }, id)), "2024-05-31");
+  assert.equal(nightOf(playedTime({ series: [] }, 2026121013)), "2026-12-10"); // a group match's id
+  assert.equal(playedTime({ series: [] }, 20690), null); // PlayOn
+  assert.equal(playedTime({ series: [] }, 9134134083), null); // OpenDota
+});
+
+test("the current mini's matches with no game can be filled once", () => {
+  const s = (id, extra) => ({ id, home: 1, away: 2, time: 100, game: null, ...extra });
+  const ctx = { stage: { series: [s(1), s(2, { game: 9 }), s(3, { time: 900 }), s(4, { away: null })] }, playoffs: { series: [s(5, { time: 200 })] } };
+  assert.deepEqual(miniOpenMatches(ctx, [], 500).map((x) => x.id), [5, 1]);
+  assert.deepEqual(miniOpenMatches(ctx, [{ series_id: 5 }], 500).map((x) => x.id), [1]);
+  assert.deepEqual(miniOpenMatches(null), []);
+});
+
+test("the Firestore rules take uploads for every league", async () => {
+  const { DIVISIONS, collectionOf } = await import("../public/lib/divisions.js");
+  const { MINIS } = await import("../public/lib/minis.js");
+  const { PAST_SEASONS } = await import("../public/lib/seasons-past.js");
+  const rules = readFileSync(new URL("../firebase/scrimleague.rules", import.meta.url), "utf8");
+  const known = new RegExp(`^(?:${/function knownColl\(\) \{ return coll\.matches\('([^']+)'\)/.exec(rules)[1]})$`);
+  for (const l of [...DIVISIONS, ...MINIS, ...PAST_SEASONS]) assert.match(collectionOf(l.key), known);
+  assert.doesNotMatch("winter99_unticketed", known);
 });

@@ -12,7 +12,7 @@ import { deathMapHtml, wireDeathMaps } from "../lib/deathmap.js";
 import { smokeMapHtml, wireSmokeMaps } from "../lib/smokemap.js";
 import { towerMapHtml, wireTowerMaps } from "../lib/towermap.js";
 import { itemLeadHtml, LAYERS } from "../lib/itemlead.js";
-import { asAd2l, sameTeams } from "../lib/unticketed.js";
+import { sameTeams } from "../lib/unticketed.js";
 import { getMatch, currentUid, moveMatch, deleteMatch, listCasts, MAX_CASTS, addCast, deleteCast } from "../lib/store.js";
 import { info } from "../lib/glossary.js";
 import { SEASON, isPostseason, regularEndOf } from "../lib/divisions.js";
@@ -21,7 +21,7 @@ import { firstBloodOf } from "../lib/combat.js";
 import { tagContext, gameTags, tagsHtml } from "../lib/gametags.js";
 import { plusSlot } from "../lib/hero-levels.js";
 import { wireStreakCharts, buildOrderHtml } from "../lib/combat-charts.js";
-import { app, pageHead, teamLink, teamName, dur, when, sortableTable, pct, scrimNames, divData, editUnlocked, missingGames, seriesOptions, unlockEdit, divUploaded, lockEdit, allMatches, esc, crumbs, floorOf, gameMvp, shortDate, portrait, playerLink, kg, fmt, heroLink, mapCard, playerTabs, draftStrip, wirePlayerTabs, wireMapCards } from "../core.js";
+import { app, pageHead, teamLink, teamName, dur, when, sortableTable, pct, scrimNames, divData, editUnlocked, missingGames, seriesOptions, unlockEdit, divUploaded, uploadedGame, lockEdit, allMatches, esc, crumbs, floorOf, gameMvp, shortDate, portrait, playerLink, kg, fmt, heroLink, mapCard, playerTabs, draftStrip, wirePlayerTabs, wireMapCards } from "../core.js";
 import { gameCombatHtml, detailsFor } from "../parts/combat.js";
 import { rateOf } from "../parts/draft.js";
 import { gameItemsHtml } from "../parts/items.js";
@@ -76,7 +76,7 @@ export async function renderMatch(id, src) {
   try {
     all = await src.load().catch(() => []);
     raw = all.find((m) => m.id === id)
-      ?? (src.key === "scrim" ? await getMatch(id).then(async (m) => m && scrimNames(m, await divData("ad2l").catch(() => null))) : src.ad2l && /^[0-9a-f]{32}$/.test(id) ? await getMatch(id, src.key).then((u) => u && withDerived(asAd2l(u, src.cache()))) : null);
+      ?? (src.key === "scrim" ? await getMatch(id).then(async (m) => m && scrimNames(m, await divData("ad2l").catch(() => null))) : src.ad2l && /^[0-9a-f]{32}$/.test(id) ? await getMatch(id, src.key).then((u) => u && uploadedGame(src, u, src.cache())) : null);
   } catch (e) { app.innerHTML = errorBox(e); return; }
   if (!raw) { app.innerHTML = `<div class="notice err">No such match.</div>`; return; }
   const m = raw.teamTotals || raw.private ? raw : withDerived(raw);
@@ -91,7 +91,7 @@ export async function renderMatch(id, src) {
   const noun = m.unticketed ? "game" : "scrim";
   // Unticketed uploads can be put in (or moved to) the PlayOn series they stand for.
   const moveOpts = m.unticketed && canDelete ? missingGames(src.key, m.id).filter((g) => sameTeams(src.cache(), g.series, m.team_a, m.team_b)) : [];
-  const moveHtml = m.unticketed && canDelete ? `<label class="series-pick">Which game is this?
+  const moveHtml = m.unticketed && canDelete && !src.mini ? `<label class="series-pick">Which game is this?
       <select id="series-move">
         <option value="" disabled ${m.series_id ? "" : "selected"}>Pick the missing game…</option>
         ${seriesOptions(moveOpts, m.series_id ?? null, src.cache())}
@@ -426,7 +426,7 @@ export async function renderMatch(id, src) {
   ], { layers: mapLayerData(m) });
 
   const footer = m.unticketed
-    ? `Unticketed AD2L game, uploaded ${when(m.createdAt)} from post-game screenshots, so no draft, gold graph or ward data.
+    ? `Unticketed AD2L game, uploaded ${when(m.uploadedAt ?? m.createdAt)} from post-game screenshots, so no draft, gold graph or ward data.
        Wrong? ${mine ? "You can edit or delete it below." : "Anyone with the league password can edit or remove it below."}`
     : ad2l
     ? `Played ${when(m.createdAt)} · AD2L ${src.past ? src.division : SEASON.name} ticketed game ${m.match_id} ·

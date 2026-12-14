@@ -2,9 +2,12 @@
 import { validateMatch } from "../lib/validate.js";
 import { listTeams } from "../lib/teams.js";
 import { buildPlayerIndex, matchPlayers, nameKey } from "../lib/players.js";
-import { rosterQuestions, teamByName, sameTeams, guessTeams, aliasOf } from "../lib/unticketed.js";
+import { rosterQuestions, teamByName, sameTeams, guessTeams, aliasOf, miniOpenMatches, miniSeriesId, nightOf } from "../lib/unticketed.js";
 import { editMatch, submitMatch, getMatch, currentUid } from "../lib/store.js";
-import { DIVISIONS, divCache, SOURCES, missingGames, esc, here, divUploaded, divData, allMatches, seriesOptions, dur, app, editUnlocked, pageHead } from "../core.js";
+import { MINIS, NEXT_MINI } from "../lib/minis.js";
+import { PAST_SEASONS } from "../lib/seasons-past.js";
+import { SEASON } from "../lib/divisions.js";
+import { ALL_DIVS, DIVISIONS, divCache, SOURCES, missingGames, esc, here, divUploaded, divData, allMatches, seriesOptions, dur, app, editUnlocked, pageHead } from "../core.js";
 import { STATS, errorBox } from "../parts/lanes.js";
 import { fxWhen } from "./predict.js";
 
@@ -19,6 +22,9 @@ const ocr = () => (ocrReady ??= Promise.all([import("../lib/ocr/parse.js"), impo
 // league: "scrim" (the ledger), or an AD2L division key ("ad2l" = Champion; see lib/divisions.js)
 // for an unticketed game in that division, same form.
 export const upload = { images: [], draft: null, check: null, notes: [], names: [], standins: new Set(), busy: false, progress: "", message: null, isPrivate: false, league: "scrim", seriesId: null,
+  // A mini: which night the teams met (Y-M-D), when it isn't one of miniOpen, the current mini's
+  // matches with no game on the site ({ id, home, away, label }).
+  night: null, miniOpen: [],
   // Private result form (scrims): no screenshots or players, just the result.
   quick: false, teams: [], newTeam: { a: false, b: false },
   // Editing a saved upload: { id, league, back, title }. Same form; saves in place (editMatch).
@@ -27,8 +33,9 @@ export const upload = { images: [], draft: null, check: null, notes: [], names: 
   // start, best_of, game }. Only fills in team names and says which scrim; the game is
   // matched to the scrim by teams and time, not by this.
   fixture: null, fixtureQuick: false };
-// Is this league one of the AD2L divisions (vs the scrim ledger)?
-const isDiv = (league) => league in DIVISIONS;
+// Is this one of the AD2L leagues (a division, a past season's or a mini), vs the scrim ledger?
+const isDiv = (league) => !!SOURCES[league]?.ad2l;
+const isMini = (league) => !!SOURCES[league]?.mini;
 // Rosters the upload form checks names against: the division being uploaded to, and for
 // scrims the Champion teams (scrim teams are the Champion teams).
 const upData = () => divCache[isDiv(upload.league) ? upload.league : "ad2l"];
@@ -45,15 +52,28 @@ export function checkDraft(d) {
   const errors = [...asked, ...[d.team_a, d.team_b].filter((n) => n && !teamByName(div, n)).map((n) => `“${n}” isn't a team in ${SOURCES[upload.league].division}. Pick one from the list.`)];
   // Unticketed uploads must fill a game the league is missing (see seriesPickHtml).
   if (upload.editing) { /* an edit keeps the series it was saved in */ }
+  else if (isMini(upload.league)) {
+    // Another match: its id comes from the night and the two teams, so it's worked out once both are known.
+    const [a, b] = [d.team_a, d.team_b].map((n) => teamByName(div, n)?.id);
+    if (upload.night) upload.seriesId = a && b && a !== b ? miniSeriesId(div, upload.night, a, b) : null;
+    if (!upload.night && !upload.seriesId) errors.push("Pick which game this is under “Which game is this?” at the top of the review.");
+  }
   else if (!missingGames(upload.league).length) errors.push("No AD2L games are missing right now, so there's nothing to upload.");
   else if (!upload.seriesId) errors.push("Pick which game this is under “Which game is this?” at the top of the review.");
-  const s = upload.seriesId && div.series.find((x) => x.id === upload.seriesId);
+  const s = upload.seriesId && pickedSeries();
   if (s && d.team_a && d.team_b && !sameTeams(div, s, d.team_a, d.team_b)) errors.push("The teams don't match the series picked under “Which game is this?”.");
   if (!errors.length) return c;
   return { ...c, ok: false, errors: [...(c.errors ?? []), ...errors] };
 }
+// The series picked in the review: the league's own, or one of the current mini's matches with no game.
+const pickedSeries = () => upData()?.series.find((x) => x.id === upload.seriesId) ?? upload.miniOpen.find((x) => x.id === upload.seriesId);
 // Pick the missing game for these two teams when there's exactly one.
 function guessSeries(d) {
+  if (isMini(upload.league)) {
+    const open = upload.miniOpen.filter((s) => sameTeams(upData(), s, d.team_a, d.team_b));
+    Object.assign(upload, { seriesId: open.length === 1 ? open[0].id : null, night: null });
+    return;
+  }
   const hits = [...new Set(missingGames(upload.league).filter((g) => sameTeams(upData(), g.series, d.team_a, d.team_b)).map((g) => g.series.id))];
   upload.seriesId = hits.length === 1 ? hits[0] : null;
 }
@@ -264,6 +284,7 @@ export function draftHtml(d) {
 // Which PlayOn game this upload fills, from the games PlayOn scored that nobody has on
 // record. Saved as series_id, so the game lands in that series and its week.
 function seriesPickHtml() {
+  if (isMini(upload.league)) return miniPickHtml();
   const opts = missingGames(upload.league);
   if (!opts.length) return `<div class="notice err">No AD2L games are missing right now: every game PlayOn has scored is on record, and this week's are all ticketed. Only missing games can be uploaded.</div>`;
   return `<label class="series-pick">Which game is this?
@@ -272,6 +293,21 @@ function seriesPickHtml() {
         ${seriesOptions(opts, upload.seriesId, upData())}
       </select>
       <span class="muted">Only missing games can be uploaded: from earlier weeks, or this week's not yet ticketed. The game goes in that series and week, and the teams must match.</span></label>`;
+}
+
+// A mini: the current one's matches with no game on the site, then the mini's nights for any other match.
+function miniPickHtml() {
+  const d = upData(), name = (id) => d?.teams.find((t) => t.id === id)?.name ?? "?", day = (n) => new Date(`${n}T12:00:00Z`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  const today = nightOf(Date.now() / 1000);
+  const nights = [...new Set([...(d?.series ?? []).filter((s) => s.time).map((s) => nightOf(s.time)), ...(upload.league === NEXT_MINI.key ? NEXT_MINI.nights.filter((n) => n <= today) : [])])].sort().reverse();
+  const open = upload.miniOpen.map((s) => `<option value="${s.id}" ${!upload.night && upload.seriesId === s.id ? "selected" : ""}>${esc(`${s.label} · ${name(s.home)} vs ${name(s.away)}`)}</option>`).join("");
+  return `<label class="series-pick">Which game is this?
+      <select id="series-pick" class="${upload.night || upload.seriesId ? "" : "bad"}">
+        <option value="" disabled ${upload.night || upload.seriesId ? "" : "selected"}>${open ? "Pick the match, or the night…" : "Pick the night it was played…"}</option>
+        ${open ? `<optgroup label="Matches with no game on the site">${open}</optgroup>` : ""}
+        <optgroup label="${open ? "Another match, played on" : "Played on"}">${nights.map((n) => `<option value="n:${n}" ${upload.night === n ? "selected" : ""}>${esc(day(n))}</option>`).join("")}</optgroup>
+      </select>
+      <span class="muted">Check the mini's Content page first: a game that's already there would count twice.</span></label>`;
 }
 
 // Private result: pick both teams from the league's list (or add a new one), then the kill
@@ -398,7 +434,7 @@ async function saveDraft() {
     const fromFixture = !ad2l && upload.fixture;
     upload.fixture = null;
     if (upload.quick) upload.isPrivate = false;
-    Object.assign(upload, { images: [], draft: null, check: null, notes: [], names: [], standins: new Set(), message: null, seriesId: null, quick: false });
+    Object.assign(upload, { images: [], draft: null, check: null, notes: [], names: [], standins: new Set(), message: null, seriesId: null, night: null, quick: false });
     if (ad2l) { const root = SOURCES[upload.league].root; await divUploaded(upload.league, true); location.hash = `${root}/game/${res.id}`; }
     else { await allMatches(true); location.hash = fromFixture ? "#/scrims/predict" : `#/scrims/match/${res.id}`; }
   } catch (e) {
@@ -417,7 +453,7 @@ function editDraft(m) {
   return d;
 }
 export function endEdit() {
-  if (upload.editing) Object.assign(upload, { editing: null, draft: null, check: null, isPrivate: false, quick: false, seriesId: null, message: null });
+  if (upload.editing) Object.assign(upload, { editing: null, draft: null, check: null, isPrivate: false, quick: false, seriesId: null, night: null, message: null });
 }
 export async function renderEdit(id, league) {
   const back = isDiv(league) ? `${SOURCES[league].root}/game/${id}` : `#/scrims/match/${id}`;
@@ -444,6 +480,31 @@ const fillPlayerList = () => (playerList ??= playerIndex("scrim").then((idx) => 
   const names = idx.map((e) => e.name).sort((a, b) => a.localeCompare(b));
   document.getElementById("player-list").innerHTML = names.map((n) => `<option value="${esc(n)}">`).join("");
 }).catch(() => {}));
+
+// #/<league>/upload. All Divisions has no games of its own: it asks which league.
+export async function openUpload(src) {
+  endEdit();
+  if (src.all) return renderLeaguePick(src);
+  // A draft started in another league keeps its stats; which game it is gets picked again here.
+  if (upload.league !== src.key) Object.assign(upload, { league: src.key, seriesId: null, night: null, miniOpen: [], standins: new Set(), message: null });
+  await src.data().catch(() => null);
+  const uploads = await divUploaded(src.key);
+  if (src.key === NEXT_MINI.key) {
+    const { miniGroupStage, whenLabel } = await import("../parts/mini-schedule.js");
+    upload.miniOpen = miniOpenMatches(await miniGroupStage(src), uploads).map((s) => ({ id: s.id, home: s.home, away: s.away, label: whenLabel(s) }));
+  }
+  if (upload.draft) upload.check = checkDraft(upload.draft);
+  return renderUpload();
+}
+function renderLeaguePick(src) {
+  const set = (title, keys, label) => `<h2>${esc(title)}</h2><div class="tool-divs upload-leagues">${keys.map((k) => `<a href="${SOURCES[k].root}/upload">${esc(label(k))}</a>`).join("")}</div>`;
+  const minis = [...MINIS].reverse();
+  app.innerHTML = `${pageHead(src.kicker, "Upload an unticketed game", "Which league was it played in?")}
+    <div class="reveal">
+    ${set("AD2L Minis", minis.map((m) => m.key), (k) => minis.find((m) => m.key === k).name)}
+    ${set(`AD2L ${SEASON.long}`, ALL_DIVS, (k) => DIVISIONS[k].short)}
+    ${set("AD2L Season 47", PAST_SEASONS.map((s) => s.key), (k) => PAST_SEASONS.find((s) => s.key === k).short)}</div>`;
+}
 
 export function renderUpload() {
   fillPlayerList();
@@ -478,7 +539,7 @@ export function renderUpload() {
   app.innerHTML = `
     ${isDiv(upload.league)
       ? pageHead(SOURCES[upload.league].kicker, "Upload an unticketed game", `For ${SOURCES[upload.league].division} games played <b>without a league ticket</b>, which the site can't find on its own. ${how}
-         They count on team, player, hero and tier pages, marked “Unticketed”. Standings still follow PlayOn. No draft, gold graph or ward data without a replay.`)
+         They count on team, player, hero and tier pages, marked “Unticketed”. ${isMini(upload.league) ? "The standings don't change." : "Standings still follow PlayOn."} No draft, gold graph or ward data without a replay.`)
       : pageHead("Post-game intake", "Upload a scrim", how)}
     <div class="reveal">
       ${upload.images.length || upload.draft ? "" : examples}
@@ -517,7 +578,7 @@ export function renderUpload() {
   document.getElementById("parse").onclick = runParse;
   const priv = document.getElementById("private-result");
   if (priv) priv.onclick = startPrivate;
-  document.getElementById("manual").onclick = async () => { await divData(isDiv(upload.league) ? upload.league : "ad2l").catch(() => null); upload.quick = false; upload.draft = blankDraft(); fillFixtureTeams(upload.draft); upload.seriesId = null; upload.notes = []; upload.names = []; upload.standins = new Set(); upload.message = null; upload.check = checkDraft(upload.draft); renderUpload(); };
+  document.getElementById("manual").onclick = async () => { await divData(isDiv(upload.league) ? upload.league : "ad2l").catch(() => null); upload.quick = false; upload.draft = blankDraft(); fillFixtureTeams(upload.draft); upload.seriesId = null; upload.night = null; upload.notes = []; upload.names = []; upload.standins = new Set(); upload.message = null; upload.check = checkDraft(upload.draft); renderUpload(); };
   const clear = document.getElementById("clear");
   if (clear) clear.onclick = () => { for (const i of upload.images) URL.revokeObjectURL(i.url); upload.images = []; renderUpload(); };
 
@@ -550,8 +611,9 @@ function wireDraft() {
   };
   const pick = document.getElementById("series-pick");
   if (pick) pick.onchange = () => {
-    upload.seriesId = Number(pick.value) || null;
-    const s = upData()?.series.find((x) => x.id === upload.seriesId);
+    upload.night = pick.value.startsWith("n:") ? pick.value.slice(2) : null;
+    upload.seriesId = upload.night ? null : Number(pick.value) || null;
+    const s = pickedSeries();
     const tname = (id) => upData().teams.find((t) => t.id === id)?.name ?? "";
     if (s && !upload.draft.team_a && !upload.draft.team_b) { upload.draft.team_a = tname(s.home); upload.draft.team_b = tname(s.away); }
     upload.check = checkDraft(upload.draft);

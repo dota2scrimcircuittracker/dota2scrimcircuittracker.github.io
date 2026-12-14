@@ -512,6 +512,11 @@ const cases = [
   ["prediction: challenger", predReq(pred({ league: "challenger" })), "ALLOW"],
   ["voyager: unticketed game", { ...req(match({ series_id: 20690 })), path: PATH.replace("/matches/", "/voyager_unticketed/") }, "ALLOW"],
   ["explorer: worst case (budget)", { ...req({ ...match({ series_id: 20690 }), players: match().players.map((p, i) => ({ ...p, name: "N".repeat(32), hero: "Vengeful Spirit", level: 30, hero_damage: 150000, tag: "TAG", pick: i + 1 })) }), path: PATH.replace("/matches/", "/explorer_unticketed/") }, "ALLOW"],
+  // Minis and Season 47: same rules; a mini's series_id can be 16 digits (lib/unticketed.js miniSeriesId).
+  ["winter26: unticketed game, long series_id", { ...req(match({ series_id: 2026121022382252 })), path: PATH.replace("/matches/", "/winter26_unticketed/") }, "ALLOW"],
+  ["winter26: without series_id", { ...req(match()), path: PATH.replace("/matches/", "/winter26_unticketed/") }, "DENY"],
+  ["s47challenger: worst case (budget)", { ...req({ ...match({ series_id: 20562 }), players: match().players.map((p, i) => ({ ...p, name: "N".repeat(32), hero: "Vengeful Spirit", level: 30, hero_damage: 150000, tag: "TAG", pick: i + 1 })) }), path: PATH.replace("/matches/", "/s47challenger_unticketed/") }, "ALLOW"],
+  ["collection: unknown mini denied", { ...req(match({ series_id: 20690 })), path: PATH.replace("/matches/", "/winter99_unticketed/") }, "DENY"],
   ["prediction: voyager", predReq(pred({ league: "voyager" })), "ALLOW"],
   ["prediction: explorer", predReq(pred({ league: "explorer" })), "ALLOW"],
   ["prediction: unknown league", predReq(pred({ league: "knight" })), "DENY"],

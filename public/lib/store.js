@@ -10,18 +10,17 @@ import {
 import { FIREBASE_CONFIG } from "../firebase-config.js";
 import { matchId } from "./stats.js";
 import { parseDuration } from "./validate.js";
-import { DIVISIONS, collectionOf } from "./divisions.js";
+import { collectionOf } from "./divisions.js";
 import { isPrivateTeam, newTeamId, teamDoc, teamFromDoc } from "./private-teams.js";
 
 const app = initializeApp(FIREBASE_CONFIG, "scrim-league");
 const auth = getAuth(app);
 const db = getFirestore(app);
-// Scrims in `matches`; AD2L division games played without a league ticket, uploaded from
-// screenshots the same way, in `<division>_unticketed` (`ad2l_unticketed` is Champion; see
-// lib/divisions.js). Same document shape and rules for all of them; a new division's
-// collection also needs adding to the rules' knownColl() by hand.
-const COLLECTIONS = { scrim: "matches", ...Object.fromEntries(DIVISIONS.map((d) => [d.key, collectionOf(d.key)])) };
-const coll = (league = "scrim") => collection(db, "scrimLeague", "data", COLLECTIONS[league]);
+// Scrims in `matches`; AD2L games played without a league ticket, uploaded from screenshots the
+// same way, in `<league>_unticketed` (`ad2l_unticketed` is Champion; see lib/divisions.js), minis
+// and past seasons too. Same document shape and rules for all of them; a new league's collection
+// also needs adding to the rules' knownColl() by hand (test/unticketed.test.js checks).
+const coll = (league = "scrim") => collection(db, "scrimLeague", "data", league === "scrim" ? "matches" : collectionOf(league));
 
 export const MAX_MATCHES = 500;
 

@@ -8,7 +8,7 @@ import { DIVISIONS as DIVISION_LIST, slugOf, divisionCss, SEASON, NEXT_SEASON, p
 import { MINIS, NEXT_MINI, miniShort, miniStatus, currentLeague, nextNight } from "./lib/minis.js";
 import { PAST_SEASONS } from "./lib/seasons-past.js";
 import { HERO_META } from "./lib/hero-meta.js";
-import { esc, DIVISIONS, SOURCES, TM_KEY, timeSel, gameWeeker, seriesWeek, shortDate, divLite, allMatches, addressOf, routedAt, setRoutedAt, navigate, goToSection, showTab, app, tabInUrl, here, bySlug, timeSrc, allLoad, gameLeague, divUploaded, setTitle, myTeam, setMyTeam, myTeamOptions, teamFromOption, pageHead } from "./core.js";
+import { esc, DIVISIONS, SOURCES, TM_KEY, timeSel, gameWeeker, seriesWeek, shortDate, divLite, allMatches, addressOf, routedAt, setRoutedAt, navigate, goToSection, showTab, app, tabInUrl, here, bySlug, timeSrc, allLoad, gameLeague, setTitle, myTeam, setMyTeam, myTeamOptions, teamFromOption, pageHead } from "./core.js";
 import { weekOfFn } from "./parts/lanes.js";
 import { tabList, PLAYERS_PAGE_TABS, HEROES_PAGE_TABS, PREDICT_TABS, DRAFTER_MODES, GALLERY_TABS } from "./lib/pagetabs.js";
 import { mountMe, myLeagueHome } from "./parts/me.js";
@@ -563,10 +563,18 @@ function renderHub() {
     ${lead}
     ${group("AD2L Seasons", `${NEXT_SEASON.long} next · ${SEASON.long} ${SEASON.finished ? "finished" : "now"} · Season 47`, "hub-top", DIVISION_LIST.map((d) => d.color), ad2l)}
     ${minisGroup}
+    ${group("Tools", "Upload a game, scrims, schedules, Team builder, free agents and more", "hub-top", ["#e8b64c", "#3cc6c6"], `<nav class="hub-list hub-tools"></nav>`)}
     <a class="hub-all hub-wrapped" href="#/wrapped"><b>Wrapped</b><span>Every season's and mini's awards, and every player's own review</span></a>
     <a class="hub-all hub-gallery" href="#/gallery"><b>Gallery</b><span>The feed, custom cards, your packs and your collection</span></a>
     </div>
   </section>`;
+  // The same tools as a league's Tools page (pages/tools.js), as All Divisions lists them; Wrapped has a row of its own.
+  const tools = app.querySelector(".hub-tools");
+  toolsPage().then(({ toolList }) => {
+    tools.innerHTML = toolList(SOURCES.all).filter((t) => t.id !== "wrapped")
+      .map((t) => `<a href="${t.href ?? "#"}"${t.action ? ` data-action="${t.action}"` : ""} title="${esc(t.sub)}"><b>${esc(t.name)}</b></a>`).join("");
+    tools.querySelector('[data-action="feedback"]')?.addEventListener("click", (e) => { e.preventDefault(); startFeedbackMode(); });
+  }).catch(() => { tools.innerHTML = `<a href="#/all/tools"><b>All tools</b></a>`; });
 }
 // Behind the home page: two slow colour glows and a faint, tilted wall of hero art drifting by (still in performance mode), faded
 // out behind the cards (style.css .hub-bg). 18 heroes picked at random each visit, each shown twice
@@ -691,9 +699,9 @@ export function route() {
     // The current mini has no Predict: old /predict links land on Teams.
     else if (src.key === NEXT_MINI.key && /^\/predict(\/|\?|$)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
     else if (h.startsWith(`${r}/draft`) && !h.startsWith(`${r}/drafter`)) { section = "heroes"; tm = true; page = () => renderHeroes(t); } // old Draft tab: now part of Heroes
-    // A past league is read-only: Predict and Upload send you back to Teams.
-    else if (src.past && /^\/(predict|upload|edit)(\/|$)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
-    else if (src.all && /^\/(predict|drafter|upload|edit)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
+    // A past league has nothing to predict: back to Teams.
+    else if (src.past && /^\/predict(\/|$)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
+    else if (src.all && /^\/(predict|drafter|edit)/.test(h.slice(r.length))) { section = "standings"; tm = true; page = () => renderStandings(t); }
     // AD2L Wrapped (pages/wrapped.js): #/wrapped (above, as All) every review as cards, /wrapped/review one
     // league's awards, /wrapped/<player> one player's, /wrapped/team/<team id> one team's.
     else if (/^\/wrapped(\/|$)/.test(h.slice(r.length))) {
@@ -708,7 +716,7 @@ export function route() {
     else if (h.startsWith(`${r}/drafter`)) { section = "drafter"; page = async () => (await drafterPage()).renderDrafter(src); }
     else if (/^\/stream-?kit(\/|$)/.test(h.slice(r.length))) { section = "streamkit"; page = async () => (await streamKitPage()).renderStreamKit(src); }
     else if (new RegExp(`^${r}/edit/[0-9a-f]{32}$`).test(h)) { section = "week"; page = async () => (await uploadPage()).renderEdit(h.slice(`${r}/edit/`.length), src.key); }
-    else if (h.startsWith(`${r}/upload`)) { section = "upload"; page = async () => { const { endEdit, upload, checkDraft, renderUpload } = await uploadPage(); endEdit(); upload.league = src.key; await src.data().catch(() => null); await divUploaded(src.key); if (upload.draft) upload.check = checkDraft(upload.draft); return renderUpload(); }; }
+    else if (h.startsWith(`${r}/upload`)) { section = "upload"; page = async () => (await uploadPage()).openUpload(src); }
     else if (h.startsWith(`${r}/search`)) { section = "search"; page = async () => (await searchPage()).renderSearch(src); }
     // The same page in every league: it acts for whichever teams have you on their roster.
     else if (h.startsWith(`${r}/schedule`)) { section = "schedule"; page = async () => (await import("./pages/schedule.js")).renderSchedule(src); }
