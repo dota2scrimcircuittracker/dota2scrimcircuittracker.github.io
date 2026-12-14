@@ -11,7 +11,7 @@ export const LEGENDARY_SCREENS = [
   // Made for Spiroar.
   { id: 'scr:chen-spiroar', label: 'Chen', rarity: 'Legendary', legendary: true, drops: false, hero: 'Chen' },
   // Made for Rene, from a picture they sent. It moves (lib/living-art.js).
-  { id: 'scr:shadow-monarch', label: 'Shadow Monarch', rarity: 'Legendary', legendary: true, drops: false },
+  { id: 'scr:shadow-monarch', label: 'Kiretsu', rarity: 'Legendary', legendary: true, drops: false },
 ];
 // Every screen a player can own: pack screens first, then the legendary ones.
 export const ALL_SCREENS = [...SCREEN_ART, ...LEGENDARY_SCREENS];

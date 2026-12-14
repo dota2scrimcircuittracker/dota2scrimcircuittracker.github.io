@@ -3,7 +3,7 @@
 // no entry draws nothing. Styles and motion: living-art.css. Pausing off screen and while scrolling is the cards'
 // own (lib/card-motion.js), so everything here is a CSS animation on opacity or transform.
 //
-// Shadow Monarch (Rene's card). Behind the figure, through a cutout of the sky: stars, two cloud
+// Kiretsu (scr:shadow-monarch, Rene's card). Behind the figure, through a cutout of the sky: stars, two cloud
 // banks, and forked lightning with the sky lighting up. In front: the picture's own purple light swelling, a
 // surge running down the crack in the chest, arcs off the chest and both daggers, and mist at the feet. The images come from
 // scripts/gen/shadow-monarch.py.

@@ -1,4 +1,4 @@
-"""The Shadow Monarch background (lib/living-art.js), from the picture Rene sent.
+"""The Kiretsu background (lib/living-art.js), from the picture Rene sent.
 
     python scripts/gen/shadow-monarch.py <source picture>
 

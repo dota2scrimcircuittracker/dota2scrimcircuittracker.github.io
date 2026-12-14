@@ -8,8 +8,9 @@ import {CARD_SHEETS} from '../public/lib/card-styles.js';
 
 const id='scr:shadow-monarch',pub=new URL('../public/',import.meta.url);
 
-test('Shadow Monarch is gift-only and fits any hero',()=>{
+test('Kiretsu is gift-only and fits any hero',()=>{
   const s=LEGENDARY_SCREENS.find(x=>x.id===id);
+  assert.equal(s.label,'Kiretsu');
   assert.equal(s.drops,false);
   assert.equal(screenArt(id).hero,null);
   for(const hero of [1,11,74])assert.equal(cardArtwork(hero,{art:id}).id,id);
