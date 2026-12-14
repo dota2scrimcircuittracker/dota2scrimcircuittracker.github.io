@@ -93,6 +93,10 @@ jobs:
       # Worker; if any can't be read the last file stays. The Worker reads this file for every pack opened.
       - name: Player pack pool
         run: node scripts/gen/gen-pack-pool.js || echo "::warning::Player pack pool not refreshed."
+      # Top-three finishes for the trophy case on profiles (public/data/trophies.json), from the league
+      # files above. No network, no secrets.
+      - name: Trophies
+        run: node scripts/gen/gen-trophies.js || echo "::warning::Trophies not refreshed."
       - uses: actions/cache/save@v4
         if: always()
         with:

@@ -3010,6 +3010,31 @@ button.ga-go:hover:not(:disabled) { background: var(--accent); color: var(--on-a
 .pp-row .pp-follows { display: flex; gap: 14px; margin: 0 0 16px; color: var(--dust); font-size: 14px; }
 .pp-row .pp-follows strong { color: var(--bone); font-variant-numeric: tabular-nums; }
 .pp-row .pp-tabs { margin-left: auto; }
+/* Trophy case (parts/trophies.js): cups for AD2L seasons, smaller ribbons for minis. */
+.pp-row .trophy-case { flex: 1 1 100%; min-width: 0; margin: 0 0 14px; padding: 12px 16px 14px; background: var(--stone-2); border: 1px solid var(--seam); border-radius: 8px; }
+.trophy-case h2 { margin: 0 0 10px; font: 600 11px/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dust); }
+.trophy-case h2 small { font: inherit; letter-spacing: 0; text-transform: none; margin-left: 8px; }
+.trophy-case ul { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 26px; margin: 0; padding: 0; list-style: none; }
+.trophy-case li { min-width: 0; max-width: 270px; }
+.trophy-case li > * { display: flex; align-items: center; gap: 12px; color: var(--bone); text-decoration: none; }
+.trophy-case .tc-art { flex: none; width: 64px; height: 72px; transition: transform .18s ease-out; }
+.trophy-case .tc-mini .tc-art { width: 36px; height: 46px; }
+.trophy-case a:hover .tc-art { transform: translateY(-3px); }
+.trophy-case a:hover .tc-text span { text-decoration: underline; text-underline-offset: 3px; }
+.tc-text { display: grid; gap: 2px; min-width: 0; font-size: 14px; line-height: 1.25; }
+.tc-text b { font-size: 20px; line-height: 1; }
+.tc-mini .tc-text { font-size: 13px; }
+.tc-mini .tc-text b { font-size: 15px; }
+.tc-text small { color: var(--dust); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-1 { --m1: #ffe9a6; --m2: #e8b64c; --m3: #a9761f; }
+.tc-2 { --m1: #f4f7fa; --m2: #b9c3cd; --m3: #76828e; }
+.tc-3 { --m1: #f3c39a; --m2: #c47f4a; --m3: #824a24; }
+.tc-art .m1 { fill: var(--m1); } .tc-art .m2 { fill: var(--m2); } .tc-art .m3 { fill: var(--m3); }
+.tc-art .m3l { fill: none; stroke: var(--m3); stroke-width: 4; }
+.tc-art text { fill: #241a10; font: 700 17px/1 var(--mono); text-anchor: middle; }
+.tc-mini .tc-art text { font-size: 14px; }
+@media (max-width: 640px) { .pp-row .trophy-case { padding: 10px 12px 12px; } .trophy-case h2 { display: block; } .trophy-case h2 small { display: block; margin: 4px 0 0; } .trophy-case ul { gap: 12px; } .trophy-case li { flex: 1 1 100%; max-width: 100%; } .trophy-case .tc-art { width: 50px; height: 56px; } }
+@media (prefers-reduced-motion: reduce) { .trophy-case .tc-art { transition: none; } .trophy-case a:hover .tc-art { transform: none; } }
 .pp-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
 .pp-tabs button {
   font: 600 13px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; cursor: pointer;

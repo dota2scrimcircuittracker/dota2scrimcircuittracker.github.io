@@ -11,6 +11,7 @@ import { scout, savedScout, saveMyScout } from "../lib/scout.js";
 import { publicCollection } from "../lib/cosmetics.js";
 import { pubSection, allTimeSection } from "./ranks.js";
 import { mountProfileCollection, mountProfileFeed } from "./collection.js";
+import { mountTrophyCase } from "./trophies.js";
 import { mountProfileTickets } from "./profile-tickets.js";
 import { mountGiftPanel } from "./pack-gifts.js";
 import { mountFreeAgentStatus } from "./free-agent-status.js";
@@ -54,6 +55,7 @@ export async function renderScoutedPlayer(src, key) {
     <section class="scouted-feed"><h2>Feed</h2><div class="profile-feed-box"></div></section>`;
   mountProfileCollection(app, { account: Number(key), name, matches: [], team: null, tier: null }).catch(() => {});
   mountFreeAgentStatus(app, key).catch((e) => console.warn("free agent status", e));
+  mountTrophyCase(app, key).catch((e) => console.warn("trophy case", e));
   mountProfileTickets(app, key).catch(() => {});
   mountProfileFeed(app.querySelector(".profile-feed-box"), key).catch(() => {});
   mountGiftPanel(app, key, name).catch(() => {});

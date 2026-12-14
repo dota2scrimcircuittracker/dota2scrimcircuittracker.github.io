@@ -446,6 +446,12 @@ game they played (sortable).
 A **Leagues** line under the team line links every division, mini and past season they have games
 in, newest first, with the one being viewed in bold. Hidden when there's only one.
 
+**Trophy case** (`parts/trophies.js`, `lib/trophies.js`): above the tabs, a gold, silver or bronze cup for each
+top-three finish in an AD2L division and a smaller ribbon for each in a mini, with the season or mini and the team.
+For players on the team's roster with at least one recorded game for it; stand-ins don't get one. A mini's two beaten semifinalists share 3rd (3rd–4th). A cup opens that season's bracket, a ribbon
+the mini's final standings. Covers every season and mini the site has (Season 47 on, minis since 2024); a league's
+show once its grand final is played. Hidden for players with none.
+
 **All leagues** (AD2L profiles, the default): a player who also played in another S48 division
 (stand-in games), a mini or a past season gets those games on their profile too (`parts/combined.js`,
 matched by account). A switch under the team line picks **All leagues** or **<league> only**

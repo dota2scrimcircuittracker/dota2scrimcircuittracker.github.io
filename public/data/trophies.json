@@ -1,0 +1,109 @@
+{
+  "updated": "2026-12-14T22:53:29.274Z",
+  "leagues": [
+    {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
+      {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
+      {"place":2,"label":"Runners-up","team":"FishNetLovers","players":["37375323","108896499","210778825","300061309","399373499"]},
+      {"place":3,"label":"3rd","team":"AMC A-Listers","players":["88279069","105721163","125736754","298281878","329188451"]}
+    ]},
+    {"id":"s48heroic","season":"S48","name":"Heroic","at":1796349600,"podium":[
+      {"place":1,"label":"Champions","team":"Certified Gec Moment","players":["78235813","80875284","94503155","127222192","930087419"]},
+      {"place":2,"label":"Runners-up","team":"Wasted.Crashout","players":["99929152","167390514","170288961","178798641","198531572"]},
+      {"place":3,"label":"3rd","team":"Only the Golfers 2: Familial Boogaloo","players":["66455933","72046975","124169575","127139604","135662764"]}
+    ]},
+    {"id":"s48challenger","season":"S48","name":"Challenger","at":1795136400,"podium":[
+      {"place":1,"label":"Champions","team":"Sharkhorse","players":["12111406","29084710","40000506","123653819","360242856"]},
+      {"place":2,"label":"Runners-up","team":"Disinformation Campaign","players":["100579655","116672620","143785619","229225743","1068644167"]},
+      {"place":3,"label":"3rd","team":"Get Ganked Challenger 2","players":["50275783","87858096","97354968","156089783","321054213"]}
+    ]},
+    {"id":"s48champion","season":"S48","name":"Champion","at":1795136400,"podium":[
+      {"place":1,"label":"Champions","team":"o-b-j","players":["58405454","88239134","114111470","116567778","229031494"]},
+      {"place":2,"label":"Runners-up","team":"Gank Me Harder Daddy Kaleb","players":["19192564","121514552","124583057","202345767","836834145"]},
+      {"place":3,"label":"3rd","team":"Suck my Drama Piranhas you Piece of Shirt","players":["83941084","85822720","104120815","148359584","362604635"]}
+    ]},
+    {"id":"s48conqueror","season":"S48","name":"Conqueror","at":1795136400,"podium":[
+      {"place":1,"label":"Champions","team":"WOT can you do","players":["98580597","114338342","135558051","192372866","319214604"]},
+      {"place":2,"label":"Runners-up","team":"Leo + 4 Anchors","players":["75439964","125618607","135097032","135952396","392436339"]},
+      {"place":3,"label":"3rd","team":"Cult of the One Mag God v4","players":["19958520","78715942","168898151","206589061","361860757"]}
+    ]},
+    {"id":"s48explorer","season":"S48","name":"Explorer","at":1795136400,"podium":[
+      {"place":1,"label":"Champions","team":"The Petting Zoo Rejects","players":["23321118","61789935","83839131","91757165","145773657"]},
+      {"place":2,"label":"Runners-up","team":"Stanley's Soldiers","players":["4655218","80382621","111720159","154390881","158408530"]},
+      {"place":3,"label":"3rd","team":"Feisty Farmers Farming","players":["82341738","102279457","113362359","242021648","287766104"]}
+    ]},
+    {"id":"s48voyager","season":"S48","name":"Voyager","at":1795136400,"podium":[
+      {"place":1,"label":"Champions","team":"Quasar Dreams","players":["17449298","17653711","50756763","87164528","158551390"]},
+      {"place":2,"label":"Runners-up","team":"Farmers Farming Forever","players":["50726859","76638290","87424766","120774039","882364300"]},
+      {"place":3,"label":"3rd","team":"Lemon Snow Cones","players":["33251436","87233705","95987005","98883539","103185486"]}
+    ]},
+    {"id":"s48warrior","season":"S48","name":"Warrior","at":1795136400,"podium":[
+      {"place":1,"label":"Champions","team":"Savage Sabres","players":["19034185","123736773","188361397","199403025","1054399979"]},
+      {"place":2,"label":"Runners-up","team":"Daddy's okay actually THIS is just to slay RNB, Dictatorship","players":["120461","30373538","84473930","94202887","187218216"]},
+      {"place":3,"label":"3rd","team":"Rats and Bunnies","players":["84159167","119689570","121747768","128681662","132856298"]}
+    ]},
+    {"id":"s47aegis","season":"S47","name":"Aegis","at":1785459600,"podium":[
+      {"place":1,"label":"Champions","team":"The Disciples Of Chungus","players":["107245671","151428783","258023441","329188451","1202546376"]},
+      {"place":2,"label":"Runners-up","team":"FishNetLovers","players":["37375323","63746063","109963901","390587117","399373499"]},
+      {"place":3,"label":"3rd","team":"2 and a Half Mikes","players":["40927904","49219700","99623012","107944284","126042590","173836647"]}
+    ]},
+    {"id":"s47challenger","season":"S47","name":"Challenger","at":1785459600,"podium":[
+      {"place":1,"label":"Champions","team":"Sharkhorse","players":["29084710","29594581","30320927","77781531","123653819","234756575"]},
+      {"place":2,"label":"Runners-up","team":"Random Gaming","players":["18299038","30373538","57544857","97354968","209914745","296083224","839073473","1042752918"]},
+      {"place":3,"label":"3rd","team":"Savage Sabres","players":["19034185","40000506","107164768","123736773","188361397","1054399979"]}
+    ]},
+    {"id":"s47champion","season":"S47","name":"Champion","at":1785459600,"podium":[
+      {"place":1,"label":"Champions","team":"Only The Family","players":["24922145","83941084","90414502","99260250","148359584"]},
+      {"place":2,"label":"Runners-up","team":"Only The Dogs","players":["82276938","101387028","104120815","164620569","262821148"]},
+      {"place":3,"label":"3rd","team":"Josh A. South Korea","players":["96895570","167390514","178798641","239724237","381122146","986201016"]}
+    ]},
+    {"id":"s47conqueror","season":"S47","name":"Conqueror","at":1785459600,"podium":[
+      {"place":1,"label":"Champions","team":"Still Drafting IRL","players":["59555211","79163342","83652676","370036408","885620086"]},
+      {"place":2,"label":"Runners-up","team":"GRIN Esports","players":["155313231","182263270","368847577","392710282","449211082"]},
+      {"place":3,"label":"3rd","team":"Helmets On","players":["33429859","34077312","52558152","52719223","128999026"]}
+    ]},
+    {"id":"s47explorer","season":"S47","name":"Explorer","at":1785459600,"podium":[
+      {"place":1,"label":"Champions","team":"The Petting Zoo Rejects","players":["15355321","23321118","61789935","83839131","91757165","145773657"]},
+      {"place":2,"label":"Runners-up","team":"Mary Todd Lincoln: Pretty Derby","players":["21934857","59238764","102279457","105093481","140404128","369122690"]},
+      {"place":3,"label":"3rd","team":"Lemon Snow Cones","players":["153016","33251436","87233705","93565624","95987005","98883539","103185486"]}
+    ]},
+    {"id":"s47heroic","season":"S47","name":"Heroic","at":1785459600,"podium":[
+      {"place":1,"label":"Champions","team":"let it shine fans","players":["91095810","108449604","128672357","156115328","182969268"]},
+      {"place":2,"label":"Runners-up","team":"Only the Golfers 2: Familial Boogaloo","players":["66455933","72046975","81762315","124169575","165746893","202993487"]},
+      {"place":3,"label":"3rd","team":"Team Awesome..","players":["37045181","107912595","137719904","201128635","333212551","476561146"]}
+    ]},
+    {"id":"s47voyager","season":"S47","name":"Voyager","at":1785459600,"podium":[
+      {"place":1,"label":"Champions","team":"SlugPups","players":["50726859","86740791","112639622","312180617","321054213","892908607"]},
+      {"place":2,"label":"Runners-up","team":"Quasar Dreams","players":["17653711","46711175","50756763","85624378","158551390","262007292"]},
+      {"place":3,"label":"3rd","team":"Boromir's Buyback","players":["64587052","97180447","133367153","247678407","291266712","483597831"]}
+    ]},
+    {"id":"s47warrior","season":"S47","name":"Warrior","at":1785459600,"podium":[
+      {"place":1,"label":"Champions","team":"Dark Horse Storm","players":["39176829","65129655","102961378","231548293","241250674","355916388"]},
+      {"place":2,"label":"Runners-up","team":"Daddy's okay actually THIS is just to slay RNB, Dictatorship","players":["30373538","46212655","65293806","132856298","170712213","187012620"]},
+      {"place":3,"label":"3rd","team":"SG - Dawn","players":["62995211","64666351","104834975","201626028","206589061","221828374","301795326","1108078092","1153104419"]}
+    ]},
+    {"id":"spring26","season":null,"name":"Spring Mini 2026","mini":true,"at":1777602747,"podium":[
+      {"place":1,"label":"Champions","team":"Team Furious George","players":["93712692","119689570","188361397","262821148","1202546376"]},
+      {"place":2,"label":"Runners-up","team":"Team mode me","players":["82546205","101387028","300529986","411352249"]},
+      {"place":3,"label":"3rd–4th","team":"Team Monkeyman","players":["19958520","82276938","123653819","236330495","298941156"]},
+      {"place":3,"label":"3rd–4th","team":"Team yoshi","players":["6714821","34077312","128672357","133622220","182263270"]}
+    ]},
+    {"id":"summer25","season":null,"name":"Summer Mini 2025","mini":true,"at":1756679856,"podium":[
+      {"place":1,"label":"Champions","team":"Team Furious George","players":["6714821","119689570","476561146","1041481091","1252599570"]},
+      {"place":2,"label":"Runners-up","team":"Team butthealth","players":["30373538","88279069","216650131","362604635","905744030"]},
+      {"place":3,"label":"3rd–4th","team":"Team Berry","players":["81341274","137719904","155313231","206589061","392710282"]},
+      {"place":3,"label":"3rd–4th","team":"Team Monkeyman","players":["29449459","64666351","132856298","236330495","889189038"]}
+    ]},
+    {"id":"winter25","season":null,"name":"Winter Mini 2025","mini":true,"at":1737684655,"podium":[
+      {"place":1,"label":"Champions","team":"Team mode me","players":["93641593","99260250","111757153","361860757","411352249"]},
+      {"place":2,"label":"Runners-up","team":"Team Gopzyzz","players":["6714821","85398356","149957134","202345767","367563618"]},
+      {"place":3,"label":"3rd–4th","team":"Team 1more","players":["102279457","181567803","206706852","298941156"]},
+      {"place":3,"label":"3rd–4th","team":"Team PhiNick","players":["69885361","80875284","90356112","173911834","188361397"]}
+    ]},
+    {"id":"spring24","season":null,"name":"Spring Mini 2024","mini":true,"at":1715916685,"podium":[
+      {"place":1,"label":"Champions","team":"Team cold ass honky","players":["26410765","156115328","159189875","173911834","188361397"]},
+      {"place":2,"label":"Runners-up","team":"Team yoshi","players":["36949149","127295416","182263270","210590885","420088832"]},
+      {"place":3,"label":"3rd–4th","team":"Team Bungus","players":["7135504","96967132","156119989","165148083","258023441"]},
+      {"place":3,"label":"3rd–4th","team":"Team 沸騰したお湯に映る","players":["67635241","83934359","125919344","168898151","298281878"]}
+    ]}
+  ]
+}

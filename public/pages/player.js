@@ -23,6 +23,7 @@ import { tagContext, gameTags, tagsHtml, tagCells } from "../lib/gametags.js";
 import { mountProfileCollection, mountProfileFeed } from '../parts/collection.js';
 import { mountProfileAchievements } from '../parts/achievements.js';
 import { mountProfileTickets } from '../parts/profile-tickets.js';
+import { mountTrophyCase } from '../parts/trophies.js';
 import { mountGiftPanel } from '../parts/pack-gifts.js';
 import { mountFreeAgentStatus } from '../parts/free-agent-status.js';
 import { plusSlot, startPlusLevels } from "../lib/hero-levels.js";
@@ -210,6 +211,7 @@ export async function renderPlayer(src, key) {
   const inGameName=h.games[0]?.p.inGameName??roster?.inGameName??s.name;
   if(/^\d+$/.test(key)) mountProfileCollection(app,{account:Number(key),name:inGameName,matches,team:roster?.team?.name??s.team,tier:tierOf}).catch(()=>{});
   if(/^\d+$/.test(key)) mountFreeAgentStatus(app,key).catch((e)=>console.warn("free agent status",e));
+  if(/^\d+$/.test(key)) mountTrophyCase(app,key).catch((e)=>console.warn("trophy case",e));
   if(/^\d+$/.test(key)) mountProfileTickets(app,key).catch(()=>{});
   if(/^\d+$/.test(key)) mountProfileFeed(app.querySelector(".profile-feed-box"),key).catch(()=>{});
   if(/^\d+$/.test(key)) mountProfileAchievements(app.querySelector(".profile-ach-box"),key).catch(()=>{});

@@ -280,6 +280,9 @@ How it works; `pages/mini.js`, `parts/mini-room.js`, numbers in `lib/mini-draft.
 `test/mini-draft.test.js`). Its data:
 - `public/data/mini-history.json`: each sign-up's past minis, from the past minis' files by
   `node scripts/minis/mini-history.js`; rerun when a past mini is resynced or added.
+- `public/data/trophies.json`: every finished division's and mini's top three and who played for them (the profiles'
+  trophy case), from the league files by `node scripts/gen/gen-trophies.js`. The sync runs it; run it by hand after adding a past
+  season or mini. A league whose file is gone or replaced keeps the trophies already in it.
 - `public/data/mini-scout.json`: each sign-up's league form (tier list rating per division, this season
   and last) and past captaining, by `node scripts/minis/mini-scout.js`. The sync's "Winter Mini
   scouting" step reruns it after the sign-ups.
