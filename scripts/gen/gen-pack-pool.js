@@ -1,6 +1,8 @@
 // public/data/player-pack-pool.json: what Winter player packs draw from (lib/pack-pool.js buildPackPool).
 // Every player in public/data/player-pool.json (gen-player-pool.js, run first) with their full set of
-// cards and their 3 best stats. { updated, players: [{ account, pos, best, cards }] }
+// cards and their 3 best stats. { updated, players: [{ account, pos, best, out?, cards }] }
+// - out: their team is knocked out of the mini (the admins' bracket in <mini>-groups.json and the mini's
+//   synced games, lib/mini-schedule.js eliminatedTeams), so packs stop dealing them.
 // - Their locked cards come from the collection Worker's public /player-cards answer. If any player's
 //   answer can't be read, nothing is written: a half-read pool would hand out wrong sets.
 // - Heroes (for generated cards' pictures): their league games, else their recent pubs (mini-pubs.json).
@@ -9,7 +11,9 @@
 // after the player pool. One player per line, "updated" on its own line, so the "Drop timestamp-only
 // changes" step sees real changes only.
 import fs from "node:fs";
-import { buildPackPool, cardsOf } from "../../public/lib/pack-pool.js";
+import { buildPackPool, cardsOf, markOut } from "../../public/lib/pack-pool.js";
+import { playoffStage, eliminatedTeams } from "../../public/lib/mini-schedule.js";
+import { NEXT_MINI } from "../../public/lib/minis.js";
 import { generatable } from "../../public/lib/generated-cards.js";
 import { CATALOG, PERSONAL_CATALOG } from "../../public/lib/cosmetics-catalog.js";
 import { cardArtOptions } from "../../public/lib/card-art.js";
@@ -58,10 +62,17 @@ await Promise.all(Array.from({ length: 8 }, async () => {
 if (failed.length) { console.error(`pack-pool: couldn't read cards for ${failed.join(", ")}; pool left as it was`); process.exit(1); }
 
 const heroId = new Map(HERO_META.map(([id, n]) => [n, id]));
-const pool = buildPackPool({
+// The players on knocked-out teams.
+const has = (f) => fs.existsSync(new URL(f, dataDir)), outAccounts = new Set();
+if (has(`${NEXT_MINI.key}.json`) && has(`${NEXT_MINI.key}-groups.json`)) {
+  const d = read(`${NEXT_MINI.key}.json`);
+  const gone = eliminatedTeams(playoffStage(read(`${NEXT_MINI.key}-groups.json`).playoffs, d, NEXT_MINI.nights), d.teams);
+  for (const t of d.teams) if (gone.has(t.id)) for (const p of t.players) outAccounts.add(Number(p.account_id));
+}
+const pool = markOut(buildPackPool({
   players, cardsByAccount, heroesOf, bestOf, items: generatable(CATALOG, PERSONAL_CATALOG),
   artOf: (h) => cardArtOptions(h).map((o) => o.id), allHeroes: HERO_META.map(([, n]) => n), heroIdOf: (n) => heroId.get(n),
-});
+}), outAccounts);
 fs.writeFileSync(new URL("player-pack-pool.json", dataDir), `{"updated":${JSON.stringify(new Date().toISOString())},\n"players":[\n${pool.map((p) => JSON.stringify(p)).join(",\n")}\n]}\n`);
 const count = (f) => pool.reduce((t, p) => t + p.cards.filter(f).length, 0);
-console.log(`pack-pool: ${pool.length} players, ${count(() => true)} cards (${count((c) => c.made)} made, ${count((c) => !c.made)} generated), ${pool.filter((p) => p.best.length).length} with best stats`);
+console.log(`pack-pool: ${pool.length} players, ${count(() => true)} cards (${count((c) => c.made)} made, ${count((c) => !c.made)} generated), ${pool.filter((p) => p.best.length).length} with best stats, ${pool.filter((p) => p.out).length} knocked out`);

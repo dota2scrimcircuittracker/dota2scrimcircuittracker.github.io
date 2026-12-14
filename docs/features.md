@@ -93,6 +93,12 @@ and change it: [maintaining.md](maintaining.md).
     Shown as group cards above the Teams table, on **Content**'s Up next, and on each team page's Overview
     (its group, next match, its pub hero pool, heroes opponents will want to ban, and the same for the next
     opponent).
+  - **Bracket** (Teams tab, the current mini only; `parts/mini-schedule.js` playoffBracketHtml, `lib/mini-schedule.js`
+    playoffStage): the 12-team playoffs from the admins' sheet (Playoffs tab), read live like the groups, else
+    `playoffs` in `winter26-groups.json`. Rounds 1 and 2 and the semifinals are Bo1s on Dec 17, the grand final a
+    Bo3 on Jan 7. A winner (a synced game that night, else the sheet's score or who it has in the next match)
+    moves on by itself. Known matches also show on Content's Up next and each team page. The Teams table keeps
+    the group stage view, with no champion, until the final has a winner or its night is over.
   - **League history** (team pages, under Scouting; `parts/mini-esports.js`, `lib/mini-esports.js`, data
     `public/data/mini-esports/<team id>.json` from `scripts/minis/mini-esports.js` in the sync): the five
     players' AD2L games, for the team or its next opponent, All / Recent (S48) / Historic (S47 and past
@@ -1153,7 +1159,10 @@ What is live before then (`parts/pack-cards.js`, on your own profile beside each
   3 hours, up to 5 waiting; the first visit after packs open starts with 5 (`lib/player-packs.js`
   `refillPlayerPacks`). A pack deals 5 cards, one per position, at `PLAYER_PACK_ODDS` (Worker action
   `open-player`). The pool is `public/data/player-pack-pool.json` (`scripts/gen/gen-pack-pool.js`,
-  `lib/pack-pool.js`): every confirmed mini player with a full set, common to legendary. The cards
+  `lib/pack-pool.js`): every confirmed mini player with a full set, common to legendary. Once the playoff
+  bracket is up, players whose team is knocked out are marked `out` and packs stop dealing them (Fav, Dec 12;
+  `eliminatedTeams`), from the next sync after a result; nobody is once the final is won. Copies already
+  pulled still build and play. The cards
   they made slide to the rarest slots; generated cards fill the rest, each on its own picture with a
   border, finish and signature of its rarity. Each copy rolls its own **main** (the owner's chosen
   stat, else one of the player's 3 best stats at their position, else any stat on the position's

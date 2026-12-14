@@ -13,7 +13,7 @@ import fs from "node:fs";
 import { fileURLToPath } from "node:url";
 import { DIVISIONS } from "../../public/lib/divisions.js";
 import { isRemovedAccount } from "../../public/lib/removed-accounts.js";
-import { parseCsv, parseGroups } from "../../public/lib/mini-schedule.js";
+import { parseCsv, parseGroups, parsePlayoffs } from "../../public/lib/mini-schedule.js";
 import { NEXT_MINI } from "../../public/lib/minis.js";
 
 const SHEET = NEXT_MINI.sheet;
@@ -95,10 +95,13 @@ async function main() {
     const groups = parseGroups(await tab("Groups"));
     if (!groups.groups.length) throw new Error("no groups read (layout changed?)");
     const g = `${data}${NEXT_MINI.key}-groups.json`;
-    const body = (x) => JSON.stringify({ groups: x.groups, matches: x.matches });
+    const body = (x) => JSON.stringify({ groups: x.groups, matches: x.matches, playoffs: x.playoffs });
     const was = fs.existsSync(g) ? JSON.parse(fs.readFileSync(g, "utf8")) : null;
+    // The playoff bracket (Playoffs tab); the last copy if it can't be read.
+    const po = await tab("Playoffs").then(parsePlayoffs).catch(() => []);
+    groups.playoffs = po.length ? po : was?.playoffs ?? [];
     if (!was || body(was) !== body(groups)) fs.writeFileSync(g, `${JSON.stringify({ updated: new Date().toISOString(), ...groups }, null, 1)}\n`);
-    console.log(`${NEXT_MINI.key}-groups.json: ${groups.groups.length} groups, ${groups.matches.length} matches`);
+    console.log(`${NEXT_MINI.key}-groups.json: ${groups.groups.length} groups, ${groups.matches.length} matches, ${groups.playoffs.length} playoff matches`);
   } catch (e) { console.log(`::warning::Groups tab not read: ${e.message}`); }
   console.log(`winter-mini-signups.json: ${signups.length} sign-ups (${captains.length} captains, ${captains.filter((c) => c.budget == null).length} without draft money), ${signups.filter((s) => !s.name).length} without a name`);
 }

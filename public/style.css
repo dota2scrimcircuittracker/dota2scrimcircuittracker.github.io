@@ -6864,3 +6864,10 @@ tr.mr-row-avoid td:first-child { box-shadow: inset 3px 0 0 var(--loss, #e05a5a);
 .sb-place.out b { color: var(--ember); }
 .sb-place small { font-size: 11px; color: var(--dim); }
 .sb-place span { font-size: 13px; font-weight: 700; margin-top: 2px; }
+/* The playoff bracket (playoffBracketHtml): four columns, each under its round's name and night. */
+.sb-draw.sb-po { width: 868px; height: 482px; margin-top: 14px; }
+.sb-po .sb-box { width: 190px; }
+.sb-lines .open { stroke: var(--dim); opacity: .6; stroke-width: 2; }
+.sb-round { position: absolute; top: 0; width: 190px; display: flex; justify-content: space-between; align-items: baseline; }
+.sb-round b { font-family: var(--display); font-size: 16px; letter-spacing: .02em; }
+.sb-round small { font-size: 11px; color: var(--dim); }

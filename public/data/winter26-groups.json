@@ -303,5 +303,95 @@
    "a": "furious",
    "b": "ipa"
   }
+ ],
+ "playoffs": [
+  {
+   "round": 1,
+   "n": 1,
+   "a": "phoenixy",
+   "b": "ipa",
+   "as": null,
+   "bs": null
+  },
+  {
+   "round": 1,
+   "n": 2,
+   "a": "dank_smokah",
+   "b": "sleepiest",
+   "as": null,
+   "bs": null
+  },
+  {
+   "round": 1,
+   "n": 3,
+   "a": "fav",
+   "b": "bm1149",
+   "as": null,
+   "bs": null
+  },
+  {
+   "round": 1,
+   "n": 4,
+   "a": "a1tron",
+   "b": "prevost",
+   "as": null,
+   "bs": null
+  },
+  {
+   "round": 2,
+   "n": 1,
+   "a": "foreigner",
+   "b": "",
+   "as": null,
+   "bs": null
+  },
+  {
+   "round": 2,
+   "n": 2,
+   "a": "kii",
+   "b": "",
+   "as": null,
+   "bs": null
+  },
+  {
+   "round": 2,
+   "n": 3,
+   "a": "pitchblack",
+   "b": "",
+   "as": null,
+   "bs": null
+  },
+  {
+   "round": 2,
+   "n": 4,
+   "a": "spike",
+   "b": "",
+   "as": null,
+   "bs": null
+  },
+  {
+   "round": 3,
+   "n": 1,
+   "a": "",
+   "b": "",
+   "as": null,
+   "bs": null
+  },
+  {
+   "round": 3,
+   "n": 2,
+   "a": "",
+   "b": "",
+   "as": null,
+   "bs": null
+  },
+  {
+   "round": 4,
+   "n": 1,
+   "a": "",
+   "b": "",
+   "as": null,
+   "bs": null
+  }
  ]
 }

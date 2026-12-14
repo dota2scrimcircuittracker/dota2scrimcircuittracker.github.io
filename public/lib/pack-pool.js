@@ -25,6 +25,11 @@ export function cardsOf(res) {
   return out;
 }
 
+// The pool with `out: true` on the players whose account is in `accounts` (Set): their team is knocked out
+// of the mini, so packs stop dealing them (lib/player-packs.js openPlayerPack). They stay in the pool:
+// copies already pulled still draw, build and play.
+export const markOut = (pool, accounts) => pool.map(({ out, cards, ...p }) => ({ ...p, ...(accounts.has(Number(p.account)) ? { out: true } : {}), cards }));
+
 // players: [{ account, pos }]. cardsByAccount: Map(account -> cardsOf answer). heroesOf(account) -> their
 // played heroes [{ hero (name), games, wins }]. bestOf(account, pos) -> [stat] best first. items: the
 // catalog items a generated card can wear (generatable). artOf(hero name) -> art ids. allHeroes: every

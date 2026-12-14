@@ -1,22 +1,20 @@
-// The current mini's group stage on the page (lib/mini-schedule.js): the group tables, the matches
-// with the model's odds, and a team's scouting. Read by the mini's Teams tab (pages/standings.js),
+// The current mini's group stage and playoffs on the page (lib/mini-schedule.js): the group tables, the
+// matches with the model's odds, the playoff bracket, and a team's scouting. Read by the mini's Teams tab (pages/standings.js),
 // team pages (pages/teams.js), Content (pages/week.js).
 // The groups come from the admins' sheet, read live (it allows the browser to), else the sync's copy
 // (public/data/<mini>-groups.json).
 import { NEXT_MINI } from "../lib/minis.js";
-import { parseCsv, parseGroups, groupStage, groupTable, teamStrengths, matchChance, modelPick, ROUND_NAMES, banTargets, teamHeroPool, swissBracket } from "../lib/mini-schedule.js";
+import { parseCsv, parseGroups, parsePlayoffs, playoffStage, PLAYOFF_ROUNDS, groupStage, groupTable, teamStrengths, matchChance, modelPick, ROUND_NAMES, banTargets, teamHeroPool, swissBracket } from "../lib/mini-schedule.js";
 import { esc, pct, teamLink, playerLink, portrait, heroHref } from "../core.js";
 
 const get = (f) => fetch(`data/${f}`, { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
 
-// The live Groups tab, or null after 4 seconds or on any failure.
-async function liveSheet() {
+// One of the sheet's tabs as CSV rows, or null after 4 seconds or on any failure.
+async function liveTab(name) {
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 4000);
   try {
-    const r = await fetch(`https://docs.google.com/spreadsheets/d/${NEXT_MINI.sheet}/gviz/tq?tqx=out:csv&sheet=Groups`, { signal: ctl.signal, cache: "no-store" });
-    if (!r.ok) return null;
-    const s = parseGroups(parseCsv(await r.text()));
-    return s.groups.length ? s : null;
+    const r = await fetch(`https://docs.google.com/spreadsheets/d/${NEXT_MINI.sheet}/gviz/tq?tqx=out:csv&sheet=${name}`, { signal: ctl.signal, cache: "no-store" });
+    return r.ok ? parseCsv(await r.text()) : null;
   } catch { return null; } finally { clearTimeout(t); }
 }
 
@@ -27,14 +25,17 @@ export async function miniGroupStage(src) {
   if (src?.key !== NEXT_MINI.key) return null;
   if (cached && Date.now() - cached.at < 60e3) return cached.ready;
   const ready = (async () => {
-    const [d, live, file, signups, scout, hist, pubs] = await Promise.all([src.data(), liveSheet(), get(`${NEXT_MINI.key}-groups.json`),
+    const [d, groupRows, playoffRows, file, signups, scout, hist, pubs] = await Promise.all([src.data(), liveTab("Groups"), liveTab("Playoffs"), get(`${NEXT_MINI.key}-groups.json`),
       get("winter-mini-signups.json"), get("mini-scout.json"), get("mini-history.json"), get("mini-pubs.json")]);
+    const read = groupRows && parseGroups(groupRows), live = read?.groups.length ? read : null;
     const sheet = live ?? (file?.groups?.length ? file : null);
     if (!sheet) return null;
     const stage = groupStage(sheet, d, NEXT_MINI.nights[0]);
+    const livePo = playoffRows ? parsePlayoffs(playoffRows) : [];
+    const playoffs = playoffStage(livePo.length ? livePo : file?.playoffs ?? [], d, NEXT_MINI.nights);
     const strengths = teamStrengths(d.teams, signups?.players ?? [], (id) => ({ leagues: scout?.players?.[id]?.leagues, hist: hist?.players?.[id] }));
     const name = Object.fromEntries(d.teams.map((t) => [t.id, t.name]));
-    return { d, stage, strengths, name, live: !!live, updated: live ? null : file?.updated ?? null, pubsOf: (id) => pubs?.players?.[id] ?? null, pubDays: pubs?.days ?? 60 };
+    return { d, stage, playoffs, strengths, name, live: !!live, updated: live ? null : file?.updated ?? null, pubsOf: (id) => pubs?.players?.[id] ?? null, pubDays: pubs?.days ?? 60 };
   })().catch((e) => { console.warn(e); cached = null; return null; });
   cached = { at: Date.now(), ready };
   return ready;
@@ -44,7 +45,7 @@ const time = (s) => new Date(s * 1000).toLocaleString(undefined, { weekday: "sho
 const clock = (s) => new Date(s * 1000).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
 const played = (s) => s.home_score != null && s.away_score != null;
 // "Round 2 · about 10:15 PM" (rounds after the first are estimates).
-export const whenLabel = (s) => `${ROUND_NAMES[s.round - 1]} · ${s.round > 1 ? "about " : ""}${s.round > 1 ? clock(s.time) : time(s.time)}`;
+export const whenLabel = (s) => s.playoff ? `${PLAYOFF_ROUNDS[s.round - 1]} · ${s.round === 2 || s.round === 3 ? "about " : ""}${time(s.time)}` : `${ROUND_NAMES[s.round - 1]} · ${s.round > 1 ? "about " : ""}${s.round > 1 ? clock(s.time) : time(s.time)}`;
 
 // One match as a line: both teams, the model's odds or the result.
 function matchLine(src, ctx, s, mark = null) {
@@ -103,7 +104,8 @@ export function groupsHtml(src, ctx, { mark = null, title = true } = {}) {
 export function upcomingHtml(src, ctx, { team = null, limit = 12 } = {}) {
   if (!ctx) return "";
   const n = ctx.name;
-  const list = ctx.stage.series.filter((s) => !played(s) && s.home != null && s.away != null && (team == null || s.home === team || s.away === team))
+  const sub = (s) => (s.playoff ? "" : `<small>Group ${esc(s.group)}</small>`);
+  const list = [...ctx.stage.series, ...ctx.playoffs.series].filter((s) => !played(s) && s.home != null && s.away != null && (team == null || s.home === team || s.away === team))
     .sort((a, b) => a.time - b.time || a.id - b.id).slice(0, limit);
   if (!list.length) return "";
   return `<div class="fixtures reveal">${list.map((s, i) => {
@@ -111,9 +113,9 @@ export function upcomingHtml(src, ctx, { team = null, limit = 12 } = {}) {
     const bar = o ? `<div class="st-odds" title="Model: ${esc(n[s.home])} ${pct(o.home)} · ${esc(n[s.away])} ${pct(o.away)}">${[["home", "h"], ["away", "a"]].map(([k, c]) => `<span class="${c}" style="flex:${o[k].toFixed(3)}">${pct(o[k])}</span>`).join("")}</div>
       <div class="meta">Model leans ${esc(n[s[modelPick(o)]])}</div>` : `<div class="n" style="font-size:22px">VS</div>`;
     return `<div class="fixture st-next" style="--i:${i}">
-      <div class="fx-team a">${teamLink(src, n[s.home], s.home)}<small>Group ${esc(s.group)}</small></div>
-      <div class="fx-score"><div class="meta">${esc(whenLabel(s))} · Bo1</div>${bar}</div>
-      <div class="fx-team b">${teamLink(src, n[s.away], s.away)}<small>Group ${esc(s.group)}</small></div>
+      <div class="fx-team a">${teamLink(src, n[s.home], s.home)}${sub(s)}</div>
+      <div class="fx-score"><div class="meta">${esc(whenLabel(s))} · Bo${s.best_of}</div>${bar}</div>
+      <div class="fx-team b">${teamLink(src, n[s.away], s.away)}${sub(s)}</div>
     </div>`;
   }).join("")}</div>
     <p class="table-note keep">Round 1 starts at 9 PM Eastern; later rounds' times are estimates. ${modelNote}</p>`;
@@ -130,7 +132,7 @@ export function teamGroupHtml(src, ctx, teamId) {
   const g = ctx.stage.groups.find((x) => x.teams.includes(teamId));
   if (!g) return "";
   const n = ctx.name, d = ctx.d, team = d.teams.find((t) => t.id === teamId);
-  const mine = ctx.stage.series.filter((s) => s.home === teamId || s.away === teamId);
+  const mine = [...ctx.stage.series, ...ctx.playoffs.series].filter((s) => s.home === teamId || s.away === teamId);
   const next = mine.filter((s) => !played(s)).sort((a, b) => a.time - b.time)[0] ?? null;
   const oppId = next ? (next.home === teamId ? next.away : next.home) : null, opp = d.teams.find((t) => t.id === oppId);
   const o = next && matchChance(ctx.strengths, next), myChance = o ? (next.home === teamId ? o.home : o.away) : null;
@@ -142,9 +144,11 @@ export function teamGroupHtml(src, ctx, teamId) {
       <h4>${banTitle}</h4>
       ${banList(src, banTargets(t.players, ctx.pubsOf, 5))}
     </div>`;
+  // The next playoff match's other team, before it's known.
+  const oppName = oppId != null ? teamLink(src, n[oppId], oppId) : next?.playoff ? esc(playoffHolder(ctx, next, next.home === teamId ? 1 : 0)) : "TBD";
   return `<h2 id="group-stage">Group ${esc(g.key)}</h2>
     ${next ? `<div class="ms-next">
-      <div><span class="ms-kicker">Next match</span><b>${esc(whenLabel(next))}</b> v ${teamLink(src, n[oppId], oppId)}</div>
+      <div><span class="ms-kicker">Next match</span><b>${esc(whenLabel(next))}</b> v ${oppName}</div>
       ${myChance != null ? `<div class="ms-chance"><span class="ms-kicker">Model</span><b>${pct(myChance)}</b> to win · strength ${ctx.strengths.get(teamId) ?? "—"} v ${ctx.strengths.get(oppId) ?? "—"}</div>` : ""}
     </div>` : ""}
     <div class="ms-groups one">${groupCard(src, ctx, g, teamId)}</div>
@@ -176,19 +180,21 @@ export async function wireTeamGroup(root, src, ctx) {
 const BW = 170, X = [0, 200, 400, 600], Y = { o1: 24, o2: 144, wm: 84, lm: 224, em: 154 };
 
 // One match box: a caption, then the two teams (a placeholder until a team is known) and the result.
-function bracketBox(src, ctx, s, key, caption, holders) {
+const bracketBox = (src, ctx, s, key, caption, holders) =>
+  matchBox(src, ctx, s, X[key === "o1" || key === "o2" ? 0 : key === "em" ? 2 : 1], Y[key], caption, holders);
+function matchBox(src, ctx, s, x, y, caption, holders) {
   const n = ctx.name, done = s && played(s), o = s && !done ? matchChance(ctx.strengths, s) : null;
   const row = (k, i) => {
     const id = s?.[k], won = done && ((k === "home" && s.home_score > s.away_score) || (k === "away" && s.away_score > s.home_score));
     const score = done ? `<b>${s[`${k}_score`]}</b>` : o ? `<small class="sb-odds" title="Model's chance">${pct(o[k])}</small>` : "";
     return `<div class="sb-row${done ? (won ? " won" : " lost") : ""}"><span class="sb-name">${id != null ? teamLink(src, n[id], id) : `<span class="muted">${esc(holders[i])}</span>`}</span>${score}</div>`;
   };
-  const when = s?.time ? `${s.round > 1 && !done ? "about " : ""}${clock(s.time)}` : "";
+  const when = s?.time ? `${s.round > 1 && s.round < 4 && !done ? "about " : ""}${clock(s.time)}` : "";
   // A match with a synced game opens it (the caption is the link; the team names link to the teams).
   // One decided without a game (a forfeit) says so.
   const href = s?.game != null ? src.link({ id: String(s.game) }) : null;
   const cap = `${esc(caption)}${when ? ` · ${esc(when)}` : ""}`;
-  return `<div class="sb-box${href ? " has-game" : ""}" style="left:${X[key === "o1" || key === "o2" ? 0 : key === "em" ? 2 : 1]}px;top:${Y[key]}px">
+  return `<div class="sb-box${s?.playoff ? ` sb-r${s.round}` : ""}${href ? " has-game" : ""}" style="left:${x}px;top:${y}px">
     <div class="sb-cap">${href ? `<a class="sb-game" href="${href}" title="Open the game">${cap} <span aria-hidden="true">›</span></a>` : done ? `${cap} <span class="sb-nogame" title="No game was found for this match: the result comes from the sheet or the later matches">· no game</span>` : cap}</div>
     ${row("home", 0)}${row("away", 1)}
   </div>`;
@@ -238,4 +244,39 @@ export function groupBracketsHtml(src, ctx) {
       </div></div></section>`;
     }).join("")}
     <p class="table-note">${sourceNote(ctx)} ${modelNote}</p>`;
+}
+
+// ---------- the Bracket tab: the playoffs ----------
+
+// Who an open playoff slot waits for: "Winner of phoenixy / ipa" once that match's teams are known,
+// else the match. `side`: 0 the first team, 1 the second.
+function playoffHolder(ctx, s, side) {
+  if (s.round === 1 || (s.round === 2 && side === 0)) return "TBD";
+  const n = s.round === 2 ? s.n : 2 * s.n - 1 + side;
+  const f = ctx.playoffs.series.find((x) => x.round === s.round - 1 && x.n === n);
+  const short = (id) => ctx.name[id].replace(/^Team /, "");
+  return f?.home != null && f.away != null ? `${short(f.home)} / ${short(f.away)}` : `Winner of ${s.round === 4 ? "semifinal" : "R" + (s.round - 1) + " match"} ${n}`;
+}
+
+// The bracket as the admins' Playoffs tab draws it: round 1 level with the round 2 slot it feeds.
+const PX = [0, 226, 452, 678], PW = 190, PTOP = 34;
+const poY = (s) => PTOP + (s.round === 1 ? 14 + (s.n - 1) * 112 : s.round === 2 ? (s.n - 1) * 112 : s.round === 3 ? 56 + (s.n - 1) * 224 : 168);
+export function playoffBracketHtml(src, ctx) {
+  const po = ctx?.playoffs;
+  if (!po?.series.length) return `<div class="panel empty">The playoff bracket isn't posted yet.</div>`;
+  const day = (i) => new Date(`${NEXT_MINI.nights[i]}T12:00:00`).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const lines = po.series.filter((s) => s.round < 4).map((s) => {
+    const to = po.series.find((x) => x.round === s.round + 1 && x.n === (s.round === 1 ? s.n : Math.ceil(s.n / 2)));
+    const y = poY(s) + 48, x = PX[s.round - 1] + PW, x2 = PX[s.round], y2 = poY(to) + (s.round === 1 ? 62 : 48), mid = (x + x2) / 2;
+    return `<polyline class="${played(s) ? "win" : "open"}" points="${x},${y} ${mid},${y} ${mid},${y2} ${x2},${y2}"/>`;
+  }).join("");
+  const cap = (s) => (s.round === 3 ? `Semifinal ${s.n}` : s.round === 4 ? "Grand final" : `Match ${s.n}`);
+  return `<p class="table-note keep">The top two of each group, single elimination. Round 1, round 2 and the semifinals are Bo1s on ${esc(day(1))}, 9 PM Eastern; the grand final is a Bo3 on ${esc(day(2))}, 9 PM Eastern.</p>
+    <div class="sb-scroll"><div class="sb-draw sb-po">
+      <svg class="sb-lines" width="868" height="482" aria-hidden="true">${lines}</svg>
+      ${PLAYOFF_ROUNDS.map((r, i) => `<div class="sb-round sb-r${i + 1}" style="left:${PX[i]}px"><b>${esc(r)}</b><small>${esc(day(i === 3 ? 2 : 1))} · Bo${i === 3 ? 3 : 1}</small></div>`).join("")}
+      ${po.series.map((s) => matchBox(src, ctx, s, PX[s.round - 1], poY(s), cap(s), [playoffHolder(ctx, s, 0), playoffHolder(ctx, s, 1)])).join("")}
+      ${po.champion != null ? bracketPlace(src, ctx, po.champion, PX[3], 290, "Champion", NEXT_MINI.name, false) : ""}
+    </div></div>
+    <p class="table-note">Bracket from the admins' info sheet; times after round 1 are estimates. ${modelNote}</p>`;
 }

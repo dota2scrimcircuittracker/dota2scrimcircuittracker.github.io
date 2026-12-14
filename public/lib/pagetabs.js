@@ -1,4 +1,5 @@
 import { shopVisible } from "./shop-flag.js";
+import { NEXT_MINI } from "./minis.js";
 // The tabs on the team, player, hero and standings pages, in order: the one list both the page
 // (its tab bar) and, for the league pages, the nav dropdowns read, so the two can't drift apart.
 // Each entry: [id, label or (src) => label, { ad2l: true } if the tab only exists on AD2L].
@@ -43,13 +44,14 @@ export const SCHEDULE_TABS = [["scrims", "Scrims"], ["players", "Player schedule
 // The scrims' Teams page: the table built from the games, every match, and the team cards.
 export const SCRIM_TEAMS_TABS = [["table", "Table"], ["matches", "Matches"], ["teams", "Teams"]];
 // Race: AD2L divisions only, not All (sixty lines on one chart), once two league nights are in.
-// Bracket: each division's own playoffs, so not All, nor a past mini (no bracket of its own).
+// Bracket: each division's own playoffs, so not All, nor a past mini (no bracket of its own). The
+// current mini's comes from the admins' sheet (parts/mini-schedule.js).
 export const STANDINGS_TABS = [
-  ["table", "Table"], ["matches", "Matches"], ["cross", "Crosstable"], ["race", "Race", { div: true }], ["bracket", "Bracket", { div: true, mini: false }],
+  ["table", "Table"], ["matches", "Matches"], ["cross", "Crosstable"], ["race", "Race", { div: true }], ["bracket", "Bracket", { div: true, mini: "current" }],
 ];
 
-// mini: false: not on a past mini.
-const exists = (src, opts = {}) => (!opts.ad2l || !!src.ad2l) && (!opts.div || (!!src.ad2l && !src.all)) && (opts.mini !== false || !src.mini);
+// mini: false: not on a mini. "current": only on the current one (lib/minis.js NEXT_MINI).
+const exists = (src, opts = {}) => (!opts.ad2l || !!src.ad2l) && (!opts.div || (!!src.ad2l && !src.all)) && (!src.mini || (opts.mini === "current" ? src.key === NEXT_MINI.key : opts.mini !== false));
 const labelOf = (label, src) => (typeof label === "function" ? label(src) : label);
 
 // The tabs this source can have, as [id, label].

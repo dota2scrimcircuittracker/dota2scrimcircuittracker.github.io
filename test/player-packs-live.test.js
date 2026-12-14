@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { refillPlayerPacks, spendPlayerPack, rollMainStat, openPlayerPack, PLAYER_PACK_CAP, PLAYER_PACK_INTERVAL_MS as H3 } from '../public/lib/player-packs.js';
-import { buildPackPool, cardsOf } from '../public/lib/pack-pool.js';
+import { buildPackPool, cardsOf, markOut } from '../public/lib/pack-pool.js';
 import { WINTER } from '../public/lib/winter.js';
 import { statsFor, bonusPct } from '../public/lib/card-bonus.js';
 
@@ -66,6 +66,14 @@ test('a pack rolls rarities at the player pack odds; arcana only from players wh
   assert.equal(p3.rarity, 'arcana');
   assert.equal(p3.account, 99);
   assert.equal(p3.entry, 'e99');
+});
+
+test('packs skip knocked-out players, unless a position has nobody else', () => {
+  const p = markOut(pool, new Set([10, 20, 30, 40, 50]));
+  assert.deepEqual(p.filter((x) => x.out).map((x) => x.account), [10, 20, 30, 40, 50]);
+  for (const u of [0, 0.3, 0.7, 0.999]) assert.deepEqual(openPlayerPack(p, () => u).map((c) => c.account), [11, 21, 31, 41, 51]);
+  assert.equal(openPlayerPack(markOut(pool, new Set([30, 31])), () => 0)[2].account, 30);
+  assert.ok(!markOut(p, new Set()).some((x) => x.out), 'marks are worked out afresh each time');
 });
 
 test('a pack needs players at every position', () => {

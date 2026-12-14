@@ -105,12 +105,16 @@ export function rollMainStat(pos, chosen, best, random = Math.random) {
 }
 
 // One pack: five copies, one per position (pos 1 first). pool: player-pack-pool.json's players
-// [{ account, pos, best, cards: [{ rarity, main, entry? }] }]. Each card rolls its rarity at its position
+// [{ account, pos, best, cards: [{ rarity, main, entry? }], out? }]. Players marked `out` (their team is
+// knocked out of the mini) aren't dealt, unless a position has nobody else. Each card rolls its rarity at its position
 // (positionOdds over PLAYER_PACK_ODDS), then a player at that position with a card at that rarity, then
 // the copy's main and two subs (lib/card-bonus.js). -> [{ account, pos, rarity, entry, main: { stat, pct },
 // subs: [{ stat, pct } x2] }]
 export function openPlayerPack(pool, random = Math.random) {
-  const at = Object.fromEntries(SLOTS.map((p) => [p, (pool ?? []).filter((x) => x.pos === p && x.cards?.length)]));
+  const at = Object.fromEntries(SLOTS.map((p) => {
+    const all = (pool ?? []).filter((x) => x.pos === p && x.cards?.length), left = all.filter((x) => !x.out);
+    return [p, left.length ? left : all];
+  }));
   if (SLOTS.some((p) => !at[p].length)) throw new Error("Player packs aren't ready yet.");
   const has = Object.fromEntries(SLOTS.map((p) => [p, PACK_RARITIES.filter((r) => at[p].some((x) => x.cards.some((c) => c.rarity === r)))]));
   const odds = positionOdds(has);

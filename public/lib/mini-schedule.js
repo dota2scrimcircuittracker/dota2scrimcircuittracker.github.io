@@ -191,6 +191,84 @@ export function groupTable(group, series) {
     .sort((a, b) => b.w - a.w || a.l - b.l || a.seed - b.seed);
 }
 
+// ---------- the playoffs ----------
+
+// The bracket: 12 teams, single elimination. Round 1's four winners meet the four teams that start
+// in round 2, match for match; rounds 1 and 2 and the semifinals are Bo1s on the second night, the
+// grand final a Bo3 on the last.
+export const PLAYOFF_ROUNDS = ["Round 1", "Round 2", "Semifinals", "Grand final"];
+const PO_SIZE = [4, 4, 2, 1];
+
+// The sheet's Playoffs tab (CSV rows) -> [{ round, n, a, b, as, bs }] (names, "" while open; scores or
+// null), or [] when the tab isn't the bracket. Each match is its title ("Round 1 Match #2", "Semi Finals
+// #1", "Grand Finals"), then its two teams in the rows below, their scores one column left.
+export function parsePlayoffs(rows) {
+  const out = [], at = (r, c) => (rows[r]?.[c] ?? "").trim();
+  const score = (r, c) => (/^\d+$/.test(at(r, c)) ? Number(at(r, c)) : null);
+  rows.forEach((row, r) => row.forEach((_, c) => {
+    const cell = at(r, c);
+    const m = /^round\s+([12])\s+match\s+#?(\d+)$/i.exec(cell), sf = /^semi\s*-?finals?\s+#?(\d+)$/i.exec(cell);
+    const round = m ? Number(m[1]) : sf ? 3 : /^grand\s+finals?$/i.test(cell) ? 4 : 0;
+    if (!round) return;
+    const n = m ? Number(m[2]) : sf ? Number(sf[1]) : 1;
+    if (n < 1 || n > PO_SIZE[round - 1]) return;
+    out.push({ round, n, a: at(r + 1, c), b: at(r + 2, c), as: score(r + 1, c - 1), bs: score(r + 2, c - 1) });
+  }));
+  return out.sort((x, y) => x.round - y.round || x.n - y.n);
+}
+
+// The playoffs as series. `matches`: parsePlayoffs' result. `d`: the mini's data. `nights`: its nights
+// (Y-M-D): the second is every round but the final, the third the final.
+// -> { series: [{ id, playoff: true, round, n, home, away, time, home_score, away_score, best_of, from, game }],
+//      champion: team id | null, unknown: [sheet names] }
+// A winner fills their slot in the next match before the sheet does. Results, first found: the synced
+// games between the two that night ("games"), the sheet's scores, or the team the sheet has in the
+// next match ("sheet").
+export function playoffStage(matches, d, nights) {
+  const series = [], unknown = new Set();
+  if (!matches?.length) return { series, champion: null, unknown: [] };
+  const raw = (round, n) => matches.find((m) => m.round === round && m.n === n) ?? null;
+  const idOf = (name) => { if (!name) return null; const t = teamFor(name, d.teams); if (!t) unknown.add(name); return t?.id ?? null; };
+  const won = (round, n) => { const s = series.find((x) => x.round === round && x.n === n); return s ? winnerOf(s) : null; };
+  for (let round = 1; round <= 4; round++) {
+    for (let n = 1; n <= PO_SIZE[round - 1]; n++) {
+      const m = raw(round, n), best_of = round === 4 ? 3 : 1, need = (best_of + 1) / 2;
+      // Who the bracket sends here: round 2's second team from round 1, both teams after that.
+      const feeds = round === 1 ? [null, null] : round === 2 ? [null, won(1, n)] : [won(round - 1, 2 * n - 1), won(round - 1, 2 * n)];
+      const home = idOf(m?.a) ?? feeds[0], away = idOf(m?.b) ?? feeds[1];
+      const day = round === 4 ? nights[2] : nights[1], start = nightStart(day), est = start + (round === 4 ? 0 : ROUND_AT[round - 1] * 60);
+      let home_score = null, away_score = null, from = null, time = est, game = null;
+      if (home != null && away != null) {
+        const synced = (d.series ?? []).find((s) => ((s.home === home && s.away === away) || (s.home === away && s.away === home)) && s.time >= start - 3 * 3600 && s.time < start + 12 * 3600);
+        if (synced) { time = round === 1 || round === 4 ? Math.min(est, synced.time) : synced.time; game = synced.id; }
+        const next = round < 4 ? raw(round + 1, round === 1 ? n : Math.ceil(n / 2)) : null;
+        const through = next ? [next.a, next.b].filter(Boolean).map((x) => teamFor(x, d.teams)?.id).filter((x) => x === home || x === away) : [];
+        if (synced && winnerOf(synced) != null && Math.max(synced.home_score, synced.away_score) >= need) {
+          [home_score, away_score] = synced.home === home ? [synced.home_score, synced.away_score] : [synced.away_score, synced.home_score];
+          from = "games";
+        } else if (m?.as != null && m.bs != null && m.as !== m.bs && Math.max(m.as, m.bs) >= need) {
+          [home_score, away_score, from] = [m.as, m.bs, "sheet"];
+        } else if (through.length === 1) {
+          [home_score, away_score, from] = [through[0] === home ? 1 : 0, through[0] === home ? 0 : 1, "sheet"];
+        }
+      }
+      series.push({ id: Number(day.replace(/-/g, "")) * 100 + round * 10 + n, playoff: true, round, n, home, away, time, home_score, away_score, best_of, from, game });
+    }
+  }
+  return { series, champion: won(4, 1), unknown: [...unknown] };
+}
+
+// The teams knocked out so far, from playoffStage's result: every team the bracket doesn't have (out in
+// the groups), then each playoff match's loser. Nobody before the bracket is posted in full (12 known
+// teams), nor once the grand final is won: the mini is over. -> Set(team id)
+export function eliminatedTeams(playoffs, teams) {
+  const started = new Set(playoffs.series.filter((s) => s.round <= 2).flatMap((s) => (s.round === 1 ? [s.home, s.away] : [s.home])).filter((t) => t != null));
+  if (playoffs.champion != null || started.size !== 12) return new Set();
+  const out = new Set(teams.map((t) => t.id).filter((id) => !started.has(id)));
+  for (const s of playoffs.series) { const w = winnerOf(s); if (w != null) out.add(w === s.home ? s.away : s.home); }
+  return out;
+}
+
 // ---------- the model ----------
 
 // How far a team's strength (lib/mini-draft.js teamRating: its best seating, each player's MMR plus
@@ -220,7 +298,7 @@ export function teamStrengths(teams, signups, scoutOf = () => ({})) {
 export function matchChance(strengths, s) {
   const h = strengths.get(s.home), a = strengths.get(s.away);
   if (h == null || a == null) return null;
-  const p = bo1Chance(h, a);
+  const one = bo1Chance(h, a), p = s.best_of === 3 ? one * one * (3 - 2 * one) : one;
   return { home: p, away: 1 - p };
 }
 

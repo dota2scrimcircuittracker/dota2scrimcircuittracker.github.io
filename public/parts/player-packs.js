@@ -129,7 +129,7 @@ export async function mountPlayerPacks(host, { getState = () => null, run, accou
         return `<li><button type="button" class="wc-tile${p.copies ? "" : " none"}" data-wc-open="${p.account}" style="--rarity:${color}">
           <span class="wc-top"><strong>${esc(v.nameOf(p.account))}</strong><span class="wp-tag">${top ? label(top.rarity) + " · " : ""}Pos ${p.pos}</span></span>
           <span class="wc-bar"><i style="width:${Math.round((p.found / p.total) * 100)}%"></i></span>
-          <span class="wc-meta">${p.copies ? `${p.found} / ${p.total} stats found` : "Not pulled yet"}${b ? ` · <b>${esc(buildText(b))}</b>` : ""}</span></button></li>`;
+          <span class="wc-meta">${p.copies ? `${p.found} / ${p.total} stats found` : v.players.get(Number(p.account))?.out ? "Knocked out · no longer in packs" : "Not pulled yet"}${b ? ` · <b>${esc(buildText(b))}</b>` : ""}</span></button></li>`;
       }).join("")}</ul></section>`;
   };
   const playerPage = (p) => {
@@ -198,7 +198,7 @@ export async function mountPlayerPacks(host, { getState = () => null, run, accou
     const pulls = lastPulls?.account === account ? lastPulls.pulls : null;
     host.innerHTML = PAINT_FILTER + `<div class="pack-intro wp-intro"><div class="gift-hero">${CARDS_ICON}</div>
         <h3>${n} player pack${n === 1 ? "" : "s"} ready</h3>
-        <p>Five player cards in every pack, one for each position, from every Winter Mini player. Each copy gets a main bonus (the stat the card's owner chose, or one of the player's 3 best stats) and two random sub bonuses.</p>
+        <p>Five player cards in every pack, one for each position, ${[...v.players.values()].some((p) => p.out) ? "from the Winter Mini teams still in. Knocked-out players aren't in packs any more; cards you already have stay yours." : "from every Winter Mini player."} Each copy gets a main bonus (the stat the card's owner chose, or one of the player's 3 best stats) and two random sub bonuses.</p>
         <p class="pack-odds">${ODDS} <small>Odds per card. A new player pack every 3 hours, up to ${PLAYER_PACK_CAP} stored.</small></p></div>
       <div class="pack-list wp-list">${Array.from({ length: n }, () => `<button type="button" class="pack-box available" data-wp-open style="--rarity:${GOLD}">${CARDS_ICON}<strong>Winter player pack</strong><small>5 player cards · one per position</small></button>`).join("")}${n < PLAYER_PACK_CAP ? `<div class="pack-box charging" style="--rarity:${GOLD}">${CARDS_ICON}<strong>Next player pack</strong><b data-wp-timer>--:--:--</b><small>${n} / ${PLAYER_PACK_CAP} stored</small></div>` : ""}</div>
       ${pulls ? `<div class="pack-results wp-results" aria-live="polite"><h3 data-wp-heading></h3><div class="wp-pulls">${pulls.map((c, i) => `<div class="wp-pull${revealed[i] ? " revealed" : ""}" style="--rarity:${RARITY_COLOR[c.rarity]};--delay:${i * 80}ms">

@@ -1,7 +1,8 @@
 // AD2L Teams tab: standings, Matches (series by week) and Crosstable.
 import { teamTags, teamInitials } from "../lib/team-tags.js";
-import { miniGroupStage, groupsHtml, upcomingHtml, groupBracketsHtml } from "../parts/mini-schedule.js";
+import { miniGroupStage, groupsHtml, upcomingHtml, groupBracketsHtml, playoffBracketHtml } from "../parts/mini-schedule.js";
 import { noGameSeries } from "../lib/mini-schedule.js";
+import { NEXT_MINI, miniStatus } from "../lib/minis.js";
 import { lineChart, wireCharts } from "../lib/charts.js";
 import { isPlayed, matchOdds, matchPostOdds, tune, fitRatings } from "../lib/predict.js";
 import { withDraft, draftData, draftDataFor, draftAt } from "../parts/cmdraft.js";
@@ -238,7 +239,10 @@ export async function renderStandings(src) {
   const split = !!DIVISIONS[src.key]?.views && !src.view;
   const allPost = src.all || (split && !src.past) ? [] : d.series.filter(isPostseason);
   const ps = allPost.length && !src.mini ? postseason(d.teams, d.series, ratings) : null;
-  const done = src.past || !!ps?.decided.some((m) => m.id === "gf" && m.winner != null);
+  // The current mini is listed with the past ones, but its playoffs run over two nights: no final
+  // standings (or champion) until its grand final has a winner or its last night is over.
+  const playing = src.key === NEXT_MINI.key && mstage?.playoffs.champion == null && miniStatus(NEXT_MINI) !== "done";
+  const done = (src.past && !playing) || !!ps?.decided.some((m) => m.id === "gf" && m.winner != null);
   const post = done ? allPost : [];
   const roles = ps?.roles ?? null;
   const isTiebreak = (s) => roles?.get(s.id)?.kind === "tiebreak";
@@ -314,9 +318,10 @@ export async function renderStandings(src) {
   const raceHtml = src.all ? "" : nights.length >= 2 ? `<div class="race"></div>` : `<div class="panel empty">The race starts after the second league night.</div>`;
   // Bracket: the Content tab's (results so far, no picks), drawn when the tab is first shown.
   // Before the group stage ends there's none yet, but the tab stays (the nav menu lists it).
-  // None on All, or on a past mini (its series are made from its games). A past season's is the
+  // None on All, or on a past mini (its series are made from its games). The current mini's comes from
+  // the admins' sheet. A past season's is the
   // whole bracket as it was played.
-  const bracketHtml = src.all || src.mini ? "" : regularEndOf(d) != null
+  const bracketHtml = src.key === NEXT_MINI.key ? playoffBracketHtml(src, mstage) : src.all || src.mini ? "" : regularEndOf(d) != null
     ? `<section class="wkb-box"><p class="table-note">${src.past ? "The playoffs as they were played." : `Results so far, no picks. <span class="po-maybe-note">A dashed box marks a match whose teams could still change.</span> Pick your own on <a href="${src.root}/predict?tab=bracket">Predict</a>.`}</p><div id="st-bracket"></div></section>`
     : `<div class="panel empty">The bracket shows once the group stage ends.</div>`;
 

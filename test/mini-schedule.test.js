@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseCsv, parseGroups, teamFor, groupStage, groupTable, resultsFromRecords, matchId, nightStart, bo1Chance, teamStrengths, matchChance, banTargets, teamHeroPool, swissBracket, noGameSeries } from "../public/lib/mini-schedule.js";
+import { parseCsv, parseGroups, teamFor, groupStage, groupTable, resultsFromRecords, matchId, nightStart, bo1Chance, teamStrengths, matchChance, banTargets, teamHeroPool, swissBracket, noGameSeries, parsePlayoffs, playoffStage, eliminatedTeams } from "../public/lib/mini-schedule.js";
 
 // The Groups tab as the sheet had it on Dec 10, 2026 (two of the six groups), before round 1.
 const CSV = `"","","Standings","","","Standings",""
@@ -159,4 +159,72 @@ test("noGameSeries: decided matches with no synced game, once each", () => {
   // Not played yet: not counted.
   d.series = [];
   assert.deepEqual(of({}), []);
+});
+
+// The Playoffs tab as the sheet had it on Dec 12, 2026: each title, then its two teams below.
+const PO = ["phoenixy", "ipa", "dank_smokah", "sleepiest", "fav", "bm1149", "a1tron", "prevost"], BYES = ["foreigner", "kii", "pitchblack", "spike"];
+const NIGHTS = ["2026-12-10", "2026-12-17", "2027-01-07"];
+const poTeams = [...PO, ...BYES, "rhino", "wolf"].map((x, i) => team(i + 1, x)); // phoenixy 1 ... spike 12; 13, 14 out in groups
+const poRows = (fill = {}) => {
+  const rows = [["", "Thursday Dec 17th 9:00 PM EST | All Bo1s"]];
+  const block = (col, title, a = "", b = "") => { const [x, y] = fill[title] ?? []; const r = (v, s = "") => { const l = []; l[col - 1] = s; l[col] = v; return Array.from(l, (z) => z ?? ""); };
+    rows.push(r(title), r(a || x?.[0] || "", x?.[1]), r(b || y?.[0] || "", y?.[1])); };
+  for (let i = 0; i < 4; i++) { block(6, `Round 2 Match #${i + 1}`, BYES[i]); block(2, `Round 1 Match #${i + 1}`, PO[2 * i], PO[2 * i + 1]); }
+  block(10, "Semi Finals #1"); block(10, "Semi Finals #2"); block(14, "Grand Finals");
+  return rows;
+};
+const at = (po, round, n) => po.series.find((s) => s.round === round && s.n === n);
+
+test("parsePlayoffs reads the bracket; another tab gives nothing", () => {
+  const m = parsePlayoffs(poRows());
+  assert.equal(m.length, 11);
+  assert.deepEqual(m[0], { round: 1, n: 1, a: "phoenixy", b: "ipa", as: null, bs: null });
+  assert.deepEqual([m[4].a, m[4].b], ["foreigner", ""]);
+  assert.deepEqual(parsePlayoffs(parseCsv(CSV)), []);
+  assert.deepEqual(playoffStage([], { teams: [] }, NIGHTS).series, []);
+});
+
+test("playoffStage: winners move on from synced games, the sheet's scores or its next match", () => {
+  const t0 = nightStart(NIGHTS[1]), t1 = nightStart(NIGHTS[2]);
+  let po = playoffStage(parsePlayoffs(poRows()), { teams: poTeams, series: [] }, NIGHTS);
+  assert.deepEqual(po.unknown, []);
+  assert.deepEqual([at(po, 1, 1).home, at(po, 1, 1).away, at(po, 2, 1).home, at(po, 2, 1).away, at(po, 4, 1).best_of], [1, 2, 9, null, 3]);
+  assert.equal(at(po, 1, 1).time, t0);
+  // A synced game, home and away swapped.
+  const g = (id, home, away, time, hs = 1, as = 0) => ({ id, home, away, time, home_score: hs, away_score: as });
+  const d = { teams: poTeams, series: [g(50, 2, 1, t0 + 60)] };
+  po = playoffStage(parsePlayoffs(poRows()), d, NIGHTS);
+  assert.deepEqual([at(po, 1, 1).home_score, at(po, 1, 1).away_score, at(po, 1, 1).from, at(po, 1, 1).game, at(po, 2, 1).away], [0, 1, "games", 50, 2]);
+  // The same teams' game on the group night isn't the playoff match.
+  assert.equal(at(playoffStage(parsePlayoffs(poRows()), { teams: poTeams, series: [g(51, 1, 2, nightStart(NIGHTS[0]))] }, NIGHTS), 1, 1).home_score, null);
+  // No game: the sheet names who went through.
+  const rows = poRows(); rows[rows.findIndex((r) => r.includes("Round 2 Match #2")) + 2][6] = "sleepiest";
+  po = playoffStage(parsePlayoffs(rows), d, NIGHTS);
+  assert.deepEqual([at(po, 1, 2).home_score, at(po, 1, 2).away_score, at(po, 1, 2).from], [0, 1, "sheet"]);
+  // The sheet's scores, one column left of the names.
+  const r = rows.findIndex((x) => x.includes("Round 1 Match #3")); rows[r + 1][1] = "1"; rows[r + 2][1] = "0";
+  assert.equal(at(playoffStage(parsePlayoffs(rows), d, NIGHTS), 2, 3).away, 5);
+  // All the way: the final needs two wins.
+  d.series.push(g(52, 3, 4, t0), g(53, 5, 6, t0), g(54, 7, 8, t0), g(55, 9, 2, t0 + 5000), g(56, 10, 3, t0 + 5000), g(57, 11, 5, t0 + 5000), g(58, 12, 7, t0 + 5000), g(59, 9, 10, t0 + 9000), g(60, 11, 12, t0 + 9000), g(61, 11, 9, t1, 1, 0));
+  po = playoffStage(parsePlayoffs(poRows()), d, NIGHTS);
+  assert.deepEqual([at(po, 4, 1).home, at(po, 4, 1).away, at(po, 4, 1).home_score, po.champion], [9, 11, null, null]);
+  d.series.at(-1).home_score = 2;
+  assert.equal(playoffStage(parsePlayoffs(poRows()), d, NIGHTS).champion, 11);
+});
+
+test("eliminatedTeams: out in the groups, then each loser; nobody before the bracket or after the final", () => {
+  const t0 = nightStart(NIGHTS[1]), d = { teams: poTeams, series: [] }, of = (rows = poRows()) => [...eliminatedTeams(playoffStage(parsePlayoffs(rows), d, NIGHTS), poTeams)].sort((a, b) => a - b);
+  assert.deepEqual(of(), [13, 14]);
+  d.series.push({ id: 1, home: 1, away: 2, time: t0, home_score: 0, away_score: 1 });
+  assert.deepEqual(of(), [1, 13, 14]);
+  assert.deepEqual(of([]), []);
+  const rows = poRows(); rows[rows.findIndex((r) => r.includes("phoenixy"))][2] = "someone";
+  assert.deepEqual(of(rows), [], "a name that matches no team: wait, don't knock a team out by mistake");
+  const done = { champion: 9, series: playoffStage(parsePlayoffs(poRows()), d, NIGHTS).series };
+  assert.equal(eliminatedTeams(done, poTeams).size, 0);
+});
+
+test("matchChance: a Bo3 favours the stronger team more than a Bo1", () => {
+  const st = new Map([[1, 6000], [2, 4000]]);
+  assert.ok(matchChance(st, { home: 1, away: 2, best_of: 3 }).home > matchChance(st, { home: 1, away: 2, best_of: 1 }).home);
 });
