@@ -185,6 +185,10 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
 }
 
 export function flipPlayerCard(c, on) {
+  // Marks the .7s turn, so a twin keeps the delayed face swap for it (style.css, .ft-turning).
+  c.classList.add("ft-turning");
+  clearTimeout(c._turning);
+  c._turning = setTimeout(() => c.classList.remove("ft-turning"), 700);
   c.classList.toggle("flipped", on);
   c.querySelector(".ft-turn").setAttribute("aria-expanded", String(on));
   c.querySelector(".ft-front").setAttribute("aria-hidden", String(on));

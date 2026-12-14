@@ -15,7 +15,7 @@ const tone=(id,[r,g,b],pre='')=>`<filter id="${id}" color-interpolation-filters=
 const stops=colors=>colors.map((c,i)=>`<stop offset="${f(i/(colors.length-1))}" stop-color="${c}"/>`).join('');
 const linear=(id,colors,x2=0,y2=1)=>`<linearGradient id="${id}" x2="${x2}" y2="${y2}">${stops(colors)}</linearGradient>`;
 const radial=(id,colors,cx=.5,cy=.5,r=.5)=>`<radialGradient id="${id}" cx="${cx}" cy="${cy}" r="${r}">${stops(colors)}</radialGradient>`;
-const noise=(id,freq,seed,matrix,oct=2)=>`<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="${oct}" seed="${seed}"/><feColorMatrix values="${matrix}"/></filter>`;
+const noise=(id,freq,seed,matrix,oct=2)=>`<filter id="${id}" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${freq}" numOctaves="${oct}" seed="${seed}"/><feColorMatrix values="${matrix}"/><feComposite in2="SourceAlpha" operator="in"/></filter>`;
 const foot=(id,color,amount=.85)=>`<linearGradient id="${id}-foot" x2="0" y2="1"><stop offset=".62" stop-color="${color}" stop-opacity="0"/><stop offset=".84" stop-color="${color}" stop-opacity="${amount}"/></linearGradient>`;
 const footRect=id=>`<rect width="300" height="400" fill="url(#${id}-foot)"/>`;
 const sparkle=(x,y,s,k,color='#fff',t=1.8)=>`<g transform="translate(${f(x)} ${f(y)}) scale(${f(s)})"><path d="M0 -4L.7 -.7 4 0 .7 .7 0 4 -.7 .7 -4 0 -.7 -.7Z" fill="${color}" ${an('pulse',t+rnd(k)*1.4,rnd(k+3)*3,'--lo:0')}/></g>`;

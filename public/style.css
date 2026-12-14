@@ -4928,6 +4928,9 @@ td .gtags, .hist-games .gtags { margin-left: 4px; }
    (showing the turned-away face mirrored), and Chrome on Android culls whole faces at random
    while scrolling zoomed cards (fitDesignCards) when it's set. */
 .ft-card .ft-face { transition: box-shadow .3s, visibility 0s .1s; }.ft-card.flipped .ft-front, .ft-card:not(.flipped) .ft-back { visibility: hidden; }
+/* A twin's own turn hides and shows whole cards, and the faces inherit that: with the delay above, the card
+   turning in came up as an empty frame for .1s. Only a turn to or from its stats (flipPlayerCard) waits. */
+.ft-twin > .ft-card:not(.flipped, .ft-turning) .ft-face { transition: box-shadow .3s; }
 /* Cosmetics repaint every frame: they hold still while the page scrolls and while the card is off
    screen (lib/card-motion.js), so a phone only has to scroll what's already drawn. */
 /* The feed's posts hold cosmetics outside cards too, so everything holds still while scrolling. */
