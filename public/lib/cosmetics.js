@@ -9,6 +9,7 @@ import { heroById, heroImg } from './hero-meta.js';
 import { plusSlot } from './hero-levels.js';
 import { cardAppearance, selectedCardDesign, shownNickname } from './cosmetics-engine.js';
 import { livingBorderHtml } from './card-arcana.js';
+import { setLivingArt } from './living-art.js';
 import { CANVAS_FINISHES } from './card-fx.js';
 import {expansionBorderHtml,expansionFinishHtml,expansionSymbolHtml,borderEmblemList,hasExpansionEmblems,expansionSymbolStyle} from './cosmetics-expansion.js';
 import {WAVE_ANIMATED_FINISHES} from './cosmetics-wave-catalog.js';
@@ -200,6 +201,7 @@ export function applyEquipment(card,e,name) {
       card.dataset.style=art.style;
       const host=card.querySelector('.ft-art');let img=host.querySelector('img');
       if(!img){img=document.createElement('img');img.alt='';host.append(img);}if(img.getAttribute('src')!==art.src)img.src=art.src;
+      setLivingArt(host,art.id);
       // The picture's aspect lets a rotated crop show the whole image under the frame, not a clipped card-shaped piece.
       const aspect=()=>setArtAspect(card,img);if(!aspectImages.has(img)){aspectImages.add(img);img.addEventListener('load',aspect);}aspect();
       img.dataset.wide=heroImg(heroById(hero)?.name)??'';

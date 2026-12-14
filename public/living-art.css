@@ -1,0 +1,42 @@
+/* Backgrounds that move (lib/living-art.js). The layers sit over the card's picture and take the same size, place
+   and transform as .ft-art img in style.css, so they stay on it however it's framed. Their shape is the picture's, 728:1019. */
+.art-live { position: absolute; display: block; overflow: hidden; pointer-events: none; aspect-ratio: 728 / 1019; height: 100%; width: auto; top: 0; left: 50%; translate: -50% 0; transform: scale(1.02); transition: transform .5s; }
+.ft-card[data-art-fit="w"] .art-live { width: 100%; height: auto; top: 30%; translate: -50% -30%; }
+.ft-card:hover .art-live { transform: scale(1.06); }
+.ft-card.ft-custom-crop .ft-front .art-live {
+  left: calc(var(--art-xf, .5) * 100%); top: calc(var(--art-yf, .5) * 100%);
+  translate: calc(var(--art-xf, .5) * -100%) calc(var(--art-yf, .5) * -100%);
+  transform-origin: var(--art-x) var(--art-y); transform: scale(var(--art-zoom)) rotate(var(--art-rot, 0deg)) scaleX(var(--art-flip, 1)); transition: none;
+}
+.art-live :is(span, i, svg) { position: absolute; inset: 0; display: block; width: 100%; height: 100%; }
+/* Speed follows the card's Effect speed, like a finish. */
+.art-live :is(i, svg) { animation: 5s linear infinite; animation-duration: calc(var(--t, 5s) / var(--particle-speed, 1)); }
+
+/* Behind the figure: everything in here shows only where the sky does. */
+.art-live .la-sky { -webkit-mask: url("img/cosmetics/shadow-monarch-sky.webp") 0 0 / 100% 100%; mask: url("img/cosmetics/shadow-monarch-sky.webp") 0 0 / 100% 100%; }
+.art-live .la-stars { opacity: .75; animation-name: la-twinkle; animation-timing-function: ease-in-out; }
+@keyframes la-twinkle { 0%, 100% { opacity: .9; } 50% { opacity: .15; } }
+/* Two tiles wide; sliding one tile (half of itself) lands where it began. */
+.art-live .la-cloud { inset: auto auto auto 0; width: 400%; height: 72%; background: url("img/cosmetics/shadow-monarch-cloud.webp") 0 0 / 50% 100% repeat-x; animation-name: la-drift; }
+@keyframes la-drift { to { transform: translateX(-50%); } }
+.art-live .la-cloud.far { top: -6%; opacity: .8; --t: 64s; }
+.art-live .la-cloud.near { top: 24%; opacity: 1; --t: 44s; animation-direction: reverse; }
+.art-live .la-cloud.mist { top: 62%; height: 52%; opacity: .3; --t: 38s; }
+/* Each side of the sky lights up with its own bolt: same cycle, same start. */
+.art-live .la-flash { opacity: 0; animation-name: la-flash; }
+.art-live .la-flash.left { background: radial-gradient(60% 45% at 12% 22%, #a678ff 0, #6a3be070 45%, transparent 75%); --t: 7.3s; animation-delay: -1.5s; }
+.art-live .la-flash.right { background: radial-gradient(60% 45% at 90% 20%, #a678ff 0, #6a3be070 45%, transparent 75%); --t: 9.1s; animation-delay: -5.6s; }
+@keyframes la-flash { 0%, 70%, 100% { opacity: 0; } 71% { opacity: .55; } 73% { opacity: .2; } 75% { opacity: .5; } 84% { opacity: 0; } }
+.art-live .la-strike { opacity: 0; animation-name: la-strike; }
+@keyframes la-strike { 0%, 70%, 100% { opacity: 0; } 70.6% { opacity: 1; } 72.6% { opacity: .35; } 74.4% { opacity: 1; } 77% { opacity: .7; } 81% { opacity: 0; } }
+
+/* In front of it. */
+.art-live .la-glow { background: url("img/cosmetics/shadow-monarch-glow.webp") 0 0 / 100% 100%; opacity: .12; --t: 4.4s; animation-name: la-swell; animation-timing-function: ease-in-out; }
+@keyframes la-swell { 0%, 100% { opacity: .05; } 50% { opacity: .5; } }
+.art-live .la-surge { -webkit-mask: url("img/cosmetics/shadow-monarch-glow.webp") 0 0 / 100% 100%; mask: url("img/cosmetics/shadow-monarch-glow.webp") 0 0 / 100% 100%; }
+.art-live .la-surge i { inset: -30% 0 auto; height: 30%; background: linear-gradient(transparent, #e9d4ff 45%, #fff 60%, transparent); --t: 5.2s; animation-name: la-surge; animation-timing-function: ease-in; }
+@keyframes la-surge { 0%, 35% { transform: translateY(0); } 85%, 100% { transform: translateY(440%); } }
+.art-live .la-arc { opacity: 0; animation-name: la-arc; }
+@keyframes la-arc { 0%, 40%, 100% { opacity: 0; } 41% { opacity: 1; } 44% { opacity: .3; } 47% { opacity: .95; } 51% { opacity: .45; } 54% { opacity: .9; } 62% { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) { .art-live * { animation: none !important; } }
