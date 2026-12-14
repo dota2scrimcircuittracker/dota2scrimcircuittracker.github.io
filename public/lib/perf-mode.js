@@ -6,6 +6,9 @@
 // Saved like the theme, in localStorage "perfMode": "1" on and "0" off are the visitor's own choice;
 // "auto" is the lag check below turning it on. index.html applies it before the first paint.
 // The lag check runs only while nothing is saved: once the visitor picks, it never switches for them.
+//
+// On the Arcana Cup and Customize tabs it's lifted on computers (liftPerf): cards are judged on how they
+// move, and whoever edits one has to see it.
 
 export const PERF_KEY = "perfMode";
 const root = () => document.documentElement;
@@ -13,10 +16,32 @@ export const perfOn = () => root().classList.contains("perf");
 // Any code that animates by itself asks this: performance mode or the system's reduced motion.
 export const calmMotion = () => perfOn() || (typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches);
 
+// The setting itself, which stays on while a tab lifts it: wanted is the setting, html.perf is what runs now.
+let wanted = typeof document !== "undefined" && perfOn(), lifted = false, stopped = false;
+export const perfWanted = () => wanted;
+function apply(saved = null) {
+  root().classList.toggle("perf", wanted && !lifted);
+  root().classList.toggle("perf-lifted", wanted && lifted); // holds the page's own backdrop still (style.css)
+  dispatchEvent(new CustomEvent("perfmode", { detail: { on: wanted, saved } }));
+}
 export function setPerfMode(on, saved = on ? "1" : "0") {
-  root().classList.toggle("perf", on);
+  wanted = on;
+  if (on && lifted) { lifted = false; stopped = true; } // turned on while a tab had it lifted: it stops there too, until they leave
   try { localStorage.setItem(PERF_KEY, saved); } catch { /* not remembered */ }
-  dispatchEvent(new CustomEvent("perfmode", { detail: { on, saved } }));
+  apply(saved);
+}
+// Another tab changed the setting (app.js): follow it without saving it again.
+export function followPerfMode(on) { wanted = on; apply(); }
+// Lifts performance mode while an Arcana Cup or Customize tab is on the page, on a computer (a mouse, not a touch
+// screen). parts/collection.js calls it on every tab drawn and when its dialog closes; a page change
+// (app.js route) ends it with false. Reduced motion still applies.
+const desktop = () => typeof matchMedia === "function" && matchMedia("(hover: hover) and (pointer: fine)").matches;
+export function liftPerf(on = !!document.querySelector('[data-collection-view="cup"], [data-collection-view="customize"]')) {
+  if (!on) stopped = false;
+  const next = on && !stopped && desktop();
+  if (next === lifted) return;
+  lifted = next;
+  if (wanted) apply();
 }
 const savedChoice = () => { try { return localStorage.getItem(PERF_KEY); } catch { return "0"; } };
 
@@ -84,7 +109,7 @@ export function watchLag() {
   const judge = lagJudge();
   let routedAt = performance.now(), timer = 0, observer = null, done = false;
   const trip = () => {
-    if (done) return;
+    if (done || lifted) return;
     done = true; clearTimeout(timer); observer?.disconnect();
     if (savedChoice() != null) return; // chosen in another tab meanwhile
     setPerfMode(true, "auto");
@@ -93,6 +118,7 @@ export function watchLag() {
   const check = async () => {
     timer = 0;
     if (done || perfOn()) return;
+    if (lifted) { timer = setTimeout(check, 60000); return; } // turning it on would change nothing here
     judge.frames([]); // windows a minute apart aren't "in a row"
     for (let i = 0; i < LAG.windows; i++) {
       if (!animating()) break;
@@ -109,7 +135,7 @@ export function watchLag() {
   try {
     observer = new PerformanceObserver((list) => {
       for (const e of list.getEntries()) {
-        if (judge.input(e.processingStart - e.startTime, e.startTime, routedAt)) return trip();
+        if (!lifted && judge.input(e.processingStart - e.startTime, e.startTime, routedAt)) return trip();
       }
     });
     observer.observe({ type: "event", durationThreshold: 104 });

@@ -23,3 +23,17 @@ test('a frozen Arcana card is left alone', () => {
   assert.equal(repaintDesign(card({frozen:''}),state),null);
   assert.equal(repaintDesign(card({frozen:'',designSlot:'1'}),state),null);
 });
+
+// Rene's Arcana Cup card: the back of a Twin Card was repainted as the main card, in another name than its front.
+const twinBack=(front,dataset={pick:'1'})=>({dataset,classList:{contains:c=>c==='ft-twin-b'},previousElementSibling:card(front)});
+const twinState={equipment:{hue:0},cardDesigns:[{hue:0},{hue:10,twin:{turn:'flip',design:{hue:99}}}]};
+
+test('a Twin Card\'s back takes the back of its front\'s design', () => {
+  assert.deepEqual(repaintDesign(twinBack({pick:'1',designSlot:'1'}),twinState),{hue:99});
+});
+
+test('a Twin Card\'s back is left alone when its front is a frozen copy or has no back', () => {
+  assert.equal(repaintDesign(twinBack({cupEntry:'1'}),twinState),null);
+  assert.equal(repaintDesign(twinBack({pick:'1',frozen:''}),twinState),null);
+  assert.equal(repaintDesign(twinBack({pick:'1',designSlot:'0'}),twinState),null);
+});

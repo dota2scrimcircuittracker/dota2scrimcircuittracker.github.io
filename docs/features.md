@@ -1018,6 +1018,8 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   Gallery › Customize or on your own profile (the Worker keeps it). Shown, it's the name on all
   your cards and signatures (a card's own name from its layout still wins on that card), on
   Gallery captions, and your profile title reads "Nickname (in-game name)". Plain text, up to 24.
+  One with no Latin letter or digit (all Japanese) still signs your cards, but every plain name
+  label shows the in-game name instead, so everyone can read it.
 - **Gallery** (highlighted nav tab in every league, `#/gallery`; `/cards` still works):
   opens on the **Gallery** sub-tab. Sub-tabs in order: Gallery, Feed, Arcana Cup, Collection,
   Customize, Packs, Recycle, Shop. The **Feed** (`#/gallery/feed`): player posts, newly saved cards and pack pulls (what each player
@@ -1045,12 +1047,14 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   anyone in the league has changed from the default, each with its ratings and the same vote
   buttons as the profile. The other sub-tabs (Collection, Customize, Packs, Recycle;
   `#/<league>/gallery/<tab>`) are your own collection on a full page, the same as the collection
-  dialog; the top bar's gift button opens Gallery › Packs. The dialog still opens from Fantasy and
-  profiles, with the same tabs in the same order. Two rows of cards a page, with page buttons under
+  dialog; the top bar's gift button opens Gallery › Packs. The dialog still opens from
+  profiles, with the same tabs in the same order; its Customize tab and edit buttons go to the Customize page,
+  which never opens in the dialog. Two rows of cards a page, with page buttons under
   them (columns follow the screen width). Sort by newest (the default), voted rarity
   (legendary first; among equals, the clearer verdict, then more votes), most votes, or player
   name; the sort you pick is remembered in that browser. Signed in, "Not rated by me" leaves the cards you can still rate. Names link to profiles.
-- **Arcana Cup** (`#/gallery/cup`, the third Gallery sub-tab): a card-design contest for player
+- **Arcana Cup** (`#/gallery/cup`, the third Gallery sub-tab; on a computer its cards move even in performance
+  mode, as Customize's do, `lib/perf-mode.js` liftPerf): a card-design contest for player
   packs in the next mini, with two lanes in a sub-tab switcher: **Artistic** (craft and taste) and
   **Funny** (the best joke), each its own bracket so a meme card never beats a carefully made one.
   **Arcana Cup 2** is for Season 49: entries close midnight ET as 2027 starts (Fri Jan 1), round 1 runs to midnight ET Sun Jan 3, then a

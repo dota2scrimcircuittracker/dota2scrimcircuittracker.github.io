@@ -11,7 +11,7 @@ import { esc, SOURCES } from "../core.js";
 import { NEXT_MINI } from "../lib/minis.js";
 import { rankMults } from "../lib/mini-fantasy.js";
 import { createPlayerCards, PAINT_FILTER, fitDesignCards, wirePlayerCards } from "./player-card.js";
-import { applyEquipment, COLLECTION_API } from "../lib/cosmetics.js";
+import { applyEquipment, signingName, COLLECTION_API } from "../lib/cosmetics.js";
 import { pubCardStats } from "../lib/pub-card-stats.js";
 import { PLAYER_PACK_CAP, PLAYER_PACK_ODDS } from "../lib/player-packs.js";
 import { METRICS } from "../lib/tiers.js";
@@ -61,7 +61,7 @@ export function paintCards(host, designs, nameOf) {
   host.querySelectorAll("[data-pp-card]").forEach((f) => {
     const card = f.querySelector(".ft-card"), d = designs[f.dataset.ppCard];
     f.querySelectorAll(".ft-card").forEach((c) => { c.dataset.frozen = ""; });
-    if (card && d) applyEquipment(card, d.design, nameOf(d.account));
+    if (card && d) applyEquipment(card, d.design, signingName(d.account) ?? nameOf(d.account));
   });
   fitDesignCards(host);
   wirePlayerCards(host); // click to turn a card over (its stats, and a pulled copy's bonuses), ⤢ for full size

@@ -6,7 +6,7 @@ import { mainPositions, cardStats } from "../lib/card-stats.js";
 import { heroById, heroImg, heroVert, HERO_META } from "../lib/hero-meta.js";
 import { cardArtwork } from "../lib/card-art.js";
 import { teamLogoHtml } from "../lib/team-logos.js";
-import { cosmeticAttributes, cosmeticLayers, cosmeticBorder, cosmeticEmblems, playerEquipment, playerNickname, setArtAspect } from '../lib/cosmetics.js';
+import { cosmeticAttributes, cosmeticLayers, cosmeticBorder, cosmeticEmblems, playerEquipment, playerNickname, signingName, setArtAspect } from '../lib/cosmetics.js';
 import { livingBorderHtml, twinOf, twinHtml } from "../lib/card-arcana.js";
 import { livingArtHtml } from "../lib/living-art.js";
 import { BACK_STATS, backStats, backPartShown, partState } from '../lib/card-layout.js';
@@ -112,6 +112,7 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
     // A card name of its own first, then the nickname the player shows (lib/cosmetics-engine.js).
     const nick = playerNickname(p.account) ?? readableName(ov?.cosmetics?.nickname);
     const layout = equipment?.layout ?? null, cardName = layout?.name ?? nick ?? p.name;
+    const signedAs = layout?.name ?? signingName(p.account) ?? ov?.cosmetics?.nickname ?? cardName; // the signature's lettering
     const nameShown = layout?.name != null ? esc(layout.name) : nick != null ? esc(nick) : nameHtml ?? esc(p.name);
     const part = (key, cls, html, tag = "span", extra = "") => {
       const s = partState(layout, key);
@@ -161,7 +162,7 @@ export function createPlayerCards(matches, { cards = new Map(), teams = [], tier
           </span>
           ${offPlate}
           <span class="ft-shine"></span>
-          ${cosmeticLayers(equipment,cardName)}
+          ${cosmeticLayers(equipment,signedAs)}
         </div>
         ${cosmeticBorder(equipment)}
         ${livingBorderHtml(equipment)}

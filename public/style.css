@@ -650,6 +650,8 @@ html.light .hub-group[open] .hub-group-body { background: rgba(255, 255, 255, .3
 @keyframes hub-drift { from { transform: rotate(-9deg) translate3d(0, 0, 0); } to { transform: rotate(-9deg) translate3d(-7%, -10%, 0); } }
 @keyframes hub-orb { to { transform: translate3d(14vmax, 10vmax, 0); } }
 html.perf .hub-bg::before, html.perf .hub-bg::after, html.perf .hub-wall { will-change: auto; }
+/* The Arcana Cup open over a page in the collection dialog: the cards move, the backdrop doesn't. */
+html.perf-lifted .hub-bg::before, html.perf-lifted .hub-bg::after, html.perf-lifted .hub-wall, html.perf-lifted .wr-collage-row { animation: none; will-change: auto; }
 .hub-wall img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 6px; }
 html.light .hub-wall { opacity: .1; }
 html.light .hub-bg::before, html.light .hub-bg::after { opacity: .12; }

@@ -45,7 +45,7 @@ export function finishLayersHtml(e) {
 import { syncPackOfferClaims } from './bonus-offers.js';
 import { applyLayout } from './card-layout.js';
 import { repaintDesign } from './card-repaint.js';
-import { setPlayerNickname, readableName } from './nicknames.js';
+import { setPlayerNickname, readableName, commonName } from './nicknames.js';
 
 export const COLLECTION_API='https://steam-auth.ad2lstats.workers.dev/cosmetics';
 let account=null, state=null, pending=null;
@@ -59,6 +59,9 @@ export function playerEquipment(id,fallback) {
 export const collectionState=()=>state;
 // The nickname a player shows in place of their in-game name, or null (cosmetics-engine.js).
 export const playerNickname=id=>readableName(appearances.get(String(id))?.nickname);
+// The nickname a player signs their cards with, as they typed it: a signature is lettering, so one
+// nobody can read in Latin letters (all Japanese) stays, where every name label uses the one above.
+export const signingName=id=>commonName(id)?null:appearances.get(String(id))?.nickname??null;
 export async function collectionAction(action,details={}) {
   const token=await steamIdToken();if(!token)throw new Error('Sign in with Steam to collect cards.');
   account=await steamAccount();
@@ -186,8 +189,10 @@ export function setArtAspect(card,img){
   const box=img.closest('.ft-art'),boxAr=box?.clientHeight?box.clientWidth/box.clientHeight:5/7;
   card.dataset.artFit=img.naturalWidth/img.naturalHeight>boxAr?'h':'w';
 }
+// name is the one they sign with; the name labels show it only if it's readable, else the card's own player name.
 export function applyEquipment(card,e,name) {
   if(!card)return;
+  const label=readableName(name)??(card.dataset.playerName||name);
   const keys=equipmentUpdateKeys(e,name),previous=renderedEquipment.get(card)??{};
   const border=itemByKey(`border:${e.border}`);
   card.dataset.cosmetic='true';card.dataset.texture=border?.texture??'metal';card.dataset.finish=finishStackOf(e).length?'stack':e.finish;card.dataset.rarity=border?.rarity??'free';
@@ -215,9 +220,9 @@ export function applyEquipment(card,e,name) {
       if(plus&&plus.querySelector('i.plus')?.dataset.ph!==String(hero))plus.innerHTML=plusSlot(card.dataset.pick,hero);
     }
   }
-  if(keys.layout!==previous.layout)applyLayout(card,e.layout??null,name);
+  if(keys.layout!==previous.layout)applyLayout(card,e.layout??null,label);
   // No card name of its own: the player's shown name (their nickname, else in-game name).
-  if(e.layout?.name==null&&name)card.querySelectorAll('.ft-name').forEach(n=>{if(n.textContent!==name){n.textContent=name;n.title=name;}});
+  if(e.layout?.name==null&&label)card.querySelectorAll('.ft-name').forEach(n=>{if(n.textContent!==label){n.textContent=label;n.title=label;}});
   const face=card.querySelector('.ft-front');
   if(!face.querySelector('.cosmetic-overlay'))face.insertAdjacentHTML('beforeend','<span class="cosmetic-overlay" aria-hidden="true"></span>');
   if(keys.finish!==previous.finish){

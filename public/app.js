@@ -14,7 +14,7 @@ import { tabList, PLAYERS_PAGE_TABS, HEROES_PAGE_TABS, PREDICT_TABS, DRAFTER_MOD
 import { mountMe, myLeagueHome } from "./parts/me.js";
 import { watchPlusSlots } from "./lib/hero-levels.js";
 import { startCardMotion } from "./lib/card-motion.js";
-import { perfOn, setPerfMode, watchLag } from "./lib/perf-mode.js";
+import { perfWanted, setPerfMode, followPerfMode, liftPerf, watchLag } from "./lib/perf-mode.js";
 import { reloadIfStale } from "./lib/stale-build.js";
 import { watchFit } from "./lib/fit-page.js";
 
@@ -139,10 +139,10 @@ cbBox.onchange = () => {
 // Performance mode (lib/perf-mode.js): html.perf stops the animations; saved like the theme. The lag
 // check turns it on by itself (and says so) until the visitor picks either way here.
 const perfBox = document.getElementById("perf-mode");
-perfBox.checked = perfOn();
+perfBox.checked = perfWanted();
 perfBox.onchange = () => setPerfMode(perfBox.checked);
 addEventListener("perfmode", (e) => { perfBox.checked = e.detail.on; });
-addEventListener("storage", (e) => { if (e.key === "perfMode") { const on = ["1", "auto"].includes(e.newValue); document.documentElement.classList.toggle("perf", on); perfBox.checked = on; } });
+addEventListener("storage", (e) => { if (e.key === "perfMode") followPerfMode(["1", "auto"].includes(e.newValue)); });
 watchLag();
 // Move subtabs (core.js tabRail): page tabs in a column down the left. Redraws the page.
 const railBox = document.getElementById("rail-mode");
@@ -593,6 +593,7 @@ const safeDecode = (s) => { try { return decodeURIComponent(s); } catch { return
 
 export function route() {
   setMenu(false);
+  liftPerf(false); // the Arcana Cup and Customize tabs lift performance mode again when they draw
   let h = here();
   if (/^#\/ad2l\/./.test(h)) h = h.replace(/^#\/ad2l/, SOURCES.ad2l.root); // old Champion links
   h = h.replace(OLD_SCRIM, "#/scrims/");

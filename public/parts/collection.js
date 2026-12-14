@@ -23,6 +23,7 @@ import './feed-notice.js'; // the "new comments on your posts" notice
 import { drawFeed } from './feed.js';
 import { mountRating } from './card-rating.js';
 import { drawCup } from './arcana-cup.js';
+import { liftPerf } from '../lib/perf-mode.js';
 import { ARCANA_COLOR, upgradeTileHtml, upgradeStatus, playArcanaReveal, doubleArt } from './arcana.js';
 import { drawShop } from './shop.js';
 import { GALLERY_TABS } from '../lib/pagetabs.js'; // the dialog's tabs: the Gallery page's, same order
@@ -168,8 +169,8 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
   dialog.querySelector('[data-close]')?.addEventListener('click',()=>dialog.close());
   dialog.querySelector('[data-feedback]')?.addEventListener('click',()=>startFeedback());
   dialog.addEventListener('click',e=>{if(e.target===dialog)dialog.close();});
-  dialog.addEventListener('close',()=>{if(dialog.open)return;/* feedback mode reopening it */if(dialog._revealTimer)clearTimeout(dialog._revealTimer);clearInterval(dialog._packTimer);dialog.remove();});
-  tabsHost.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{tab=b.dataset.tab;onTab?.(tab);draw();});
+  dialog.addEventListener('close',()=>{if(dialog.open)return;/* feedback mode reopening it */if(dialog._revealTimer)clearTimeout(dialog._revealTimer);clearInterval(dialog._packTimer);dialog.remove();liftPerf();});
+  tabsHost.querySelectorAll('[data-tab]').forEach(b=>b.onclick=()=>{if(b.dataset.tab==='customize')return goCustomize();tab=b.dataset.tab;onTab?.(tab);draw();});
   try {
     if(editable) {const data=adapter?{state:adapter.state}:await action('session');if(data.serverNow)clockOffset=data.serverNow-Date.now();state=data.state;selectedSlot=slot??state.primaryCard??0;inventory=state.inventory;equipment=structuredClone(selectedEquipment());initialEquipment=JSON.stringify(equipment);}
     else if(target!=null) {const data=await publicCollection(target);publicDesigns=data;selectedSlot=data.primaryCard??0;inventory=data.inventory;equipment={...DEFAULT_EQUIPMENT,...data.equipment};}
@@ -197,17 +198,23 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
       if(tab==='customize')rememberEditor();leaveBack();editorUI?.destroy();editorUI=null;
       previewItem=null;selectedSlot=Number(b.dataset.cardSlot);
       const draft=editorDrafts.get(selectedSlot);equipment=draft?.equipment??structuredClone(selectedEquipment());initialEquipment=draft?.baseline??JSON.stringify(equipment);editHistory=draft?.history??{slot:selectedSlot,undo:[],redo:[],last:null,at:0};
-      if(editable&&!designs().cardDesigns[selectedSlot])tab='customize';draw();
+      if(editable&&!designs().cardDesigns[selectedSlot])goCustomize();else draw();
     };});
     body.querySelector('[data-primary]')?.addEventListener('click',async()=>{const data=await run('card-settings',{primaryCard:selectedSlot});if(data){draw();say(`${cardSlotName(designs(),selectedSlot)} is now primary.`);}});
     body.querySelector('[data-slot-name]')?.addEventListener('submit',async e=>{e.preventDefault();const name=e.target.elements.name.value;const data=await run('card-name',{cardSlot:selectedSlot,name});if(data){draw();say(name.trim()?`Named it ${cardSlotName(designs(),selectedSlot)}.`:`Back to ${cardSlotName(designs(),selectedSlot)}.`);}});
     body.querySelector('[data-shuffle]')?.addEventListener('change',async e=>{const enabled=e.target.checked;const data=await run('card-settings',{shuffleCards:enabled});draw();if(data)say(enabled?'Other viewers will see a shuffled saved design.':'Other viewers will see your primary card.');});
   }
+  // Customize is always the Gallery's page, never this dialog: from the dialog it closes and goes there, on the card picked here.
+  function goCustomize() {
+    if(!page){dialog.close();navigate(`#/gallery/customize${editable?`?slot=${selectedSlot+1}`:''}`);return;}
+    if(tab!=='customize'){tab='customize';onTab?.(tab);}
+    draw();
+  }
   function draw() {
     if(tab!=='customize'){rememberEditor();leaveBack();editorUI?.destroy();editorUI=null;body.classList.remove('editor-workspace');}
     else if(!editorUI){const draft=editorDrafts.get(selectedSlot);if(draft){equipment=draft.equipment;initialEquipment=draft.baseline;editHistory=draft.history;}}
     body._feedToken=null; // cancel a Feed request that finishes after another tab was chosen
-    body.dataset.collectionView=tab;body.classList.remove('feed-body'); // the Feed's two-column layout (parts/feed.js) is the Feed's alone
+    body.dataset.collectionView=tab;liftPerf();body.classList.remove('feed-body'); // the Feed's two-column layout (parts/feed.js) is the Feed's alone
     tabsHost.querySelectorAll('[data-tab]').forEach(b=>{b.setAttribute(tabBar?'aria-selected':'aria-pressed',String(b.dataset.tab===tab));if(tabBar)b.tabIndex=b.dataset.tab===tab?0:-1;b.disabled=busy;});
     if(tab!=='customize')editHistory.slot=null;
     if(!cardHtml&&usesCard(tab)){body.innerHTML='<p>Loading collection…</p>';prepareCard().then(()=>{if(body.isConnected&&usesCard(tab))draw();});return;}
@@ -295,7 +302,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
     const screenHtml=(sc,j)=>faceDown(rewards.length+j,sc.legendary?colors.legendary:colors[sc.rarity]??'#eac47e',`${sc.label}, loading screen for ${sc.hero??'any hero'}`,`<img src="${esc(sc.src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><small>${sc.legendary?'Legendary background':`Loading screen · ${esc(sc.hero??'Any hero')}`}</small><strong>${esc(sc.label)}</strong><span>New</span>`,`reward-screen-card${sc.legendary?' reward-legendary':''}`);
     const heading=()=>done()?'Pack opened':`Revealed ${rewardRevealed.filter(Boolean).length} of ${total}`;
     const extras=()=>rewards[0]?.upgrade?'<button type="button" data-view-customize>Try it in Customize</button>':`${shown.length?'<p class="muted">Use loading screens as your card background in Customize, on the hero shown.</p>':''}<button type="button" data-view-dex>View collection</button>`;
-    const wireExtras=()=>{host.querySelector('[data-view-dex]')?.addEventListener('click',()=>{tab='collection';if(!rewards.length)filter='screen';draw();});host.querySelector('[data-view-customize]')?.addEventListener('click',()=>{rewards=[];tab='customize';draw();});};
+    const wireExtras=()=>{host.querySelector('[data-view-dex]')?.addEventListener('click',()=>{tab='collection';if(!rewards.length)filter='screen';draw();});host.querySelector('[data-view-customize]')?.addEventListener('click',()=>{rewards=[];goCustomize();});};
     host.innerHTML=`<h3 data-reward-heading>${heading()}</h3><div class="reward-row" style="--cards:${total}">${rewards.map(cardHtml).join('')}${shown.map(screenHtml).join('')}</div><p class="reward-instruction" data-reveal-prompt>${done()?'':'Click each card to reveal it.'}</p><div data-reward-extras>${done()?extras():''}</div>`;
     wireExtras();
     host.querySelectorAll('[data-reveal]').forEach(card=>card.onclick=()=>{
@@ -346,7 +353,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
     body.querySelectorAll('[data-preview]').forEach(b=>{b.setAttribute('aria-pressed',String(previewItem?.key===b.dataset.preview));b.onclick=()=>{previewItem=itemByKey(b.dataset.preview);previewScreen=null;drawDex();};});
     body.querySelectorAll('[data-preview-screen]').forEach(b=>b.onclick=()=>{previewScreen=b.dataset.previewScreen;previewItem=null;drawDex();});
     body.querySelector('[data-clear-preview]')?.addEventListener('click',()=>{previewItem=null;previewScreen=null;drawDex();});
-    body.querySelector('[data-customize-card]')?.addEventListener('click',()=>{equipment={...savedEquipment};initialEquipment=JSON.stringify(equipment);tab='customize';draw();});
+    body.querySelector('[data-customize-card]')?.addEventListener('click',()=>{equipment={...savedEquipment};initialEquipment=JSON.stringify(equipment);goCustomize();});
     const sh=body.querySelector('[data-screen-hero]');
     // Three rows of designs a page, however many columns fit; a new filter starts at page 1.
     const grid=body.querySelector('.dex-grid'),cols=getComputedStyle(grid).gridTemplateColumns.split(' ').filter(Boolean).length||4;
@@ -354,7 +361,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
     drawDexThumbs(grid,savedEquipment);
     const refilter=()=>{if(dexPage>0)dexPage=0;drawDex();};
     if(sh){sh.value=screenHero;sh.onchange=()=>{screenHero=sh.value;refilter();};}
-    body.querySelector('[data-arcana-upgrade]')?.addEventListener('click',e=>{const st=e.currentTarget.dataset.arcanaUpgrade;if(st==='sealed'){tab='packs';draw();}else if(st==='owned'){equipment={...savedEquipment};initialEquipment=JSON.stringify(equipment);tab='customize';draw();}else{rarity='arcana';refilter();}});
+    body.querySelector('[data-arcana-upgrade]')?.addEventListener('click',e=>{const st=e.currentTarget.dataset.arcanaUpgrade;if(st==='sealed'){tab='packs';draw();}else if(st==='owned'){equipment={...savedEquipment};initialEquipment=JSON.stringify(equipment);goCustomize();}else{rarity='arcana';refilter();}});
     body.querySelectorAll('[data-dex-pill]').forEach(b=>b.onclick=()=>{const v=b.dataset.value;if(b.dataset.dexPill==='type')filter=v;else if(b.dataset.dexPill==='rarity')rarity=v;else status=v;refilter();});
     body.querySelectorAll('[data-equip]').forEach(b=>{b.onclick=async()=>{
       const item=itemByKey(b.dataset.equip),next={...savedEquipment,[item.type]:item.id};
