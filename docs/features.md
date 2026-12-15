@@ -924,7 +924,9 @@ next season starts, since a roster doesn't say who's coming back.
 Listed: your status, one tap to change it (to or from a stack opens the form), Edit listing, and
 Found a team (takes the listing down). After 14 days without an update it asks "Is your status still
 right?", and says so once the listing is hidden at 30. On other pages the same players get a corner
-card pointing at their profile, at most once a week per browser, never over the tour or another notice.
+card pointing at their profile, never over the tour or another notice. With no status set, closing it
+lasts for that window: it's back in the next fresh one until they set a status or answer Not looking /
+Staying with my team. With a listing to confirm, it shows at most once a week per browser.
 
 The season file is made by hand when a season ends
 (`node scripts/gen/gen-free-agent-season.js`, ticketed games only) and stays as "last season"

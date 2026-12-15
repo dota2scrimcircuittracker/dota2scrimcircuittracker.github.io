@@ -13,6 +13,9 @@ const BOARD = () => `${SOURCES.all.root}/free-agents`;
 // "Don't ask until" times, per account in this browser.
 const until = (k, a) => { try { return Number(localStorage.getItem(`fa-${k}-${a}`)) || 0; } catch { return 0; } };
 const wait = (k, a, days) => { try { localStorage.setItem(`fa-${k}-${a}`, String(Date.now() + days * DAY)); } catch { /* asks again next visit */ } };
+// The corner card closed in this window: a fresh window asks again.
+const closedHere = (a) => { try { return sessionStorage.getItem(`fa-card-${a}`) === "1"; } catch { return false; } };
+const closeHere = (a) => { try { sessionStorage.setItem(`fa-card-${a}`, "1"); } catch { /* asks again next page load */ } };
 
 export function loadFreeAgentStyles() {
   if (document.querySelector("link[data-fa-css]")) return;
@@ -98,12 +101,15 @@ export async function mountFreeAgentStatus(host, key, api = live) {
   });
 }
 
-// The corner card, at most once a week: for a signed-in player with no status, or one that
-// needs confirming. Never over the tour or another notice, nor where the status is already asked.
+// The corner card, for a signed-in player with no status (every fresh window until they set one or
+// say they're not looking), or with one that needs confirming (at most once a week).
+// Never over the tour or another notice, nor where the status is already asked.
 export async function initFreeAgentCard(api = live, pause = 1500) {
   const me = await api.me().catch(() => null);
-  if (me == null || until("card", me) > Date.now()) return;
-  const kind = await promptFor(me, await api.get(me));
+  if (me == null || closedHere(me)) return;
+  const listing = await api.get(me);
+  if (listing && until("card", me) > Date.now()) return;
+  const kind = await promptFor(me, listing);
   if (!kind || kind === "listed") return;
   const there = () => here().includes(`/player/${me}`) || here().includes("/free-agents");
   const tick = () => {
@@ -116,7 +122,7 @@ export async function initFreeAgentCard(api = live, pause = 1500) {
     card.innerHTML = `<b>${kind === "new" ? "Looking for a team?" : kind === "roster" ? `Is your team staying for ${NEXT_SEASON.long}?` : "Is your free agent status still right?"}</b>
       <span>${kind === "roster" ? "Let captains know on your profile if you're looking or open to a move." : kind === "new" ? "Set your status on your profile so captains can find you." : "Update your status on your profile to stay on the Free agents board."}</span>
       <div class="tour-btns"><button type="button" class="tour-btn" data-x>Later</button><button type="button" class="tour-btn tour-primary" data-go>Update my status</button></div>`;
-    const close = () => { wait("card", me, CARD_AGAIN_DAYS); card.remove(); removeEventListener("hashchange", onMove); };
+    const close = () => { closeHere(me); if (listing) wait("card", me, CARD_AGAIN_DAYS); card.remove(); removeEventListener("hashchange", onMove); };
     const onMove = () => { if (there()) close(); };
     addEventListener("hashchange", onMove);
     card.querySelector("[data-x]").onclick = close;
