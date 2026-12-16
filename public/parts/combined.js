@@ -7,12 +7,20 @@ import { DIVISIONS, PAST, divLite, divData } from "../core.js";
 import { MINIS, miniWeight } from "../lib/minis.js";
 import { PAST_SEASONS, seasonWeight } from "../lib/seasons-past.js";
 import { byPlayer } from "../lib/timeline.js";
+import { mayHavePlayed } from "../lib/past-players.js";
+
+// Who played in which past season, so only those files load (2-4 MB each). Without it, every one does.
+let indexReady = null;
+const pastIndex = () => (indexReady ??= fetch("data/past-players.json", { cache: "no-cache" })
+  .then((r) => { if (!r.ok) throw new Error("Past players unavailable."); return r.json(); })
+  .catch(() => { indexReady = null; return null; }));
 
 // The games `key` played in leagues other than `home`, newest first: [{ league, name, games }]
 // per league plus `matches`, every game as a tagged copy. A league that fails to load is skipped.
 export async function otherLeagueGames(home, key, { now = Date.now() } = {}) {
   const mine = byPlayer(key);
-  const keys = [...Object.keys(DIVISIONS), ...Object.keys(PAST)].filter((k) => k !== home);
+  const index = await pastIndex();
+  const keys = [...Object.keys(DIVISIONS), ...Object.keys(PAST)].filter((k) => k !== home && mayHavePlayed(index, k, key));
   const found = await Promise.all(keys.map(async (k) => {
     try {
       // The trimmed copy says whether they played there; the full file gives the game details.

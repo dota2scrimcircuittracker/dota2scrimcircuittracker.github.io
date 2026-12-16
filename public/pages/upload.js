@@ -5,7 +5,7 @@ import { buildPlayerIndex, matchPlayers, nameKey } from "../lib/players.js";
 import { rosterQuestions, teamByName, sameTeams, guessTeams, aliasOf, miniOpenMatches, miniSeriesId, nightOf } from "../lib/unticketed.js";
 import { editMatch, submitMatch, getMatch, currentUid } from "../lib/store.js";
 import { MINIS, NEXT_MINI } from "../lib/minis.js";
-import { PAST_SEASONS } from "../lib/seasons-past.js";
+import { PAST_BY_SEASON, pastSeason } from "../lib/seasons-past.js";
 import { SEASON } from "../lib/divisions.js";
 import { ALL_DIVS, DIVISIONS, divCache, SOURCES, missingGames, esc, here, divUploaded, divData, allMatches, seriesOptions, dur, app, editUnlocked, pageHead } from "../core.js";
 import { STATS, errorBox } from "../parts/lanes.js";
@@ -503,7 +503,7 @@ function renderLeaguePick(src) {
     <div class="reveal">
     ${set("AD2L Minis", minis.map((m) => m.key), (k) => minis.find((m) => m.key === k).name)}
     ${set(`AD2L ${SEASON.long}`, ALL_DIVS, (k) => DIVISIONS[k].short)}
-    ${set("AD2L Season 47", PAST_SEASONS.map((s) => s.key), (k) => PAST_SEASONS.find((s) => s.key === k).short)}</div>`;
+    ${PAST_BY_SEASON.map((p) => set(`AD2L ${p.long}`, p.divisions.map((s) => s.key), (k) => pastSeason(k).short)).join("")}</div>`;
 }
 
 export function renderUpload() {

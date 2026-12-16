@@ -6,7 +6,7 @@ import { searchIndex, mergePlayers } from "./lib/search.js";
 import { loadSearch } from "./parts/searchindex.js";
 import { DIVISIONS as DIVISION_LIST, slugOf, divisionCss, SEASON, NEXT_SEASON, playoffs } from "./lib/divisions.js";
 import { MINIS, NEXT_MINI, miniShort, miniStatus, currentLeague, nextNight } from "./lib/minis.js";
-import { PAST_SEASONS } from "./lib/seasons-past.js";
+import { PAST_SEASONS, PAST_BY_SEASON } from "./lib/seasons-past.js";
 import { HERO_META } from "./lib/hero-meta.js";
 import { esc, DIVISIONS, SOURCES, TM_KEY, timeSel, gameWeeker, seriesWeek, shortDate, divLite, allMatches, addressOf, routedAt, setRoutedAt, navigate, goToSection, showTab, app, tabInUrl, here, bySlug, timeSrc, allLoad, gameLeague, setTitle, myTeam, setMyTeam, myTeamOptions, teamFromOption, pageHead } from "./core.js";
 import { weekOfFn } from "./parts/lanes.js";
@@ -93,7 +93,7 @@ const miniFirst = currentLeague(SEASON, NEXT_MINI) === "mini";
 const menuGroups = [
   menuGroup(`AD2L ${SEASON.long}`, !miniFirst, [...DIVISION_LIST.map((d) => menuLink(d.key, `#/${slugOf(d)}/`, d.name)), allLink]),
   menuGroup("AD2L Minis", miniFirst, [...MINIS].reverse().map((m) => menuLink(m.key, `#/${m.key}/`, miniShort(m)))),
-  menuGroup("AD2L Season 47", false, PAST_SEASONS.map((s) => menuLink(s.key, `#/${s.key}/`, s.short))),
+  ...PAST_BY_SEASON.map((p) => menuGroup(`AD2L ${p.long}`, false, p.divisions.map((s) => menuLink(s.key, `#/${s.key}/`, s.short)))),
 ];
 if (miniFirst) menuGroups.unshift(...menuGroups.splice(1, 1));
 leagueMenu.append(...menuGroups);
@@ -552,8 +552,8 @@ function renderHub() {
     group(`AD2L ${SEASON.long}`, `${DIVISION_LIST.length} divisions · ${DIVISION_LIST[0].name} to ${DIVISION_LIST.at(-1).name}`, "hub-season", DIVISION_LIST.map((d) => d.color),
       `<nav class="hub-list hub-season">${DIVISION_LIST.map((d) => card(d.key, d.name, `AD2L ${SEASON.name}`)).join("")}</nav>
       <a class="hub-all hub-inner" href="#/all/" data-league="all"><b>All divisions</b><span>Every division's teams, games, players and heroes in one view</span></a>`, SEASON.finished ? "Finished" : "Now playing", SEASON.finished ? "done" : "live"),
-    group("AD2L Season 47", `${PAST_SEASONS.length} divisions · spring–summer 2026`, "hub-season", PAST_SEASONS.map((s) => s.color),
-      `<nav class="hub-list hub-season">${PAST_SEASONS.map((s) => card(s.key, s.short, "AD2L S47")).join("")}</nav>`, "Finished", "done"),
+    ...PAST_BY_SEASON.map((p) => group(`AD2L ${p.long}`, `${p.divisions.length} divisions · ${p.span}`, "hub-season", p.divisions.map((s) => s.color),
+      `<nav class="hub-list hub-season">${p.divisions.map((s) => card(s.key, s.short, `AD2L ${p.season}`)).join("")}</nav>`, "Finished", "done")),
   ].join("");
   const minisGroup = group("AD2L Minis", `${miniShort(next)} ${nextSub[0].toLowerCase()}${nextSub.slice(1)} · ${minis.length - (nextState === "done" ? 0 : 1)} past draft tournaments`, "hub-top", minis.map((m) => m.color),
       `<nav class="hub-list hub-minis">${minis.map((m) => card(m.key, miniShort(m), drafted(m))).join("")}</nav>`);
@@ -561,7 +561,7 @@ function renderHub() {
     <div class="kicker">Dota 2 · AD2L ${esc({ season: SEASON.long, mini: next.name, next: NEXT_SEASON.long }[now])}</div>
     <div class="hub-rows">
     ${lead}
-    ${group("AD2L Seasons", `${NEXT_SEASON.long} next · ${SEASON.long} ${SEASON.finished ? "finished" : "now"} · Season 47`, "hub-top", DIVISION_LIST.map((d) => d.color), ad2l)}
+    ${group("AD2L Seasons", `${NEXT_SEASON.long} next · ${SEASON.long} ${SEASON.finished ? "finished" : "now"} · ${PAST_BY_SEASON.length > 1 ? `Seasons ${PAST_BY_SEASON.at(-1).season.slice(1)}–${PAST_BY_SEASON[0].season.slice(1)}` : PAST_BY_SEASON[0].long}`, "hub-top", DIVISION_LIST.map((d) => d.color), ad2l)}
     ${minisGroup}
     ${group("Tools", "Upload a game, scrims, schedules, Team builder, free agents and more", "hub-top", ["#e8b64c", "#3cc6c6"], `<nav class="hub-list hub-tools"></nav>`)}
     <a class="hub-all hub-wrapped" href="#/wrapped"><b>Wrapped</b><span>Every season's and mini's awards, and every player's own review</span></a>

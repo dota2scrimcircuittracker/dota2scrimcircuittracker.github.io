@@ -489,6 +489,11 @@ for (const id of season.series) {
     [s.home_score, s.away_score] = isBye(s.home) ? [0, 1] : [1, 0];
     console.log(`  series ${id}: bye with no score on PlayOn, counted 1–0`);
   }
+  // A made-up bye score (S45 Warrior's playoff bye is 69–0 on PlayOn) counts 1–0 too.
+  if (PAST && isBye(s.home) !== isBye(s.away) && Math.max(s.home_score ?? 0, s.away_score ?? 0) > 3) {
+    console.log(`  series ${id}: bye entered ${s.home_score}–${s.away_score} on PlayOn, counted 1–0`);
+    [s.home_score, s.away_score] = isBye(s.home) ? [0, 1] : [1, 0];
+  }
   series.push(s);
 }
 series.sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
@@ -768,13 +773,15 @@ async function buildGame(id) {
 // PlayOn lags the games: it can sit at 0–0 for days, or at 2–1 after game 4 of a Bo5 was played.
 // When more of a series' games are found than PlayOn's score counts, score it from the games.
 // PlayOn's score stands when it counts as many games or more (a game nobody has public history
-// for can't be found).
+// for can't be found). A past season's scores were settled long ago, so there only a series with none
+// is scored this way: two teams who met twice in the playoffs (S46 Challenger's Team Unrivaled v Team
+// Blunder) have both meetings' games on the first until they're split by night below.
 function scoreFromGames(list, gameList) {
   for (const s of list) {
     // No time check: a series played early (before PlayOn's date) is scored by its games too.
     const mine = gameList.filter((g) => g.series_id === s.id);
     const was = (s.home_score ?? 0) + (s.away_score ?? 0);
-    if (mine.length <= was) continue;
+    if (mine.length <= was || (PAST && was)) continue;
     const won = (id) => mine.filter((g) => (g.winner === "a" ? g.team_a_id : g.team_b_id) === id).length;
     const playon = was ? `${s.home_score}–${s.away_score} on PlayOn` : "no score on PlayOn";
     [s.home_score, s.away_score] = [won(s.home), won(s.away)];

@@ -29,7 +29,7 @@ const want = new Set(mini.teams.flatMap((t) => t.players.map((p) => String(p.acc
 
 const leagues = [
   ...DIVISIONS.map((d) => ({ key: d.key, name: `S48 ${d.name.replace(/\/.*/, "")}`, era: "recent" })),
-  ...PAST_SEASONS.map((s) => ({ key: s.key, name: s.name, era: "historic" })),
+  ...PAST_SEASONS.filter((s) => s.season === PAST_SEASONS.at(-1).season).map((s) => ({ key: s.key, name: s.name, era: "historic" })),
   ...MINIS.filter((m) => m.key !== NEXT_MINI.key).map((m) => ({ key: m.key, name: m.name, era: "historic" })),
 ];
 const players = Object.fromEntries([...want].map((id) => [id, { games: [], wards: [] }]));

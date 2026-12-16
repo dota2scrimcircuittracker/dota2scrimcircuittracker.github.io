@@ -50,3 +50,13 @@ test("a player's trophies: seasons before minis, newest first", () => {
   assert.deepEqual(trophiesOf(leagues, 7).map((t) => [t.id, t.place]), [["b", 3], ["a", 2], ["m", 1]]);
   assert.deepEqual(trophiesOf(leagues, 70), []);
 });
+
+test("a past season's bracket survives teams level in the table, and a pair that met twice", () => {
+  // S46 Champion: NAD2L Revivalists (seed 1's loser) met Team Awesome after High Ground Homies.
+  // S46 Heroic: Ki Ki's Angels' bracket match was read as their tiebreaker.
+  const top = (key) => leaguePodiums(read(key), { id: key, season: "S46", name: key })[0].podium.map((p) => [p.place, p.team]);
+  assert.deepEqual(top("s46champion"), [[1, "Redacted"], [2, "Dork Horse"], [3, "Team Awesome"]]);
+  assert.deepEqual(top("s46heroic"), [[1, "Bonnie Blue’s First-Team 5-Man"], [2, "kerchoo"], [3, "Josh A. Chaos"]]);
+  // S46 Challenger: the lower final's games were once counted on the same two teams' upper match.
+  assert.deepEqual(top("s46challenger").map(([p]) => p), [1, 2, 3]);
+});

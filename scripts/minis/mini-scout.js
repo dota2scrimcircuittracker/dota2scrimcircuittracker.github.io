@@ -27,7 +27,7 @@ const players = Object.fromEntries([...want].map((id) => [id, { leagues: [], cap
 // This season's divisions (age 0), then last season's (age 1).
 const leagues = [
   ...DIVISIONS.map((d) => ({ key: d.key, season: SEASON.name, division: d.name.replace(/\/.*/, ""), age: 0 })),
-  ...PAST_SEASONS.map((s) => ({ key: s.key, season: s.season, division: s.short, age: 1 })),
+  ...PAST_SEASONS.filter((s) => s.season === PAST_SEASONS.at(-1).season).map((s) => ({ key: s.key, season: s.season, division: s.short, age: 1 })),
 ];
 for (const lg of leagues) {
   const d = read(`${lg.key}.json`);

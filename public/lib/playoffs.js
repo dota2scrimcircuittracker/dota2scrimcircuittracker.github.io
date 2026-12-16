@@ -377,8 +377,10 @@ export function bracket(seeds, ratings, choose, { fixed = false, blank = false, 
     const l1 = M("l1", "lower", 1, seed(5), seed(alt ? 7 : 8), 3, "Lower round 1");
     const l2 = M("l2", "lower", 1, seed(6), seed(alt ? 8 : 7), 3, "Lower round 1");
     // Likewise the upper losers cross over when PlayOn posted it that way (S47 Champion: seed 1's
-    // loser met the 6 v 8 winner).
-    const cross = !!posted?.(u1.loser, l2.winner) && !posted?.(u1.loser, l1.winner);
+    // loser met the 6 v 8 winner). When it met both, the earlier one is this round (S46 Champion: seed 1's
+    // loser met the other winner again in the lower semifinal).
+    const met = (a, b) => (posted?.(a, b) ? posted.at?.(a, b) ?? 0 : Infinity);
+    const cross = met(u1.loser, l2.winner) < met(u1.loser, l1.winner);
     const [f3, f4] = cross ? [l2, l1] : [l1, l2];
     const l3 = M("l3", "lower", 2, u1.loser, f3.winner, 3, "Lower round 2", [f3]);
     const l4 = M("l4", "lower", 2, u2.loser, f4.winner, 3, "Lower round 2", [f4]);
@@ -403,7 +405,8 @@ export function bracket(seeds, ratings, choose, { fixed = false, blank = false, 
 // round 1. Each side's best-ranked team (tableIds order) takes its top slot (1, or 5) with its real
 // opponent across (4, or 8), and the other pair 2 v 3 (6 v 7), so bracket() draws round 1 as
 // played. The slots aren't the table's seeds (S47 Challenger put 9 to 5 Guys, 5th, in the upper
-// bracket; S47 Heroic's upper round 1 was 1 v 2). Null when it doesn't read that way.
+// bracket; S47 Heroic's upper round 1 was 1 v 2). A bye (an opponent
+// not in tableIds: S45 Warrior's seven-team bracket) leaves its slot null. Null when it doesn't read that way.
 export function playedSeeds(tableIds, series) {
   const post = series.filter((x) => x.post && x.home != null && x.away != null && x.time).sort((a, b) => a.time - b.time);
   if (!post.length) return null;
@@ -422,7 +425,7 @@ export function playedSeeds(tableIds, series) {
     const two = rank(b.home) <= rank(b.away) ? [b.home, b.away] : [b.away, b.home];
     return [top[0], two[0], two[1], top[1]]; // slots 1, 2, 3, 4 (or 5–8): top v 4th, 2nd v 3rd
   };
-  return [...side(upper), ...side(lower)];
+  return [...side(upper), ...side(lower)].map((t) => (tableIds.includes(t) ? t : null));
 }
 
 // teams/series: a division's data. split: Heroic/Aegis, one league in divisions A and B (the
@@ -449,10 +452,13 @@ export function playoffPicture(teams, series, ratings, { split = false, call, ch
       const ids = teams.filter((t) => (t.division ?? "") === div && inTable(t)).map((t) => t.id);
       const mine = projected.filter((s) => ids.includes(s.home) || ids.includes(s.away));
       const lines = linesFor(ids.length, split, version);
-      const table = resolveTable(ids, mine, ratings, lines.filter((l) => l.after < ids.length), choose);
+      // A past season's posted postseason series (`post`) are all bracket matches: one between two teams
+      // level in the table isn't their tiebreaker (S46 Champion's NAD2L Revivalists v High Ground Homies).
+      const past = series.some((x) => x.post != null);
+      const table = resolveTable(ids, mine, ratings, lines.filter((l) => l.after < ids.length), past ? own : choose);
       // A finished season's bracket is the one it played (playedSeeds); else the table's top 8.
-      const seeds = playedSeeds(table.rows.map((r) => r.id), series.filter((x) => ids.includes(x.home) && ids.includes(x.away))) ?? table.rows.slice(0, 8).map((r) => r.id);
-      for (const tb of table.tiebreakers) for (const m of tb.matches) actual.mark(m);
+      const seeds = playedSeeds(table.rows.map((r) => r.id), series.filter((x) => ids.includes(x.home) || ids.includes(x.away))) ?? table.rows.slice(0, 8).map((r) => r.id);
+      if (!past) for (const tb of table.tiebreakers) for (const m of tb.matches) actual.mark(m);
       if (split) return { division: div, lines, ...table, bracket: null };
       return { division: div, lines, ...table, bracket: asPicked ? bracket(seeds, ratings, own, { blank }) : actual.markAll(bracket(seeds, ratings, actual.chooser(seeds, choose), { blank, pickSet: actual.seedPick(seeds) != null, posted: actual.posted })) };
     }),
@@ -550,7 +556,8 @@ function postResults(series) {
     mark,
     markAll: (b) => { if (b) for (const m of b.matches) mark(m); return b; },
     seedPick,
-    posted: (a, b) => a != null && b != null && a !== TBD && b !== TBD && firstMet.has(pairKey(a, b)),
+    // posted.at: when PlayOn has them first meeting, for a pair that met twice.
+    posted: Object.assign((a, b) => a != null && b != null && a !== TBD && b !== TBD && firstMet.has(pairKey(a, b)), { at: (a, b) => firstMet.get(pairKey(a, b)) }),
     chooser: (seeds, choose) => (k, ...rest) => (k === "pick" ? seedPick(seeds) ?? choose?.(k, ...rest) : choose?.(k, ...rest)),
   };
 }

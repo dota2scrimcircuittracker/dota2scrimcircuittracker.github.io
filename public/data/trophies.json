@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-14T22:53:29.274Z",
+  "updated": "2026-12-16T01:04:44.735Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -87,11 +87,106 @@
       {"place":3,"label":"3rd–4th","team":"Team Monkeyman","players":["19958520","82276938","123653819","236330495","298941156"]},
       {"place":3,"label":"3rd–4th","team":"Team yoshi","players":["6714821","34077312","128672357","133622220","182263270"]}
     ]},
+    {"id":"s46challenger","season":"S46","name":"Challenger","at":1776387600,"podium":[
+      {"place":1,"label":"Champions","team":"GigaDads","players":["12111406","106632908","107590915","141998657","408259778","1061739542"]},
+      {"place":2,"label":"Runners-up","team":"Team Unrivaled","players":["30320927","87446597","101007738","107164768","341676433"]},
+      {"place":3,"label":"3rd","team":"Team Blunder","players":["59161836","83456076","100063132","203436328","258190412","412597204","1137806888"]}
+    ]},
+    {"id":"s46aegis","season":"S46","name":"Aegis","at":1775782800,"podium":[
+      {"place":1,"label":"Champions","team":"Free Brae (It's his fault)","players":["83859680","93771421","115075449","177607358","258023441"]},
+      {"place":2,"label":"Runners-up","team":"THE HEATLES","players":["66649891","82546205","89772237","250970093","298941156"]},
+      {"place":3,"label":"3rd","team":"Aogiri Tree","players":["14875011","78235813","94503155","206706852","930087419"]}
+    ]},
+    {"id":"s46champion","season":"S46","name":"Champion","at":1775782800,"podium":[
+      {"place":1,"label":"Champions","team":"Redacted","players":["24922145","35592634","90414502","99260250","177364516"]},
+      {"place":2,"label":"Runners-up","team":"Dork Horse","players":["117711668","128672357","170424782","189218608","202993487"]},
+      {"place":3,"label":"3rd","team":"Team Awesome","players":["7481945","107912595","157007240","201128635","333212551"]}
+    ]},
+    {"id":"s46conqueror","season":"S46","name":"Conqueror","at":1775782800,"podium":[
+      {"place":1,"label":"Champions","team":"Cult Of The One Mag God V2","players":["25665561","99410301","111757153","262821148","361860757"]},
+      {"place":2,"label":"Runners-up","team":"Peppa Pig's Twitch Subs","players":["66653545","99678400","127295416","164620569","168898151"]},
+      {"place":3,"label":"3rd","team":"Helmets On","players":["33429859","34077312","52558152","52719223","128999026"]}
+    ]},
+    {"id":"s46heroic","season":"S46","name":"Heroic","at":1775782800,"podium":[
+      {"place":1,"label":"Champions","team":"Bonnie Blue’s First-Team 5-Man","players":["107245671","108449604","119373284","198739211","1202546376"]},
+      {"place":2,"label":"Runners-up","team":"kerchoo","players":["121233387","126244539","138798603","151428783","165746893"]},
+      {"place":3,"label":"3rd","team":"Josh A. Chaos","players":["47232754","92951033","164972222","176371321","298181409","1013327441"]}
+    ]},
+    {"id":"s46voyager","season":"S46","name":"Voyager","at":1775782800,"podium":[
+      {"place":1,"label":"Champions","team":"Quasar Dreams","players":["17653711","46711175","50756763","85624378","158551390","262007292"]},
+      {"place":2,"label":"Runners-up","team":"The Mittenses","players":["153016","24341746","64720983","93447474","137374988","150430704"]},
+      {"place":3,"label":"3rd","team":"Puck me in the Axe","players":["82445445","107780196","145111599","154691194","379327513","1054399979"]}
+    ]},
+    {"id":"s46warrior","season":"S46","name":"Warrior","at":1775782800,"podium":[
+      {"place":1,"label":"Champions","team":"United Egirl Emirates","players":["74596126","81341274","89517926","102961378","118844376","1025187323"]},
+      {"place":2,"label":"Runners-up","team":"Jackson 5","players":["108978171","137716958","231548293","240291882","334256300"]},
+      {"place":3,"label":"3rd","team":"Dark Horse Storm","players":["10740270","65129655","85398356","241250674","844318620"]}
+    ]},
+    {"id":"s45challenger","season":"S45","name":"Challenger","at":1766109600,"podium":[
+      {"place":1,"label":"Champions","team":"Jackson 5","players":["102961378","137716958","231548293","240291882","334256300"]},
+      {"place":2,"label":"Runners-up","team":"Savage Sabres","players":["19034185","87446597","188361397","321054213","341676433"]},
+      {"place":3,"label":"3rd","team":"BREAKING UP THE CHALLENGER UNCONTESTED MONOPOLIES (a daddy's dictatorship tale pt.2)","players":["30373538","41736499","65293806","121747768","142608643"]}
+    ]},
+    {"id":"s45champion","season":"S45","name":"Champion","at":1766109600,"podium":[
+      {"place":1,"label":"Champions","team":"9\" magenta fantasy","players":["91095810","98580597","108449604","156115328","259757059"]},
+      {"place":2,"label":"Runners-up","team":"Heard Island's Sins","players":["16710765","57011991","80997236","96895570","136477138","141046710","216650131"]},
+      {"place":3,"label":"3rd","team":"That's Amazing","players":["24922145","35592634","58035115","111901976","177364516"]}
+    ]},
+    {"id":"s45conqueror","season":"S45","name":"Conqueror","at":1766109600,"podium":[
+      {"place":1,"label":"Champions","team":"rally up","players":["99260250","99410301","99678400","136072563","138538447","1041481091"]},
+      {"place":2,"label":"Runners-up","team":"Drama Piranhas","players":["74596126","92009786","148359584","182263270","439731573"]},
+      {"place":3,"label":"3rd","team":"Sad Tofu Block","players":["71258804","79723263","94516554","114679825","133622220","137264213","285982374"]}
+    ]},
+    {"id":"s45heroic","season":"S45","name":"Heroic","at":1766109600,"podium":[
+      {"place":1,"label":"Champions","team":"Kaya y Sange","players":["119373284","152653004","165746893","186775996","1202546376"]},
+      {"place":2,"label":"Runners-up","team":"kerchoo","players":["121233387","136308252","138798603","151428783","298941156"]},
+      {"place":3,"label":"3rd","team":"Dark Horse","players":["125736754","138786119","138789850","161284777","383634453"]}
+    ]},
+    {"id":"s45voyager","season":"S45","name":"Voyager","at":1766109600,"podium":[
+      {"place":1,"label":"Champions","team":"Big Dingo Experience","players":["50726859","80382621","81237688","137879510","312169987"]},
+      {"place":2,"label":"Runners-up","team":"Team Unrivaled","players":["40000506","59238764","101007738","107164768","146113005","1054399979"]},
+      {"place":3,"label":"3rd","team":"Quasar Dreams","players":["17653711","46711175","50756763","158551390","262007292"]}
+    ]},
+    {"id":"s45warrior","season":"S45","name":"Warrior","at":1766109600,"podium":[
+      {"place":1,"label":"Champions","team":"Good draft, bad pour","players":["6714821","108978171","119689570","158228136","158662336","1252599570"]},
+      {"place":2,"label":"Runners-up","team":"Dr. Midas","players":["27255092","39176829","74576328","85398356","105498326","241778294","428230972"]},
+      {"place":3,"label":"3rd","team":"Dark Horse Storm","players":["65129655","81341274","127644401","236330495","355916388"]}
+    ]},
     {"id":"summer25","season":null,"name":"Summer Mini 2025","mini":true,"at":1756679856,"podium":[
       {"place":1,"label":"Champions","team":"Team Furious George","players":["6714821","119689570","476561146","1041481091","1252599570"]},
       {"place":2,"label":"Runners-up","team":"Team butthealth","players":["30373538","88279069","216650131","362604635","905744030"]},
       {"place":3,"label":"3rd–4th","team":"Team Berry","players":["81341274","137719904","155313231","206589061","392710282"]},
       {"place":3,"label":"3rd–4th","team":"Team Monkeyman","players":["29449459","64666351","132856298","236330495","889189038"]}
+    ]},
+    {"id":"s44challenger","season":"S44","name":"Challenger","at":1755219600,"podium":[
+      {"place":1,"label":"Champions","team":"Nameless","players":["30320927","81237688","255985156","341676433","1023223200"]},
+      {"place":2,"label":"Runners-up","team":"Savage Sabres","players":["19034185","91236275","123736773","142608643","188361397"]},
+      {"place":3,"label":"3rd","team":"Island In the Sun","players":["36616658","50397057","89517926","97312823","102961378","310860449"]}
+    ]},
+    {"id":"s44champion","season":"S44","name":"Champion","at":1755219600,"podium":[
+      {"place":1,"label":"Champions","team":"Dork Horse","players":["117711668","128672357","144699082","189218608","202993487"]},
+      {"place":2,"label":"Runners-up","team":"Heard Island's Sins","players":["75864841","92001890","95576973","96895570","167390514"]},
+      {"place":3,"label":"3rd","team":"Team Awesome..","players":["7481945","107912595","201128635","333212551","476561146"]}
+    ]},
+    {"id":"s44conqueror","season":"S44","name":"Conqueror","at":1755219600,"podium":[
+      {"place":1,"label":"Champions","team":"Merrill Howard Kalin Fan Club","players":["93712692","95280674","127295416","136072563","160049388"]},
+      {"place":2,"label":"Runners-up","team":"mangotango","players":["10675351","30373538","92009786","108669027","148359584","1041481091"]},
+      {"place":3,"label":"3rd","team":"89' Pistons","players":["99260250","111757153","135952396","138538447","409852380","411352249"]}
+    ]},
+    {"id":"s44heroic","season":"S44","name":"Heroic","at":1755219600,"podium":[
+      {"place":1,"label":"Champions","team":"2016 chino hills huskies","players":["66649891","82546205","98580597","108896499","298941156"]},
+      {"place":2,"label":"Runners-up","team":"kerchtwo","players":["55325825","83515709","138798603","151428783","180022403"]},
+      {"place":3,"label":"3rd","team":"Aogiri Tree","players":["14875011","40956004","94503155","127222192","177607358","206706852","930087419"]}
+    ]},
+    {"id":"s44voyager","season":"S44","name":"Voyager","at":1755219600,"podium":[
+      {"place":1,"label":"Champions","team":"BloodlustAmenableDingos","players":["80378263","80382621","137879510","170479221","312169987","1090031084"]},
+      {"place":2,"label":"Runners-up","team":"Hobbit Hole","players":["12223644","64587052","107164768","133367153","247678407","291266712"]},
+      {"place":3,"label":"3rd","team":"Puck me in the Axe","players":["82445445","87164528","107780196","145111599","173636364","379327513"]}
+    ]},
+    {"id":"s44warrior","season":"S44","name":"Warrior","at":1755219600,"podium":[
+      {"place":1,"label":"Champions","team":"Rats and Bunnies","players":["30373538","84159167","119689570","121747768","132856298","187012620"]},
+      {"place":2,"label":"Runners-up","team":"Cult Of The One Mag God V2","players":["164620569","165148083","203030187","236330495","361860757"]},
+      {"place":3,"label":"3rd","team":"Mr. Midas","players":["39176829","74576328","105498326","241778294","428230972"]}
     ]},
     {"id":"winter25","season":null,"name":"Winter Mini 2025","mini":true,"at":1737684655,"podium":[
       {"place":1,"label":"Champions","team":"Team mode me","players":["93641593","99260250","111757153","361860757","411352249"]},

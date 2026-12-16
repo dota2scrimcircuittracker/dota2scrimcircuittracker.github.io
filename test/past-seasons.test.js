@@ -23,7 +23,7 @@ test("past seasons: unique keys, each with a bracket season, weighted below a ga
   assert.equal(new Set(PAST_SEASONS.map((s) => s.key)).size, PAST_SEASONS.length);
   for (const s of PAST_SEASONS) {
     assert.ok(Number.isInteger(s.playon) && Number.isInteger(s.playoffs) && s.color, s.key);
-    const w = seasonWeight(s, Date.parse("2027-07-30T00:00:00Z"));
+    const w = seasonWeight(s, Date.parse(`${s.ended}T00:00:00Z`) + 365 * 86400e3); // a year after it ended
     assert.ok(Math.abs(w - 0.7) < 0.01, `${s.key}: ${w}`);
   }
 });
@@ -37,6 +37,8 @@ test("a finished bracket takes its slots from round 1 as played, not the table",
   const s = (id, time, home, away) => ({ id, time, home, away, home_score: 2, away_score: 0, post: true });
   const series = [s(1, N, 1, 2), s(2, N, 5, 4), s(3, N, 9, 3), s(4, N, 7, 6), s(5, N + W, 2, 9), s(6, N + W, 4, 7), s(7, N + 2 * W, 1, 5)];
   assert.deepEqual(playedSeeds([1, 2, 3, 4, 5, 6, 7, 8, 9], series), [1, 4, 5, 2, 3, 6, 7, 9]);
+  // A bye in round 1 (team 9 not in the table) leaves that slot empty.
+  assert.deepEqual(playedSeeds([1, 2, 3, 4, 5, 6, 7, 8], series.map((x) => (x.id === 3 ? { ...x, home: 3, away: 9 } : x.id === 5 ? { ...x, away: 3 } : x))), [1, 4, 5, 2, 3, 6, 7, null]);
   // This season's series (no `post`) leave the table's seeds alone.
   assert.equal(playedSeeds([1, 2], series.map(({ post, ...x }) => x)), null);
 });
