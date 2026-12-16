@@ -9,12 +9,16 @@ import { NEXT_MINI, percentile } from "./minis.js";
 export const MINI_SLOTS = [1, 2, 3, 4, 5];
 const HOUR = 3600e3;
 
-// The mini's nights, oldest first: { key (the night's US date), n (1, 2, ...), start, lock, end } in ms.
+// Nights where a pick scores its one best game, doubled (Fav, Dec 15: on the Bo1 bracket night teams play
+// different numbers of games). Every other night, the finals too, adds the best 2 games.
+export const ONE_GAME_NIGHTS = ["2026-12-17"];
+
+// The mini's nights, oldest first: { key (the night's US date), n (1, 2, ...), start, lock, end, oneGame }, times in ms.
 // A night starts 9 PM US Eastern (02:00 UTC the next day in winter), locks then and its games are
 // done 12 hours after the start (lib/minis.js miniStatus reads nights the same way).
 export const miniNights = (m = NEXT_MINI) => (m?.nights ?? []).map((key, i) => {
   const start = Date.parse(`${key}T02:00:00Z`) + 24 * HOUR;
-  return { key, n: i + 1, start, lock: start, end: start + 12 * HOUR };
+  return { key, n: i + 1, start, lock: start, end: start + 12 * HOUR, oneGame: ONE_GAME_NIGHTS.includes(key) };
 });
 // The night open for picks at `now` (ms): the first not locked yet. null once the last one locks.
 export const openNight = (nights, now) => nights.find((x) => x.lock > now) ?? null;

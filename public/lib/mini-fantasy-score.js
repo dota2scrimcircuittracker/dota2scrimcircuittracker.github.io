@@ -1,8 +1,12 @@
 // Winter Mini Fantasy scores (lib/mini-fantasy.js has the rules). A pick scores like league Fantasy
-// (lib/fantasy.js pickPoints): every game that night read as the slot's position, the best GAMES_COUNTED
-// added. Its card then adds its main and two sub bonuses on each counted game (lib/card-bonus.js
-// bonusPoints): a stat not on the slot position's list adds nothing. The captain doubles base points only,
-// never the card bonus (player packs spec, section 4).
+// (lib/fantasy.js pickPoints): every game that night read as the slot's position. Its card adds its main and
+// two sub bonuses on each counted game (lib/card-bonus.js bonusPoints): a stat not on the slot position's
+// list adds nothing. Which games count:
+// - most nights: the best GAMES_COUNTED by game points, added.
+// - a oneGame night (lib/mini-fantasy.js ONE_GAME_NIGHTS): one game, its points and its card bonus doubled.
+//   It's the game worth most to this pick with its card's bonuses, draft value and captaincy in, so two
+//   cards of one player can count different games.
+// The captain doubles base points only, never the card bonus (player packs spec, section 4).
 import { pickPoints } from "./fantasy.js";
 import { bonusPoints } from "./card-bonus.js";
 import { MINI_SLOTS } from "./mini-fantasy.js";
@@ -16,17 +20,30 @@ export const nightGames = (matches, night) => matches.filter((m) => {
   return t >= night.start - 6 * 3600e3 && t < night.end;
 });
 
-// One saved lineup's night: { points, picks: [{ account, pos, captain, raw, mult, base, bonus, points, games }] }.
-// raw: the games' points; base: raw x the draft multiplier (mults, lib/mini-fantasy.js rankMults). Each game has bonus:
-// what the card added to it (0 for a dropped game).
+// One player's night at a position: { raw, mult, base, bonus, points, games }. card: its bonuses, or null for
+// none. raw: the counted games' points (doubled on a oneGame night); base: raw x mult, the draft multiplier.
+// Each game has counted, and bonus: what the card added to it before any doubling (0 for a dropped game).
+export function scorePick(account, pos, night, games, matches, { card = null, mult = 1, captain = false } = {}) {
+  const r = pickPoints(account, pos, games, matches), cap = captain ? 2 : 1, times = night.oneGame ? 2 : 1;
+  for (const g of r.games) g.bonus = card ? bonusPoints(g, card) : 0;
+  if (night.oneGame) {
+    const worth = (g) => g.score * mult * cap + g.bonus;
+    const best = r.games.reduce((b, g) => (!b || worth(g) > worth(b) ? g : b), null);
+    for (const g of r.games) g.counted = g === best;
+  }
+  for (const g of r.games) if (!g.counted) g.bonus = 0;
+  const sum = (k) => round1(r.games.reduce((t, g) => t + (g.counted ? g[k] : 0), 0) * times);
+  const raw = sum("score"), bonus = sum("bonus"), base = round1(raw * mult);
+  return { raw, mult, base, bonus, points: round1(base * cap + bonus), games: r.games };
+}
+
+// One saved lineup's night: { points, picks: [{ account, pos, card, captain, ...scorePick }] }.
+// mults: each player's draft multiplier (lib/mini-fantasy.js rankMults).
 export function scoreMiniEntry(entry, night, matches, mults = null) {
   const games = nightGames(matches, night);
   const picks = (entry.picks ?? []).map((card, i) => {
-    const pos = MINI_SLOTS[i], r = pickPoints(Number(card.account), pos, games, matches), captain = Number(card.account) === Number(entry.captain);
-    for (const g of r.games) g.bonus = g.counted ? bonusPoints(g, card) : 0;
-    const bonus = round1(r.games.reduce((t, g) => t + g.bonus, 0));
-    const mult = mults?.get(Number(card.account)) ?? 1, base = round1(r.points * mult);
-    return { account: Number(card.account), pos, card, captain, raw: r.points, mult, base, bonus, points: round1(base * (captain ? 2 : 1) + bonus), games: r.games };
+    const account = Number(card.account), pos = MINI_SLOTS[i], captain = account === Number(entry.captain);
+    return { account, pos, card, captain, ...scorePick(account, pos, night, games, matches, { card, mult: mults?.get(account) ?? 1, captain }) };
   });
   return { points: round1(picks.reduce((t, p) => t + p.points, 0)), picks };
 }

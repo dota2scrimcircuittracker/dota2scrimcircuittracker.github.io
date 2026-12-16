@@ -2,9 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { miniNights, openNight, checkLineup, MINI_SLOTS, rankMults, multAt } from "../public/lib/mini-fantasy.js";
-import { scoreMiniEntry, miniBoard, nightGames } from "../public/lib/mini-fantasy-score.js";
+import { scoreMiniEntry, scorePick, miniBoard, nightGames } from "../public/lib/mini-fantasy-score.js";
 import { pickPoints } from "../public/lib/fantasy.js";
-import { statsFor } from "../public/lib/card-bonus.js";
+import { statsFor, bonusPoints } from "../public/lib/card-bonus.js";
 import { CosmeticsVault } from "../workers/steam-auth/src/cosmetics.js";
 
 const nights = miniNights({ nights: ["2026-12-10", "2026-12-17"] });
@@ -66,6 +66,35 @@ test("scoring: a bonus stat the slot's position doesn't score adds nothing", () 
   assert.ok(offStat, "some support stat isn't on the carry list");
   const e = { picks: players.map((a) => ({ ...card(a, offStat, 80), subs: [] })), captain: players[1] };
   assert.equal(scoreMiniEntry(e, night, matches).picks[0].bonus, 0);
+});
+
+test("one-game night: Dec 17 only; the finals go back to the best 2", () => {
+  assert.deepEqual(miniNights().map((n) => [n.key, n.oneGame]), [["2026-12-10", false], ["2026-12-17", true], ["2027-01-07", false]]);
+});
+
+test("one-game night: the best game for that card, its points and bonus doubled", () => {
+  const one = { ...night, oneGame: true }, games = nightGames(matches, night), r1 = (x) => Math.round(x * 10) / 10;
+  let switched = 0, multi = 0;
+  for (const a of new Set(games.flatMap((m) => m.players.map((p) => Number(p.account_id))))) for (const pos of MINI_SLOTS) {
+    const all = pickPoints(a, pos, games, matches).games;
+    if (all.length < 2) continue;
+    multi++;
+    for (const stat of statsFor(pos)) for (const captain of [false, true]) {
+      const c = { main: { stat, pct: 80 }, subs: [] }, mult = 1.1, cap = captain ? 2 : 1;
+      const r = scorePick(a, pos, one, games, matches, { card: c, mult, captain });
+      const counted = r.games.filter((g) => g.counted);
+      assert.equal(counted.length, 1);
+      assert.equal(r.raw, r1(counted[0].score * 2));
+      assert.equal(r.bonus, r1(bonusPoints(counted[0], c) * 2));
+      assert.equal(r.points, r1(r.base * cap + r.bonus), "the captain doubles base only");
+      const worth = (g) => g.score * mult * cap + bonusPoints(g, c);
+      assert.ok(all.every((g) => worth(g) <= worth(counted[0]) + 1e-9), "no other game is worth more");
+      if (counted[0].id !== [...all].sort((x, y) => y.score - x.score)[0].id) switched++;
+    }
+  }
+  assert.ok(multi > 0);
+  assert.ok(switched > 0, "a card's bonus can change which game is best");
+  assert.deepEqual(scorePick(-1, 1, one, games, matches), { raw: 0, mult: 1, base: 0, bonus: 0, points: 0, games: [] }, "no games: 0");
 });
 
 test("miniBoard: only locked nights count, best first", () => {

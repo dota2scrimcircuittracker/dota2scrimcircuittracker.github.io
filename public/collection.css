@@ -880,6 +880,10 @@ dialog.pc-dialog{--tc:#eac47e;width:min(760px,94vw)}
 .mf-rarity{font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--rarity,#bfb7c4)}
 .mf-bonus{font-size:12px;color:#d8cfdb}
 .mf-warn{font-size:12px;color:#f0a35e}
+/* A player whose team is knocked out of the mini: dimmed, in the deck and in the case. */
+.mf-choice.mf-out .mf-card,.ft-slot.mf-out .ft-stage{filter:grayscale(1);opacity:.5}
+.mf-out .ft-choice-pick:disabled{background:none;color:inherit;opacity:.6;box-shadow:inset 0 0 0 1px currentColor;cursor:not-allowed}
+.mf-out-tag{padding:1px 6px;border-radius:4px;background:#8c2f2a;color:#fff;font:700 11px var(--mono);letter-spacing:.06em;text-transform:uppercase}
 .mf-page .wp-error{color:#f08a8a}
 /* Winter Mini draft value on the card front (parts/player-card.js dvBadge), under the position pill. */
 .ft-dv{position:absolute;z-index:4;top:calc(9px + clamp(20px,9cqi,26px));right:calc(var(--turn) + 15px);padding:4px 8px;border-radius:99px;font:700 clamp(8px,3.8cqi,11px)/1 var(--mono);letter-spacing:.06em;color:#f3ede3;background:rgba(12,11,10,.62);border:1px solid rgba(255,255,255,.22);backdrop-filter:blur(4px)}

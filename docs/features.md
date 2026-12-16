@@ -1247,8 +1247,13 @@ What is live before then (`parts/pack-cards.js`, on your own profile beside each
   `mini-lineup`, stored `mfl:<night>:<account>`) checks the builds and the lock on the Worker's clock and
   copies each card's main and subs into the lineup, so a later rebuild changes nothing until you save
   again. `GET /cosmetics/mini-fantasy` lists every lineup, picks hidden until that night locks; your own
-  come from action `mini-mine`. Scoring: league Fantasy's (`pickPoints`, best 2 games that night) plus
-  each card's bonuses on the counted games (`card-bonus.js` `bonusPoints`). Base points are scaled by
+  come from action `mini-mine`. Once the bracket is posted, players on knocked-out teams (`eliminatedTeams`)
+  are greyed out, sorted last and can't be picked; one already in a lineup stays, with a warning. If you own
+  fewer than five players still in, the others can fill the gaps. Only the page checks this, not the Worker.
+  Scoring: league Fantasy's (`pickPoints`, best 2 games that night) plus
+  each card's bonuses on the counted games (`card-bonus.js` `bonusPoints`). Dec 17 only
+  (`ONE_GAME_NIGHTS`): one game per pick, points and card bonus doubled, chosen as the game worth most with
+  that card's bonuses, draft value and captaincy. Base points are scaled by
   draft value (`mini-fantasy.js` `rankMults`, Fav Dec 10): x1.2 for the cheapest auction price to x0.9 for
   the dearest, straight line by price percentile; captains by MMR percentile. The bonus isn't scaled. The
   captain doubles base points, not the bonus. A night's games are the league file's games from 6 hours before its start to

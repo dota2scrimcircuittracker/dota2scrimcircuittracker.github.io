@@ -3,11 +3,13 @@
 // - Lineup (default): tonight's five picks in the display case league Fantasy uses (pages/fantasy.js), over
 //   a deck of every player you've pulled (your built card, else a default). Each card shows its built rarity and design, with its main
 //   and two sub bonuses on the back. Saving goes through the Worker (action mini-lineup), which copies each
-//   card's bonuses into the lineup. Below: every night's lineups once it locks, with scores.
+//   card's bonuses into the lineup. Players on a knocked-out team (lib/mini-schedule.js eliminatedTeams) are
+//   marked Out and can't be picked, unless you own too few others to fill five slots. Below: every night's lineups once it locks, with scores.
 // - Your cards: your collection and the card builder (parts/player-packs.js mountPlayerCollection).
 // - Leaderboard: the mini's standings and each night's.
 import { esc, SOURCES, sortableTable } from "../core.js";
-import { teamFor } from "../lib/mini-schedule.js";
+import { teamFor, eliminatedTeams } from "../lib/mini-schedule.js";
+import { miniGroupStage } from "./mini-schedule.js";
 import { commonName, readableName } from "../lib/nicknames.js";
 import { strangerNames } from "../lib/scout.js";
 import { NEXT_MINI } from "../lib/minis.js";
@@ -16,8 +18,7 @@ import { METRICS } from "../lib/tiers.js";
 import { statsFor } from "../lib/card-bonus.js";
 import { GAMES_COUNTED } from "../lib/fantasy.js";
 import { MINI_SLOTS, miniNights, openNight } from "../lib/mini-fantasy.js";
-import { scoreMiniEntry, miniBoard, nightGames } from "../lib/mini-fantasy-score.js";
-import { pickPoints } from "../lib/fantasy.js";
+import { scoreMiniEntry, scorePick, miniBoard, nightGames } from "../lib/mini-fantasy-score.js";
 import { fantasyCards } from "../lib/player-collection.js";
 import { loadPackView, paintCards, backBonus, bonusLine, RARITY_COLOR, mountPlayerCollection, openPlayerBuild } from "./player-packs.js";
 import { PAINT_FILTER, fitDesignCards, mainPositions } from "./player-card.js";
@@ -98,6 +99,13 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
     if (!host.isConnected) return;
   }
   const built = Object.values(builds).map((b) => ({ ...b, account: Number(b.account) }));
+  // Players whose team is knocked out: no games left, so no new picks of them. A lineup needs five players,
+  // so with fewer than five still in, the rest stay pickable to fill it (they score 0).
+  const ctx = open && built.length ? await miniGroupStage(SOURCES[NEXT_MINI.key]) : null;
+  if (!host.isConnected) return;
+  const outTeams = ctx ? eliminatedTeams(ctx.playoffs, ctx.d.teams) : new Set();
+  const out = new Set((ctx?.d.teams ?? []).filter((t) => outTeams.has(t.id)).flatMap((t) => (t.players ?? []).map((p) => Number(p.account_id))));
+  const short = built.filter((b) => !out.has(b.account)).length < MINI_SLOTS.length;
   let picker;
   let picks = MINI_SLOTS.map((s) => {
     const a = Number(mine?.picks?.[s - 1]?.account);
@@ -110,15 +118,17 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
   else {
     const choice = (b, slot) => {
       const { html, i } = cardOf(b, slot), off = offList(b, slot);
-      return `<div class="ft-choice mf-choice" data-pick="${b.account}" style="--rarity:${RARITY_COLOR[b.rarity]}"><div class="mf-card" data-pp-card="${i}">${html}</div>
-        <div class="ft-choice-controls"><span class="ft-choice-name">${esc(v.nameOf(b.account))} <small class="mf-rarity">${label(b.rarity)} · Pos ${v.players.get(b.account)?.pos ?? "?"}${b.auto ? " · default" : ""}</small></span>
+      const gone = out.has(b.account);
+      return `<div class="ft-choice mf-choice${gone ? " mf-out" : ""}" data-pick="${b.account}" style="--rarity:${RARITY_COLOR[b.rarity]}"><div class="mf-card" data-pp-card="${i}">${html}</div>
+        <div class="ft-choice-controls"><span class="ft-choice-name">${esc(v.nameOf(b.account))}${gone ? ' <b class="mf-out-tag">Out</b>' : ""} <small class="mf-rarity">${label(b.rarity)} · Pos ${v.players.get(b.account)?.pos ?? "?"}${b.auto ? " · default" : ""}</small></span>
           <span class="mf-bonus">${esc(bonusLine(b.main))}${b.subs.map((x) => ` · ${esc(bonusLine(x))}`).join("")}</span>
+          ${gone ? `<span class="mf-warn">Their team is knocked out, so they score 0.</span>` : ""}
           ${off.length ? `<span class="mf-warn">${off.map((x) => esc(statName(x.stat))).join(", ")} ${off.length === 1 ? "isn't" : "aren't"} scored at Pos ${slot}: ${off.length === 1 ? "that bonus adds" : "those bonuses add"} nothing here.</span>` : ""}
           <button type="button" class="ft-choice-pick" data-act="pick" aria-pressed="false">Pick for pos ${slot}</button>
         </div></div>`;
     };
     const posOf = (b) => v.players.get(b.account)?.pos;
-    const rank = (a, b) => ["arcana", "legendary", "epic", "rare", "common"].indexOf(a.rarity) - ["arcana", "legendary", "epic", "rare", "common"].indexOf(b.rarity) || v.nameOf(a.account).localeCompare(v.nameOf(b.account));
+    const rank = (a, b) => out.has(a.account) - out.has(b.account) || ["arcana", "legendary", "epic", "rare", "common"].indexOf(a.rarity) - ["arcana", "legendary", "epic", "rare", "common"].indexOf(b.rarity) || v.nameOf(a.account).localeCompare(v.nameOf(b.account));
     const deck = (slot) => {
       const here = built.filter((b) => posOf(b) === slot).sort(rank), rest = built.filter((b) => posOf(b) !== slot).sort(rank);
       return `<div class="ft-deck" data-deck="${slot}" role="tabpanel" aria-label="Pos ${slot} ${POS_SHORT[slot]}" hidden>
@@ -136,7 +146,7 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
       <div class="ft-save mf-savebar" data-state="idle"><span class="mf-save-dot" aria-hidden="true"></span>
         <span class="ft-msg" id="mf-msg" role="status" aria-live="polite"></span>
         <button type="button" class="primary" id="mf-save" disabled>Save now</button></div>
-      <p class="ft-note">Picks save on their own once all five slots and a captain are set. Every player you've pulled can play. Their card is the one you built, else a default: their rarest card with its best main and the two biggest subs you've rolled. Rebuilt a card after saving? Tap Save again to use the new bonuses tonight.</p>
+      <p class="ft-note">Picks save on their own once all five slots and a captain are set. ${!out.size ? "Every player you've pulled can play." : short ? "You own fewer than five players still in, so knocked-out ones can fill the gaps. They score 0." : "Players on knocked-out teams can't be picked."} Their card is the one you built, else a default: their rarest card with its best main and the two biggest subs you've rolled. Rebuilt a card after saving? Tap Save again to use the new bonuses tonight.</p>
     </section>`;
   }
 
@@ -175,9 +185,10 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
       adj.disabled = !c;
       adj.setAttribute("aria-label", c ? `Adjust stats: ${nameOf(a)}'s card` : `Pick a player in position ${s} to adjust their card`);
       b.querySelector(".ft-plinth").setAttribute("aria-selected", String(s === activeSlot));
-      b.querySelector(".ft-plinth").setAttribute("aria-label", `Pos ${s}, ${POS_SHORT[s]}: ${c ? nameOf(a) : "empty"}`);
+      b.querySelector(".ft-plinth").setAttribute("aria-label", `Pos ${s}, ${POS_SHORT[s]}: ${c ? `${nameOf(a)}${out.has(a) ? ", knocked out" : ""}` : "empty"}`);
       b.classList.toggle("active", s === activeSlot);
       b.classList.toggle("filled", !!c);
+      b.classList.toggle("mf-out", !!c && out.has(a));
       if (b.dataset.acc !== String(c ? a : "")) {
         b.dataset.acc = c ? a : "";
         const stage = b.querySelector(".ft-stage");
@@ -193,7 +204,9 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
         ch.classList.toggle("picked", where === s);
         ch.querySelector(".ft-card")?.classList.toggle("picked", where === s);
         btn.setAttribute("aria-pressed", String(where === s));
-        btn.textContent = where === s ? "Picked · tap to drop" : where ? `In pos ${where} · move here` : `Pick for pos ${s}`;
+        // Out: can be dropped from the slot they're in, not picked or moved.
+        btn.disabled = out.has(a) && !short && where !== s;
+        btn.textContent = btn.disabled ? "Out of the mini" : where === s ? "Picked · tap to drop" : where ? `In pos ${where} · move here` : `Pick for pos ${s}`;
         ch.dataset.taken = where && where !== s ? `In pos ${where}` : "";
       }
     }
@@ -246,8 +259,10 @@ export async function mountMiniFantasy(host, { account, run, signIn, inventory =
     const keep = savedKey ? " Your last saved lineup still counts." : "";
     if (missing.length) return show("todo", `Not saved: pick ${missing.map((s) => `Pos ${s}`).join(", ")}.${keep}`);
     if (!picks.includes(captain)) return show("todo", `Not saved: choose a captain with the button under one of your picks.${keep}`);
+    const gone = short ? [] : picks.filter((a) => out.has(a)).map(nameOf);
+    const swap = gone.length ? ` Knocked out, scoring 0: ${gone.join(", ")}. Swap before picks lock.` : "";
     if (failed) return show("error", "Couldn't save. The reason is at the top of the page.", "Try again", true);
-    if (keyOf() === savedKey) return show("saved", `Saved ${at(savedAt)} · changes save on their own`, "Save again", true);
+    if (keyOf() === savedKey) return show(swap ? "todo" : "saved", `Saved ${at(savedAt)} · changes save on their own${swap && `.${swap}`}`, "Save again", true);
     return show("saving", "Saving…", "Save now", true);
   };
   const save = async () => {
@@ -285,18 +300,18 @@ const signInBox = (why) => `<div class="panel empty"><strong>Sign in with Steam<
 const howHtml = () => `<details class="mf-how"><summary>ⓘ How Winter Fantasy scores</summary>
   <ul>
     <li>One lineup per mini night: five players, Pos 1 to Pos 5. Picks lock when the night starts, 9 PM Eastern.</li>
-    <li>Any player you've pulled can play. Without a built card they use a default: their rarest card, its best main and the two biggest subs you've rolled. Build your own on the Your cards tab.</li>
+    <li>Any player you've pulled can play until their team is knocked out. Without a built card they use a default: their rarest card, its best main and the two biggest subs you've rolled. Build your own on the Your cards tab.</li>
     <li>Each pick scores like league Fantasy: every game that night read as the slot's position, best ${GAMES_COUNTED} added.</li>
-    <li>The card adds its bonuses on those games: a +10% GPM main gives 10% more GPM points. A stat the slot's position doesn't score adds nothing.</li>
+${miniNights().filter((n) => n.oneGame).map((n) => `    <li><b>${esc(nightName(n))}</b> is different: only each pick's best game counts, and it counts double, card bonus included. The best game is chosen with that card's bonuses in, so the same player can count a different game on a different card.</li>\n`).join("")}    <li>The card adds its bonuses on those games: a +10% GPM main gives 10% more GPM points. A stat the slot's position doesn't score adds nothing.</li>
     <li>Draft value: base points are scaled by what the player went for in the auction, from ×1.2 for the cheapest to ×0.9 for the dearest, in a straight line. Captains are placed by MMR.</li>
-    <li>Your captain's base points count double. Card bonuses aren't doubled or scaled.</li>
+    <li>Your captain's base points count double. Captain and draft value don't change the card bonus.</li>
     <li>Saving copies each card's bonuses into the lineup. Rebuilt a card? Save again to use it that night.</li>
   </ul></details>`;
 
 // One pick in a scored lineup: name, card, base and bonus.
-const pickRow = (p, v) => `<tr><td>Pos ${p.pos}</td><td>${esc(v.nameOf(p.account))}${p.captain ? ' <span class="ft-pick-captain">C · 2×</span>' : ""}</td>
+const pickRow = (p, v, night) => `<tr><td>Pos ${p.pos}</td><td>${esc(v.nameOf(p.account))}${p.captain ? ' <span class="ft-pick-captain">C · 2×</span>' : ""}</td>
   <td><span class="mf-rarity" style="color:${RARITY_COLOR[p.card.rarity]}">${label(p.card.rarity)}</span> ${esc(bonusLine(p.card.main))}</td>
-  <td class="num"><span title="${p.raw.toFixed(1)} game points × ${p.mult.toFixed(2)} draft value">${p.base.toFixed(1)}</span> <small class="mf-mult">×${p.mult.toFixed(2)}</small>${p.captain ? " ×2" : ""}</td><td class="num">+${p.bonus.toFixed(1)}</td><td class="num"><b>${p.points.toFixed(1)}</b></td></tr>`;
+  <td class="num"><span title="${night.oneGame ? `Best game ${(p.raw / 2).toFixed(1)} × 2` : `${p.raw.toFixed(1)} game points`} × ${p.mult.toFixed(2)} draft value">${p.base.toFixed(1)}</span> <small class="mf-mult">×${p.mult.toFixed(2)}</small>${p.captain ? " ×2" : ""}</td><td class="num">+${p.bonus.toFixed(1)}</td><td class="num"><b>${p.points.toFixed(1)}</b></td></tr>`;
 
 function lineupsHtml(entries, nights, matches, now, v, nameOfEntry, me, failed) {
   if (failed) return `<div class="panel empty">Couldn't load lineups.</div>`;
@@ -308,7 +323,7 @@ function lineupsHtml(entries, nights, matches, now, v, nameOfEntry, me, failed) 
     return `<details class="ft-saved-week"${i ? "" : " open"}><summary>${esc(nightName(n))}</summary><div class="ft-saved-entries">${here.map((e) => {
       const s = scoreMiniEntry(e, n, matches, v.mults);
       return `<details class="ft-entry"><summary>${esc(nameOfEntry(e))}${Number(e.account) === Number(me) ? " · You" : ""}<span class="ft-total">${s.points.toFixed(1)} fantasy points</span></summary>
-        <div class="table-wrap"><table class="ft-table"><thead><tr><th>Slot</th><th>Player</th><th>Card</th><th class="num">Base</th><th class="num">Card bonus</th><th class="num">Points</th></tr></thead><tbody>${s.picks.map((p) => pickRow(p, v)).join("")}</tbody></table></div></details>`;
+        <div class="table-wrap"><table class="ft-table"><thead><tr><th>Slot</th><th>Player</th><th>Card</th><th class="num">Base</th><th class="num">Card bonus</th><th class="num">Points</th></tr></thead><tbody>${s.picks.map((p) => pickRow(p, v, n)).join("")}</tbody></table></div></details>`;
     }).join("")}</div></details>`;
   }).join("");
 }
@@ -328,7 +343,7 @@ function boardHtml(entries, nights, matches, now, nameOfEntry, me, failed, mults
 }
 
 // Player points: what every Winter Mini player scored on a night before any lineup touches it. Each is
-// scored at their main position (the pool's, as the decks sort them), best GAMES_COUNTED games added (raw),
+// scored at their main position (the pool's, as the decks sort them), the night's counted games (raw),
 // then x their draft value (base). No card bonus, no captain x2: what a pick at their own position starts from.
 function pointsRows(league, matches, night, v) {
   const games = nightGames(matches, night);
@@ -337,10 +352,9 @@ function pointsRows(league, matches, night, v) {
   return (league?.teams ?? []).flatMap((t) => (t.players ?? []).map((p) => ({ account: Number(p.account_id), name: p.name, team: t.name }))).flatMap((p) => {
     const pos = v.players.get(p.account)?.pos ?? played.get(p.account);
     if (!pos) return [];
-    const r = pickPoints(p.account, pos, games, matches);
+    const r = scorePick(p.account, pos, night, games, matches, { mult: v.mults?.get(p.account) ?? 1 });
     if (!r.games.length) return [];
-    const mult = v.mults?.get(p.account) ?? 1;
-    return [{ ...p, pos, raw: r.points, mult, base: Math.round(r.points * mult * 10) / 10, games: r.games }];
+    return [{ ...p, pos, raw: r.raw, mult: r.mult, base: r.base, games: r.games }];
   }).sort((a, b) => b.base - a.base || a.name.localeCompare(b.name));
 }
 
@@ -355,7 +369,7 @@ async function mountPointsTab(body, league, matches, nights, now, v) {
   if (!body.isConnected) return;
   const groups = (g?.groups ?? []).map((x) => ({ key: x.key, teams: new Set(x.teams.map((n) => teamFor(n, league.teams)?.name).filter(Boolean)) })).filter((x) => x.teams.size);
   const f1 = (x) => x.toFixed(1);
-  const game = (g) => `<span class="mf-pg${g.counted ? "" : " mf-pg-drop"}" title="${esc(at(g.time * 1000))}${g.counted ? "" : ": not counted, only the best " + GAMES_COUNTED + " games score"}${g.sub ? ` · ${esc(g.sub.name)} stood in` : ""}">${f1(g.score)}</span>`;
+  const game = (g) => `<span class="mf-pg${g.counted ? "" : " mf-pg-drop"}" title="${esc(at(g.time * 1000))}${g.counted ? "" : ": not counted, only the best " + (started[idx].oneGame ? "game scores" : GAMES_COUNTED + " games score")}${g.sub ? ` · ${esc(g.sub.name)} stood in` : ""}">${f1(g.score)}</span>`;
   const columns = [
     ["name", "Player", (x, r) => esc(x || v.nameOf(r.account)), "l", null, false],
     ["team", "Team", esc, "l", null, false],
@@ -381,7 +395,7 @@ async function mountPointsTab(body, league, matches, nights, now, v) {
       <h2>${esc(nightName(night))}</h2>
       ${!all.length ? `<div class="panel empty"><strong>No games yet</strong>No Winter Mini player has a recorded game this night.</div>`
         : rows.length ? `<div class="mf-points"></div>` : `<div class="panel empty">No players match these filters.</div>`}
-      ${all.length ? `<p class="ft-note">Each player is scored at their main position. Game points are their best ${GAMES_COUNTED} games that night added. Base points are game points × their draft value. They're what a pick at the player's own position scores before the card bonus and the captain's ×2. A game a player sat out is scored on the stand-in who took their place. Click a column to sort.</p>` : ""}`;
+      ${all.length ? `<p class="ft-note">Each player is scored at their main position. Game points are ${night.oneGame ? "their best game that night, doubled" : `their best ${GAMES_COUNTED} games that night added`}. Base points are game points × their draft value. They're what a pick at the player's own position scores before the card bonus and the captain's ×2.${night.oneGame ? " A card's bonuses can make a different game its best." : ""} A game a player sat out is scored on the stand-in who took their place. Click a column to sort.</p>` : ""}`;
     const t = body.querySelector(".mf-points");
     if (t) sortableTable(t, columns, rows, pointsView.key, { dir: pointsView.dir, onSort: (k, d) => { pointsView.key = k; pointsView.dir = d; } });
     body.querySelector(".mf-night select")?.addEventListener("change", (e) => { idx = Number(e.target.value); draw(); });
