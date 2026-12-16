@@ -5,7 +5,7 @@
  "playoffs_season_id": 610,
  "regular_end": 1742605200,
  "league_id": 17642,
- "updated": "2026-12-16T00:58:28.053Z",
+ "updated": "2026-12-16T05:17:49.096Z",
  "teams": [
   {
    "id": 14530,
@@ -183,7 +183,7 @@
     },
     {
      "name": "Hunkle IROH",
-     "captain": false,
+     "captain": true,
      "account_id": 892908607,
      "playon_id": 35072,
      "rank_tier": 44

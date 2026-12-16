@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { isPostseason, groupStage, regularEndOf, seriesBestOf, SEASON } from "../public/lib/divisions.js";
@@ -28,7 +29,7 @@ test("past seasons: unique keys, each with a bracket season, weighted below a ga
   }
 });
 
-import { playedSeeds } from "../public/lib/playoffs.js";
+import { playedSeeds, playoffPicture, TBD } from "../public/lib/playoffs.js";
 
 test("a finished bracket takes its slots from round 1 as played, not the table", () => {
   // Table order 1..9; night one: 1 v 2 and 5 v 4 upper (both teams play again), 3 v 9 and 6 v 7
@@ -41,4 +42,29 @@ test("a finished bracket takes its slots from round 1 as played, not the table",
   assert.deepEqual(playedSeeds([1, 2, 3, 4, 5, 6, 7, 8], series.map((x) => (x.id === 3 ? { ...x, home: 3, away: 9 } : x.id === 5 ? { ...x, away: 3 } : x))), [1, 4, 5, 2, 3, 6, 7, null]);
   // This season's series (no `post`) leave the table's seeds alone.
   assert.equal(playedSeeds([1, 2], series.map(({ post, ...x }) => x)), null);
+});
+
+test("a four-team bracket takes its slots from round 1 too", () => {
+  // S42 Explorer: 1 v 4 and 2 v 3, the losers meet, then the upper and lower finals.
+  const s = (id, time, home, away) => ({ id, time, home, away, home_score: 2, away_score: 0, post: true }), W = 7 * 86400;
+  const series = [s(1, 1000, 1, 4), s(2, 1000, 3, 2), s(3, 1000 + W, 2, 4), s(4, 1000 + 2 * W, 1, 3), s(5, 1000 + 3 * W, 3, 2), s(6, 1000 + 4 * W, 1, 3)];
+  assert.deepEqual(playedSeeds([1, 2, 3, 4, 5, 6], series), [1, 2, 3, 4]);
+});
+
+test("round 1 is still read when one of its matches was a week late", () => {
+  // S46 Challenger: 2 v 3 played on Mar 20, the rest on Mar 13.
+  const s = (id, time, home, away, hs = 2, as = 0) => ({ id, time, home, away, home_score: hs, away_score: as, post: true }), W = 7 * 86400;
+  const series = [s(1, 1000, 1, 4), s(2, 1000, 5, 8), s(3, 1000, 6, 7), s(4, 1000 + W, 2, 3), s(5, 1000 + 2 * W, 3, 5), s(6, 1000 + 2 * W, 4, 6), s(7, 1000 + 3 * W, 1, 2)];
+  assert.deepEqual(playedSeeds([1, 2, 3, 4, 5, 6, 7, 8], series), [1, 2, 3, 4, 5, 6, 7, 8]);
+});
+
+test("every past season's bracket follows its series to the champion", () => {
+  for (const { key } of PAST_SEASONS) {
+    const d = JSON.parse(readFileSync(new URL(`../public/data/${key}.json`, import.meta.url), "utf8"));
+    const b = playoffPicture(d.teams, d.series, new Map(), { blank: true }).divisions[0].bracket;
+    const open = b.matches.filter((m) => m.winner === TBD).map((m) => m.id);
+    assert.deepEqual(open, [], `${key}: matches with no result`);
+    const last = d.series.filter((x) => x.post && x.home_score !== x.away_score).sort((x, y) => x.time - y.time).at(-1);
+    assert.equal(b.champion, last.home_score > last.away_score ? last.home : last.away, `${key}: champion`);
+  }
 });

@@ -3,6 +3,8 @@
 // Each data file is built once by `npm run sync -- --past <key>`:
 //   playon: the division's PlayOn season id (dota.playon.gg/seasons/<id>): teams and series.
 //   playoffs: its bracket's PlayOn season id ("S47 Explorer League Playoffs"): the postseason series.
+//   extra:  playoff matches PlayOn has but its bracket page doesn't link (series ids).
+//   drop:   teams that aren't real (S41 Voyager's "Match Test", a placeholder with one unplayed series in S42 Conqueror).
 //   league: the season's Dota league id; OpenDota lists its games (/leagues/<id>/matchIds).
 //   ended:  the season's last league night (Y-M-D), for how much its games count in a tier.
 //   hero:   its most-picked hero (with hero art, no two divisions of a season the same): the Wrapped hub tile's
@@ -13,14 +15,30 @@
 import { division } from "./divisions.js";
 
 const colours = (key) => { const { color, dark, text, light, mark } = division(key); return { color, dark, light, ...(text && { text }), ...(mark && { mark }) }; };
+const S41 = { season: "S41", league: 16585, ended: "2024-08-22" };
+const S42 = { season: "S42", league: 17080, ended: "2024-12-19" };
 const S43 = { season: "S43", league: 17642, ended: "2025-05-01" };
 const S44 = { season: "S44", league: 18126, ended: "2025-08-14" };
 const S45 = { season: "S45", league: 18604, ended: "2025-12-18" };
 const S46 = { season: "S46", league: 19137, ended: "2026-04-16" };
 const S47 = { season: "S47", league: 19554, ended: "2026-07-30" };
 export const PAST_SEASONS = [
+  { key: "s41explorer", hero: "Crystal Maiden", name: "S41 Explorer", short: "Explorer", playon: 566, playoffs: 587, ...S41, ...colours("explorer") },
+  { key: "s41voyager", hero: "Axe", name: "S41 Voyager", short: "Voyager", playon: 567, playoffs: 581, drop: [12704], ...S41, ...colours("voyager") },
+  { key: "s41challenger", hero: "Hoodwink", name: "S41 Challenger", short: "Challenger", playon: 568, playoffs: 580, ...S41, ...colours("challenger") },
+  { key: "s41warrior", hero: "Weaver", name: "S41 Warrior", short: "Warrior", playon: 572, playoffs: 586, ...S41, ...colours("warrior") },
+  { key: "s41conqueror", hero: "Jakiro", name: "S41 Conqueror", short: "Conqueror", playon: 569, playoffs: 578, ...S41, ...colours("conqueror") },
+  { key: "s41champion", hero: "Vengeful Spirit", name: "S41 Champion", short: "Champion", playon: 570, playoffs: 582, ...S41, ...colours("ad2l") },
+  { key: "s41heroic", hero: "Tiny", name: "S41 Heroic", short: "Heroic", playon: 571, playoffs: 579, ...S41, ...colours("heroic") },
+  { key: "s42explorer", hero: "Clockwerk", name: "S42 Explorer", short: "Explorer", playon: 588, playoffs: 598, ...S42, ...colours("explorer") },
+  { key: "s42voyager", hero: "Warlock", name: "S42 Voyager", short: "Voyager", playon: 589, playoffs: 601, extra: [18964], ...S42, ...colours("voyager") },
+  { key: "s42challenger", hero: "Luna", name: "S42 Challenger", short: "Challenger", playon: 590, playoffs: 596, ...S42, ...colours("challenger") },
+  { key: "s42warrior", hero: "Centaur Warrunner", name: "S42 Warrior", short: "Warrior", playon: 591, playoffs: 599, ...S42, ...colours("warrior") },
+  { key: "s42conqueror", hero: "Dark Willow", name: "S42 Conqueror", short: "Conqueror", playon: 592, playoffs: 597, drop: [13946], ...S42, ...colours("conqueror") },
+  { key: "s42champion", hero: "Lich", name: "S42 Champion", short: "Champion", playon: 593, playoffs: 602, ...S42, ...colours("ad2l") },
+  { key: "s42heroic", hero: "Mars", name: "S42 Heroic", short: "Heroic", playon: 594, playoffs: 600, ...S42, ...colours("heroic") },
   { key: "s43voyager", hero: "Lion", name: "S43 Voyager", short: "Voyager", playon: 603, playoffs: 610, ...S43, ...colours("voyager") },
-  { key: "s43challenger", hero: "Magnus", name: "S43 Challenger", short: "Challenger", playon: 604, playoffs: 611, ...S43, ...colours("challenger") },
+  { key: "s43challenger", hero: "Magnus", name: "S43 Challenger", short: "Challenger", playon: 604, playoffs: 611, extra: [19239], ...S43, ...colours("challenger") },
   { key: "s43warrior", hero: "Zeus", name: "S43 Warrior", short: "Warrior", playon: 605, playoffs: 612, ...S43, ...colours("warrior") },
   { key: "s43conqueror", hero: "Tidehunter", name: "S43 Conqueror", short: "Conqueror", playon: 606, playoffs: 613, ...S43, ...colours("conqueror") },
   { key: "s43champion", hero: "Tiny", name: "S43 Champion", short: "Champion", playon: 607, playoffs: 614, ...S43, ...colours("ad2l") },
@@ -55,7 +73,7 @@ export const PAST_SEASONS = [
 ];
 // The past seasons, newest first, each with its divisions in table order: for menus and lists.
 const SPANS = { S47: "spring–summer 2026", S46: "winter–spring 2026", S45: "fall 2025",
-  S44: "spring–summer 2025", S43: "winter–spring 2025" };
+  S44: "spring–summer 2025", S43: "winter–spring 2025", S42: "fall 2024", S41: "spring–summer 2024" };
 export const PAST_BY_SEASON = [...new Set(PAST_SEASONS.map((s) => s.season))].reverse()
   .map((season) => ({ season, long: season.replace(/^S/, "Season "), span: SPANS[season], divisions: PAST_SEASONS.filter((s) => s.season === season) }));
 export const pastSeason = (key) => PAST_SEASONS.find((s) => s.key === key) ?? null;

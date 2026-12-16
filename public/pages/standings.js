@@ -247,7 +247,7 @@ export async function renderStandings(src) {
   const roles = ps?.roles ?? null;
   const isTiebreak = (s) => roles?.get(s.id)?.kind === "tiebreak";
   const gOrder = groupOrder(rows.filter((r) => !bye.has(r.id)).map((r) => ({ ...r, sos: sosOf.get(r.id)?.sos ?? null })), { mini: !!src.mini, tiebreaks: post.filter(isTiebreak), series: played });
-  const final = post.length ? finalStandings(gOrder, post.filter((s) => !isTiebreak(s)), { single: !!src.mini }) : null;
+  const final = post.length ? finalStandings(gOrder, post.filter((s) => !isTiebreak(s) && !bye.has(s.home) && !bye.has(s.away)), { single: !!src.mini }) : null;
   const finalOf = new Map((final ?? []).map((f, i) => [f.id, { ...f, i }]));
   // A mini has several groups, each with its own places and winner; a division is one group.
   const gPlace = src.mini ? groupPlaces(gOrder, played) : new Map(gOrder.map((id, i) => [id, i + 1]));

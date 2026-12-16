@@ -189,9 +189,10 @@ export function mountPlayoffs(el, src, d, ratings, myCalls = new Map(), { view =
     // A submitted bracket next to the bracket as played: each match's real result, and points.
     const asPlayed = finPicks ? new Map(bracketsOf(playoffPicture(d.teams, d.series, ratings, { split, version: state.version, blank: true }), split).map(([n, b]) => [n, b])) : null;
     const fscore = finPicks ? playoffScore(d.teams, d.series, ratings, finPicks, { split, version: state.version }) : null;
-    // status: the bracket as played, no picks. A seed still riding on an unplayed tiebreaker is TBD,
+    // status: the bracket as played, no picks. A seed still riding on an unplayed tiebreaker is TBD
+    // (never in a past season: its slots are round 1 as played),
     // and a match nobody has won shows its running score or "yet to play".
-    const unresolved = new Set(status ? p.divisions.flatMap((dv) => dv.tiebreakers.filter((tb) => tb.matches.some((m) => !m.real)).flatMap((tb) => tb.teams)) : []);
+    const unresolved = new Set(status && !d.series.some((x) => x.post != null) ? p.divisions.flatMap((dv) => dv.tiebreakers.filter((tb) => tb.matches.some((m) => !m.real)).flatMap((tb) => tb.teams)) : []);
     const progressOf = (m) => status?.progress?.find((x) => (x.home === m.a && x.away === m.b) || (x.home === m.b && x.away === m.a));
     const statusLine = (m) => {
       const x = progressOf(m);

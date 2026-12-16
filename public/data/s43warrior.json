@@ -5,7 +5,7 @@
  "playoffs_season_id": 612,
  "regular_end": 1742608800,
  "league_id": 17642,
- "updated": "2026-12-16T00:56:28.012Z",
+ "updated": "2026-12-16T05:34:54.786Z",
  "teams": [
   {
    "id": 14740,
@@ -30,9 +30,10 @@
      "rank_tier": 42
     },
     {
-     "name": "Vivian",
+     "name": "Chie",
      "captain": false,
      "account_id": 161885622,
+     "playon_id": 37884,
      "rank_tier": 74
     },
     {
@@ -105,6 +106,7 @@
      "name": "RaTatouille",
      "captain": false,
      "account_id": 392710282,
+     "playon_id": 40269,
      "rank_tier": 71
     },
     {
@@ -248,7 +250,7 @@
     },
     {
      "name": "Gambit",
-     "captain": false,
+     "captain": true,
      "account_id": 102961378,
      "playon_id": 19511,
      "rank_tier": 54
@@ -356,6 +358,7 @@
      "name": "ReVamp",
      "captain": false,
      "account_id": 111901976,
+     "playon_id": 29827,
      "rank_tier": 74
     }
    ]
@@ -462,7 +465,7 @@
   },
   {
    "id": 13947,
-   "name": "Winner of",
+   "name": "Bye Week",
    "players": [
     {
      "name": "Dops32",
@@ -4556,7 +4559,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -5428,7 +5431,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -6300,7 +6303,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -9122,7 +9125,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -10866,7 +10869,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -16435,7 +16438,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -19416,7 +19419,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -23059,7 +23062,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -31809,7 +31812,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -33122,7 +33125,7 @@
     },
     {
      "team": "b",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -42015,7 +42018,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -43027,7 +43030,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -62952,7 +62955,7 @@
     },
     {
      "team": "b",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",
@@ -66881,7 +66884,7 @@
     },
     {
      "team": "a",
-     "name": "Vivian",
+     "name": "Chie",
      "account_id": 161885622,
      "player_key": "161885622",
      "team_name": "Daddy's okay actually THIS is just to slay RNB, Dictatorship",

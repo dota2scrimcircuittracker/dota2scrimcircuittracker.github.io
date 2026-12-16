@@ -43,7 +43,7 @@ export function trophyCaseHtml(list) {
       <span>${esc(name)}</span><small>${esc(t.team)}</small></span>`;
     return `<li class="tc-${t.place}${t.mini ? " tc-mini" : ""}">${href ? `<a href="${href}">${inner}</a>` : `<div>${inner}</div>`}</li>`;
   };
-  return `<section class="trophy-case" aria-label="Trophy case"><h2>Trophy case <small>AD2L since Season 43, minis since 2024</small></h2><ul>${list.map(item).join("")}</ul></section>`;
+  return `<section class="trophy-case" aria-label="Trophy case"><h2>Trophy case <small>AD2L since Season 41, minis since 2024</small></h2><ul>${list.map(item).join("")}</ul></section>`;
 }
 
 export async function mountTrophyCase(host, account) {

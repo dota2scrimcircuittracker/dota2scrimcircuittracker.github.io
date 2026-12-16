@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { lineupsOf, seasonTeams } from "../scripts/sync/season-teams.js";
+
+// A made-up season: two divisions of four teams (1-4 and 11-14), each playing a round robin weekly.
+// Team t's players are t*10+1 ... t*10+5.
+const WEEK = 7 * 86400, roster = (t) => [1, 2, 3, 4, 5].map((i) => t * 10 + i);
+const ROUNDS = [[[0, 1], [2, 3]], [[0, 2], [1, 3]], [[0, 3], [1, 2]]];
+function season({ lineup = roster } = {}) {
+  const series = [], games = [];
+  let id = 1;
+  for (const div of [[1, 2, 3, 4], [11, 12, 13, 14]]) ROUNDS.forEach((round, w) => round.forEach(([a, b]) => {
+    const home = div[a], away = div[b], time = 1e6 + w * WEEK;
+    series.push({ id: series.length + 1, time, home, away, home_score: 2, away_score: 0 });
+    for (const k of [0, 1]) games.push({ id: id++, time: time + k * 3600, win: k === 0 ? 0 : 1, sides: k === 0 ? [lineup(home, w), lineup(away, w)] : [lineup(away, w), lineup(home, w)], truth: k === 0 ? [home, away] : [away, home] });
+  }));
+  return { series, games };
+}
+const ids = [1, 2, 3, 4, 11, 12, 13, 14];
+const right = ({ games }, { sides }) => games.filter((g) => String(sides.get(g.id)) === String(g.truth)).length;
+
+test("sides that share three players are one team, through a stand-in and a roster change", () => {
+  const g = (id, a) => ({ id, time: id, win: 0, sides: [a, [91, 92, 93, 94, 95]] });
+  const { of } = lineupsOf([g(1, [1, 2, 3, 4, 5]), g(2, [1, 2, 3, 4, 6]), g(3, [1, 2, 3, 7, 6]), g(4, [1, 2, 8, 7, 6]), g(5, [51, 52])]);
+  assert.equal(new Set([1, 2, 3, 4].map((i) => of.get(i)[0])).size, 1);
+  assert.equal(of.get(5)[0], null); // two public accounts say nothing
+});
+
+test("teams are found from their schedule when only a few of today's rosters still hold", () => {
+  const s = season();
+  // Today: team 1 and team 11 are unchanged, the rest have nobody from that season.
+  const teams = ids.map((id) => ({ id, players: [1, 11].includes(id) ? roster(id) : [9000 + id] }));
+  const r = seasonTeams({ ...s, teams });
+  assert.equal(right(s, r), s.games.length);
+  assert.equal(r.found.size, 8);
+});
+
+test("today's rosters swapped between divisions are outvoted by the schedule", () => {
+  const s = season();
+  // Team 2's players have since moved up to team 12's name, and the other way round.
+  const teams = ids.map((id) => ({ id, players: roster({ 2: 12, 12: 2 }[id] ?? id) }));
+  assert.equal(right(s, seasonTeams({ ...s, teams })), s.games.length);
+});
+
+test("a deleted team's games are left out, the others still found", () => {
+  const s = season();
+  const series = s.series.map((x) => ({ ...x, home: x.home === 3 ? null : x.home, away: x.away === 3 ? null : x.away }));
+  const r = seasonTeams({ games: s.games, series, teams: ids.filter((id) => id !== 3).map((id) => ({ id, players: roster(id) })) });
+  assert.equal(right(s, r), s.games.filter((g) => !g.truth.includes(3)).length);
+  for (const g of s.games.filter((g) => g.truth.includes(3))) assert.equal(r.sides.has(g.id), false);
+});
+
+test("a tiebreaker with no series counts within a division, not across two", () => {
+  const s = season(), at = 1e6 + 3 * WEEK;
+  const extra = [{ id: 901, time: at, win: 0, sides: [roster(1), roster(2)] }, { id: 902, time: at, win: 0, sides: [roster(3), roster(13)] }];
+  const series = s.series.filter((x) => !(x.home === 1 && x.away === 2));
+  const r = seasonTeams({ games: [...s.games.filter((g) => String([...g.truth].sort()) !== "1,2"), ...extra], series, teams: ids.map((id) => ({ id, division: id < 10 ? "a" : "b", players: roster(id) })) });
+  assert.deepEqual(r.sides.get(901), [1, 2]);
+  assert.equal(r.sides.has(902), false);
+});

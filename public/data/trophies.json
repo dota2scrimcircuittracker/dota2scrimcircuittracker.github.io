@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-16T03:41:38.908Z",
+  "updated": "2026-12-16T15:19:06.641Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -189,7 +189,9 @@
       {"place":3,"label":"3rd","team":"Mr. Midas","players":["39176829","74576328","105498326","241778294","428230972"]}
     ]},
     {"id":"s43challenger","season":"S43","name":"Challenger","at":1746147600,"podium":[
-      {"place":1,"label":"Champions","team":"Slugcats","players":["3489311","50397057","87446597","165148083","341676433","1023223200"]}
+      {"place":1,"label":"Champions","team":"Slugcats","players":["3489311","50397057","87446597","165148083","341676433","1023223200"]},
+      {"place":2,"label":"Runners-up","team":"John Wick's Dog","players":["154141","31084529","113734271","135668854","369122690"]},
+      {"place":3,"label":"3rd","team":"GRIN Smoke","players":["4197269","9108118","30373538","82442234","107257309","233712598","273920784"]}
     ]},
     {"id":"s43champion","season":"S43","name":"Champion","at":1746147600,"podium":[
       {"place":1,"label":"Champions","team":"Family of Golf?","players":["72046975","90740716","114338342","135662764","1013327441"]},
@@ -221,6 +223,76 @@
       {"place":2,"label":"Runners-up","team":"Team Alaska","players":["6714821","85398356","149957134","202345767","367563618"]},
       {"place":3,"label":"3rd–4th","team":"Team 1more","players":["102279457","181567803","206706852","298941156"]},
       {"place":3,"label":"3rd–4th","team":"Team PhiNick","players":["69885361","80875284","90356112","173911834","188361397"]}
+    ]},
+    {"id":"s42challenger","season":"S42","name":"Challenger","at":1734660000,"podium":[
+      {"place":1,"label":"Champions","team":"CRIME TIME","players":["50726859","95593501","98246892","98580597","114916719","178810571","348646519"]},
+      {"place":2,"label":"Runners-up","team":"John Wick's Dog","players":["154141","113734271","119689570","135668854","369122690"]},
+      {"place":3,"label":"3rd","team":"Mary Todd Lincoln","players":["59238764","67635241","112279430","134218573","316683987"]}
+    ]},
+    {"id":"s42champion","season":"S42","name":"Champion","at":1734660000,"podium":[
+      {"place":1,"label":"Champions","team":"Twinks and the Twinkier","players":["87841541","101387028","108449604","156115328","165746893"]},
+      {"place":2,"label":"Runners-up","team":"Oog Boys","players":["96895570","99260250","136477138","157808123","216650131"]},
+      {"place":3,"label":"3rd","team":"GOOD FOR DUCKS, GOOD FOR ME","players":["127139604","135662764","211027462","476135854","492401757"]}
+    ]},
+    {"id":"s42conqueror","season":"S42","name":"Conqueror","at":1734660000,"podium":[
+      {"place":1,"label":"Champions","team":"Jukes Angels","players":["35592634","94560711","99678400","165060941","204457212"]},
+      {"place":2,"label":"Runners-up","team":"Piece of Shirt","players":["30373538","119891038","122065622","148359584","159597939","362604635"]},
+      {"place":3,"label":"3rd","team":"Savage Spirits","players":["66653545","96967132","127295416","157521565","189218608"]}
+    ]},
+    {"id":"s42explorer","season":"S42","name":"Explorer","at":1734660000,"podium":[
+      {"place":1,"label":"Champions","team":"Pro Nouns","players":["103137995","161133996","430173936","464198110","1279334965","1579563281"]},
+      {"place":2,"label":"Runners-up","team":"Gensys","players":["74244726","87053371","114177817","140809604","172522241","191965090"]},
+      {"place":3,"label":"3rd","team":"Lemon Snow Cones","players":["33251436","95987005","98883539","103185486","112276967"]}
+    ]},
+    {"id":"s42heroic","season":"S42","name":"Heroic","at":1734660000,"podium":[
+      {"place":1,"label":"Champions","team":"Season 42 Champs","players":["80875284","90802844","125736754","298941156","329188451"]},
+      {"place":2,"label":"Runners-up","team":"WSS.Hellbears","players":["36949149","95544135","108896499","130864202","172223308"]},
+      {"place":3,"label":"3rd","team":"Empacadores del soriana","players":["128950563","235217293","297599048","371313183","406705458","1179498056"]}
+    ]},
+    {"id":"s42voyager","season":"S42","name":"Voyager","at":1734660000,"podium":[
+      {"place":1,"label":"Champions","team":"Deleted team","players":["38411013","53574351","155648124","905744030","1231013847"]},
+      {"place":2,"label":"Runners-up","team":"The Mittenses","players":["24341746","64720983","93447474","137374988","150430704"]},
+      {"place":3,"label":"3rd","team":"Dually Truck Chicken Cartel","players":["50726859","79685811","82445445","102279457","137879510","145111599","173636364"]}
+    ]},
+    {"id":"s42warrior","season":"S42","name":"Warrior","at":1734660000,"podium":[
+      {"place":1,"label":"Champions","team":"Texts Go Green","players":["50397057","99479034","108978171","138538447","177976421","1025187323"]},
+      {"place":2,"label":"Runners-up","team":"Rats and Bunnies","players":["34077312","84159167","168898151","181567803","206589061"]},
+      {"place":3,"label":"3rd","team":"NG: Bonk the Nexus","players":["78715942","121747768","160049388","161885622","192372866","392710282"]}
+    ]},
+    {"id":"s41challenger","season":"S41","name":"Challenger","at":1724374800,"podium":[
+      {"place":1,"label":"Champions","team":"LF Danny Playoff Replacement","players":["50397057","93027132","108978171","146034189","181567803"]},
+      {"place":2,"label":"Runners-up","team":"Nameless","players":["3489311","19192564","50726859","81237688","111155842","137474768"]},
+      {"place":3,"label":"3rd","team":"SlugBears","players":["44662758","87446597","156119989","182913911","188361397"]}
+    ]},
+    {"id":"s41champion","season":"S41","name":"Champion","at":1724374800,"podium":[
+      {"place":1,"label":"Champions","team":"Dork Horse","players":["87485908","95023636","96830510","117711668","170424782"]},
+      {"place":2,"label":"Runners-up","team":"Wasted at 9 on a Tuesday","players":["96895570","99260250","102264839","136477138","167390514","216650131"]},
+      {"place":3,"label":"3rd","team":"Salt the Earth","players":["65444229","112053075","150457215","152072189","215377894"]}
+    ]},
+    {"id":"s41conqueror","season":"S41","name":"Conqueror","at":1724374800,"podium":[
+      {"place":1,"label":"Champions","team":"Helmets On","players":["33429859","34077312","52558152","52719223","128999026"]},
+      {"place":2,"label":"Runners-up","team":"Edge Unit","players":["24922145","58035115","111901976","133088414","136072563"]},
+      {"place":3,"label":"3rd","team":"Golf Monday?","players":["34929061","72046975","87841541","90740716","114111470","130805445","204457212"]}
+    ]},
+    {"id":"s41heroic","season":"S41","name":"Heroic","at":1724374800,"podium":[
+      {"place":1,"label":"Champions","team":"WSS.Hellbears","players":["36949149","108896499","130864202","152431092","172223308"]},
+      {"place":2,"label":"Runners-up","team":"GUCCI GOD","players":["83177644","110343762","165060631","186325693","360577618"]},
+      {"place":3,"label":"3rd","team":"Nigma Rebellion","players":["80875284","105721163","114300841","125736754","329188451"]}
+    ]},
+    {"id":"s41voyager","season":"S41","name":"Voyager","at":1724374800,"podium":[
+      {"place":1,"label":"Champions","team":"Disciples of Synderen","players":["62174228","85624378","85773098","158228136","158662336"]},
+      {"place":2,"label":"Runners-up","team":"9 to 5 Guys","players":["100701606","115900582","119163426","122057125","158481708"]},
+      {"place":3,"label":"3rd","team":"Hobbit Hole","players":["64587052","133367153","247678407","366041972","483597831"]}
+    ]},
+    {"id":"s41warrior","season":"S41","name":"Warrior","at":1724374800,"podium":[
+      {"place":1,"label":"Champions","team":"Merrill Howard Kalin Fan Club","players":["55797745","93712692","95280674","123988643","133622220"]},
+      {"place":2,"label":"Runners-up","team":"Rats and Bunnies","players":["30373538","84159167","121747768","128681662","132856298"]},
+      {"place":3,"label":"3rd","team":"Team Ligma","players":["93240446","140711072","159597939","160049388","310860449","483085285","1013327441"]}
+    ]},
+    {"id":"s41explorer","season":"S41","name":"Explorer","at":1723770000,"podium":[
+      {"place":1,"label":"Champions","team":"The Three Meepo Problem","players":["23516794","47055867","80803505","122734393","248127459"]},
+      {"place":2,"label":"Runners-up","team":"Prius Pickups","players":["12223644","102279457","103576440","109642349","287766104","321054213"]},
+      {"place":3,"label":"3rd","team":"Killer Beesports","players":["31649623","154695140","438791279","1008747690","1042752918","1153104419"]}
     ]},
     {"id":"spring24","season":null,"name":"Spring Mini 2024","mini":true,"at":1715916685,"podium":[
       {"place":1,"label":"Champions","team":"Team cold ass honky","players":["26410765","156115328","159189875","173911834","188361397"]},

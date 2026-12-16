@@ -12,13 +12,13 @@ and change it: [maintaining.md](maintaining.md).
   Season 48: its divisions and All divisions, tagged Finished; tint and underline run through the divisions'
   colours); **AD2L Minis** (each past mini a card, "Drafted <month>", folded); **AD2L Season 47** (its eight
   divisions, folded) and the same for **Seasons 46** (seven divisions, no Explorer), **45**, **44** and **43** (six: Heroic and Aegis were one); **Wrapped**
-  (`/#/wrapped`, gold: its own page outside any league, with a Season row (S48 back to S43) and a Mini row of chips
+  (`/#/wrapped`, gold: its own page outside any league, with a Season row (S48 back to S41) and a Mini row of chips
   at the top (`?w=now|s47|s46|<mini key>`); the player and team finders and the review tiles below follow the pick, with your own Wrapped and your team's first if you played in it; a league's bare `/wrapped` forwards there); Gallery last. Cards glow in their colour and a sheen
   sweeps across on hover. Behind it (`app.js` hubBackdrop): two slow colour glows and a faint,
   tilted wall of hero art (18 random heroes each visit, from `img/hero-art/`) drifting slowly past,
   faded out in the middle (still in performance mode and with reduced motion; the drift is heavy in Firefox). Phones show two league cards a row.
 - **League menu** — the same waterfall, the current league's group first: AD2L Minis (Winter 2026 … Spring 2024) while
-  the Winter Mini is on, AD2L Season 48 (divisions, All divisions), then AD2L Season 47 back to Season 43, each a folding group. Only the group
+  the Winter Mini is on, AD2L Season 48 (divisions, All divisions), then AD2L Season 47 back to Season 41, each a folding group. Only the group
   holding the league you're in is open; any other unfolds.
   The menu scrolls when it's taller than the window. Each past season in
   `lib/seasons-past.js` gets a group of its own (PAST_BY_SEASON, app.js menuGroup).
@@ -449,7 +449,7 @@ in, newest first, with the one being viewed in bold. Hidden when there's only on
 **Trophy case** (`parts/trophies.js`, `lib/trophies.js`): above the tabs, a gold, silver or bronze cup for each
 top-three finish in an AD2L division and a smaller ribbon for each in a mini, with the season or mini and the team.
 For players on the team's roster with at least one recorded game for it; stand-ins don't get one. A mini's two beaten semifinalists share 3rd (3rd–4th). A cup opens that season's bracket, a ribbon
-the mini's final standings. Covers every season and mini the site has (Season 43 on, minis since 2024); a league's
+the mini's final standings. Covers every season and mini the site has (Season 41 on, minis since 2024); a league's
 show once its grand final is played. Hidden for players with none.
 
 **All leagues** (AD2L profiles, the default; only the past seasons the player has a game in are loaded, `data/past-players.json`): a player who also played in another S48 division

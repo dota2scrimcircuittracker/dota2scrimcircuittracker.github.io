@@ -411,19 +411,27 @@ export function playedSeeds(tableIds, series) {
   const post = series.filter((x) => x.post && x.home != null && x.away != null && x.time).sort((a, b) => a.time - b.time);
   if (!post.length) return null;
   // Round 1's night, give or take a match played a couple of days early (S43 Heroic).
-  const night = post.filter((x) => x.time - post[0].time < 3 * 86400);
+  let night = post.filter((x) => x.time - post[0].time < 3 * 86400);
+  // One of the four a week late (S46 Challenger): the first four series, if they're eight teams.
+  if (night.length === 3 && new Set(post.slice(0, 4).flatMap((x) => [x.home, x.away])).size === 8) night = post.slice(0, 4);
   const teams = new Set(night.flatMap((x) => [x.home, x.away]));
+  const order = (t) => { const i = tableIds.indexOf(t); return i < 0 ? Infinity : i; };
+  // Four teams (S42 Explorer): both matches upper, the best-placed team 1 and the other pair's 2; who
+  // seed 1 met settles 3 and 4 (bracket's pick).
+  if (night.length === 2 && teams.size === 4 && !post.some((x) => !teams.has(x.home) || !teams.has(x.away))) {
+    const [p, q] = night.map((x) => [x.home, x.away].sort((a, b) => order(a) - order(b))).sort((a, b) => order(a[0]) - order(b[0]));
+    return [p[0], q[0], q[1], p[1]];
+  }
   if (night.length !== 4 || teams.size !== 8) return null;
   const later = post.filter((x) => !night.includes(x)).flatMap((x) => [x.home, x.away]);
   const again = (t) => later.includes(t);
   const upper = night.filter((x) => again(x.home) && again(x.away)), lower = night.filter((x) => !(again(x.home) && again(x.away)));
   if (upper.length !== 2 || lower.length !== 2) return null;
-  const rank = (t) => { const i = tableIds.indexOf(t); return i < 0 ? Infinity : i; };
-  const best = (x) => Math.min(rank(x.home), rank(x.away));
+  const best = (x) => Math.min(order(x.home), order(x.away));
   const side = ([p, q]) => {
     const [a, b] = best(p) <= best(q) ? [p, q] : [q, p];
-    const top = rank(a.home) <= rank(a.away) ? [a.home, a.away] : [a.away, a.home];
-    const two = rank(b.home) <= rank(b.away) ? [b.home, b.away] : [b.away, b.home];
+    const top = order(a.home) <= order(a.away) ? [a.home, a.away] : [a.away, a.home];
+    const two = order(b.home) <= order(b.away) ? [b.home, b.away] : [b.away, b.home];
     return [top[0], two[0], two[1], top[1]]; // slots 1, 2, 3, 4 (or 5–8): top v 4th, 2nd v 3rd
   };
   return [...side(upper), ...side(lower)].map((t) => (tableIds.includes(t) ? t : null));

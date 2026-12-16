@@ -317,20 +317,24 @@ lobbies older than 6 hours). Keep `NEXT_MINI` until the mini is over: the Fantas
 the Draft tab's champion read it. Then remove it and the two sync steps. The next season (`NEXT_SEASON` in
 `divisions.js`, `#/s49/`) shows last season's format until AD2L posts its divisions.
 
-**Past seasons** (`public/lib/seasons-past.js`: S47 back to S43, Heroic and Aegis apart in S47 and S46) are
+**Past seasons** (`public/lib/seasons-past.js`: S47 back to S41, Heroic and Aegis apart in S47 and S46) are
 built once the same way: `npm run sync -- --past <key>`. Teams and group-stage series come from the
 division's PlayOn season. PlayOn keeps only each team's current roster (its match pages show
-today's too), so the sync learns each team's roster from the season's games: OpenDota lists every
-game of the season's Dota league (`/leagues/<id>/matchIds`, S47: 19554, S46: 19137, S45: 18604, S44: 18126, S43: 17642); a side with 3+ of a
-team's known players is that team, and the side facing it on a night the two had a series is the
-other. Seeded with today's rosters, then every account goes to the team it played most for, until
-nothing moves. A roster spot takes a quarter of the team's games (at most 3); fewer is a stand-in.
+today's too), so who played for whom is worked out from the season's games, every division at once
+(`scripts/sync/season-teams.js`, tested in `test/season-teams.test.js`). OpenDota lists every game of the
+season's Dota league (`/leagues/<id>/matchIds`; ids in the table). Games are grouped into lineups (3+ players in
+common), then each lineup is matched to the PlayOn team whose schedule it fits: who it met, which night, the score.
+Today's rosters are only a hint. A roster spot takes a quarter of the team's games (at most 3); fewer is a stand-in.
+`npm run sync -- --past <key> --check` compares the result with the file already there and writes nothing.
+A team deleted from PlayOn since ("TBD / Bye" on its matches) is kept as "Deleted team" when a division has just one
+(S42 Voyager's champion); matches PlayOn's bracket page doesn't link go in the table's `extra`. "Bye" and
+"Winner of" teams that never played or scored are byes, renamed "Bye Week"; a test team goes in the table's `drop`.
 The playoffs are the bracket's own PlayOn season (`playoffs` in the table: S47's 662–669, not
 linked from today's menu). The file is a finished league: every series carries `post` (group stage
 or playoffs; `lib/divisions.js` isPostseason reads it before SEASON's dates), `regular_end` says when
 its group stage ended (`regularEndOf`), and each played playoff series has `best_of` from its score
 (`seriesBestOf`), so a Bo3 final reads as over. The bracket's slots come from round 1 as played
-(`lib/playoffs.js` playedSeeds), not the table: S47 Challenger put its 5th team in the upper
+(`lib/playoffs.js` playedSeeds; one match can be a week late), not the table: S47 Challenger put its 5th team in the upper
 bracket, and Heroic's upper round 1 was 1 v 2. The bracket follows PlayOn's lower-round pairings
 when they cross the other way. A playoff game with no series joins its pair's one postseason
 series (Conqueror's final, a week late); one from before its series' night leaves it; a series
@@ -339,10 +343,8 @@ totals, draft history or parse requests (the replays have expired). A new past s
 league id and last night to the table (oldest season first) and its months to `SPANS`, sync each, set each `hero`
 (most-picked with hero art, no two in a season the same), add its collections to `knownColl()` in the Firestore rules, then run
 `gen-trophies.js`, `gen-player-names.js` and `gen-past-players.js` (who played in which past season, so a profile loads only those files).
-S44's and S43's opening nights (May 22 and Jan 30, 2025) are mostly missing: OpenDota's lists for those leagues don't have the games.
-PlayOn shows a team deleted since as "TBD / Bye", so its series are skipped: S43 Challenger's bracket is missing one, and only its champion shows.
-S42 and older don't work yet: today's rosters are too far from that season's, so teams pick up other divisions' players (25 on one team).
-They need every division's rosters learned together. The Winter Mini's scouting files use only the newest past season.
+S44's, S43's and S41's opening nights (May 22 and Jan 30, 2025; May 23, 2024) are mostly missing: OpenDota's lists for those leagues don't have the games.
+The Winter Mini's scouting files use only the newest past season.
 
 **Contact address.** The sync's user agent carries a contact address only from the
 `SYNC_CONTACT` environment variable (the repo secret of that name for `sync.yml`); none is kept in

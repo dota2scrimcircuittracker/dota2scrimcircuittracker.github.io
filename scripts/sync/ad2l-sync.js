@@ -29,6 +29,7 @@ import { timingFields } from "./timing-fields.js";
 import { combatFields, gameExtras, firstDeathOf, detailOf, detailName, detailJson } from "./combat-fields.js";
 import { leagueJson } from "./league-json.js";
 import { wardLog, visionMap, visionFields } from "./vision.js";
+import { seasonTeams } from "./season-teams.js";
 import { SEASON, DIVISIONS, division, ANNOUNCED, isPostseason } from "../../public/lib/divisions.js";
 import { MINIS, NEXT_MINI, mini } from "../../public/lib/minis.js";
 import { PAST_SEASONS, pastSeason } from "../../public/lib/seasons-past.js";
@@ -160,11 +161,14 @@ function parseSeason(html) {
   return { title, teams, series, division };
 }
 
+// Hours a series page is kept: a past season's are settled.
+const SERIES_TTL = PAST ? 24 * 30 : 6;
 function parseSeries(html, id) {
   const epoch = Number(html.match(/data-epoch-offset='(\d+)'/)?.[1] ?? 0);
   const res = html.slice(html.indexOf("<h4>Results:</h4>"));
-  const sides = [...res.matchAll(/<h3><a href="\/teams\/(\d+)">([^<]*)<\/a><\/h3>/g)].slice(0, 2);
-  const [home, away] = sides.map((m) => Number(m[1]));
+  // A side without a link (a team deleted since, "TBD / Bye") has no id, but keeps its place.
+  const sides = [...res.matchAll(/<h3>\s*(?:<a href="\/teams\/(\d+)">)?([^<]*)(?:<\/a>)?\s*<\/h3>/g)].slice(0, 2);
+  const [home, away] = sides.map((m) => (m[1] ? Number(m[1]) : undefined));
   const scores = [...res.matchAll(/<h4>\s*(\d*)\s*<\/h4>/g)].slice(0, 2).map((m) => (m[1] === "" ? null : Number(m[1])));
   return { id, time: epoch || null, home, away, home_score: scores[0] ?? null, away_score: scores[1] ?? null, names: sides.map((m) => decode(m[2]).trim()) };
 }
@@ -193,12 +197,38 @@ function parseRoster(html) {
 // Every game OpenDota lists for the season's Dota league (all its divisions); buildGame keeps this
 // division's.
 const pastGames = { candidates: new Set() };
-// PlayOn shows only today's rosters, so each team's roster that season is learned from the games:
-// a side with 3+ of a team's known players is that team, and a side facing a known team on a night
-// the two had a series is the other one. Seeded with today's rosters; each pass, every account
-// belongs to the team it played most games for, until nothing moves. A team with no games found
-// keeps today's roster. Today's rosters still give names, PlayOn ids and smurfs.
-async function pastRosters(teams, series) {
+// A past season's division as PlayOn has it: { teams: Map(id -> name), series, deleted }. A team deleted
+// since has no link or name ("TBD / Bye" on its matches), though a bracket page keeps its id. With only
+// one such side a night it's one team, kept as "Deleted team" so its games, lineup and bracket spots
+// aren't lost (S42 Voyager's champion is one). `extra` in the table: matches PlayOn's bracket doesn't link.
+const DELETED = "Deleted team";
+const pastDivisions = new Map();
+const pastDivision = (dv) => pastDivisions.get(dv.key) ?? pastDivisions.set(dv.key, (async () => {
+  const group = parseSeason(await playon(`/seasons/${dv.playon}`, 24)), html = await playon(`/seasons/${dv.playoffs}`, 24);
+  for (const id of dv.drop ?? []) group.teams.delete(id);
+  const list = [];
+  for (const id of new Set([...group.series, ...parseSeason(html).series, ...(dv.extra ?? [])])) {
+    const { names, ...x } = parseSeries(await playon(`/matches/${id}`, SERIES_TTL), id);
+    // A bracket can name another season's team of the same name: the division's own stands in.
+    const own = (t, name) => (group.teams.has(t) ? t : [...group.teams].filter(([, n]) => n.trim() === name).map(([k]) => k)[0] ?? null);
+    list.push({ ...x, home: own(x.home, names[0]), away: own(x.away, names[1]), lost: (x.home == null) !== (x.away == null) });
+  }
+  const lost = list.filter((x) => x.lost && x.time && (x.home_score || x.away_score)), nights = new Set(lost.map((x) => Math.round(x.time / 86400)));
+  let deleted = null;
+  if (lost.length > 1 && nights.size === lost.length) {
+    const ids = [...html.matchAll(/data-participant-id="(\d+)"\s*>\s*<span class="team">(?:&nbsp;|\s)*<\/span>/g)].map((m) => Number(m[1])).filter((t) => !group.teams.has(t));
+    deleted = ids[0] ?? 9e6 + dv.playon;
+    group.teams.set(deleted, DELETED);
+    for (const x of list) if (x.lost) { if (x.home == null) x.home = deleted; else x.away = deleted; }
+  }
+  return { teams: group.teams, series: list, deleted };
+})()).get(dv.key);
+// Which team each side of a game was, for the whole season: Map(match id -> [radiant team, dire team]).
+let pastSides = new Map();
+// PlayOn shows only today's rosters, so who played for whom that season is worked out from its games,
+// every division at once (season-teams.js). Today's rosters still give names, PlayOn ids and smurfs. A
+// team with no games found keeps today's roster.
+async function pastRosters(teams) {
   const ids = await opendota(`/leagues/${LEAGUE_ID}/matchIds`);
   const details = [];
   for (const id of ids) {
@@ -207,54 +237,43 @@ async function pastRosters(teams, series) {
     if (d?.leagueid === LEAGUE_ID && d.players?.length === 10 && !d.players.every((p) => !p.kills && !p.deaths && !p.assists)) details.push(d);
   }
   console.log(`  ${ids.length} games in league ${LEAGUE_ID}, ${details.length} with lineups`);
-  const today = new Map(), mainOf = new Map();
-  for (const t of teams) for (const p of t.players) { today.set(p.account_ids[0], p); for (const a of p.account_ids) mainOf.set(a, p.account_ids[0]); }
-  const main = (a) => mainOf.get(a) ?? a;
-  const paired = new Set(series.map((s) => [s.home, s.away].sort().join("-")));
-  let owner = new Map(teams.flatMap((t) => t.players.map((p) => [p.account_ids[0], t.id])));
-  let played;
-  for (let pass = 0; pass < 6; pass++) {
-    played = new Map(); // team -> Map(main account -> { n, last, rank, persona })
-    const sideOf = (d, rad) => {
-      const c = new Map();
-      for (const p of d.players) if (p.isRadiant === rad && owner.has(main(p.account_id))) c.set(owner.get(main(p.account_id)), (c.get(owner.get(main(p.account_id))) ?? 0) + 1);
-      const [t, n] = [...c].sort((a, b) => b[1] - a[1])[0] ?? [];
-      return n >= 3 ? t : null;
-    };
-    for (const d of details) {
-      let r = sideOf(d, true), di = sideOf(d, false);
-      if ((r == null) !== (di == null)) {
-        const known = r ?? di;
-        const s = series.filter((s) => (s.home === known || s.away === known) && s.time && Math.abs(s.time - d.start_time) < 4 * 86400)
-          .sort((a, b) => Math.abs(a.time - d.start_time) - Math.abs(b.time - d.start_time))[0];
-        const other = s ? (s.home === known ? s.away : s.home) : null;
-        if (r == null) r = other; else di = other;
-      } else if (r != null && !paired.has([r, di].sort().join("-")) && d.start_time < Math.max(...series.map((s) => s.time ?? 0)) + 86400) {
-        r = di = null; // two of this division's teams that never met in its group stage: not a league game of theirs
-      }
-      if (r == null || di == null || r === di) continue;
-      for (const [team, rad] of [[r, true], [di, false]]) for (const p of d.players) {
-        if (p.isRadiant !== rad || !p.account_id) continue;
-        const m = played.get(team) ?? played.set(team, new Map()).get(team), a = main(p.account_id);
-        const e = m.get(a) ?? m.set(a, { n: 0, last: 0 }).get(a);
-        e.n++;
-        if (d.start_time >= e.last) { e.last = d.start_time; e.rank = p.rank_tier ?? e.rank ?? null; e.persona = p.personaname ?? e.persona; }
-      }
-    }
-    const next = new Map(owner), most = new Map();
-    for (const [team, m] of played) for (const [a, e] of m) if (e.n > (most.get(a)?.n ?? 0)) most.set(a, { team, n: e.n });
-    for (const [a, { team }] of most) next.set(a, team);
-    const moved = [...next].filter(([a, t]) => owner.get(a) !== t).length;
-    owner = next;
-    if (!moved) break;
+  // Every division's teams and series that season, this one's included.
+  const all = { teams: [], series: [] };
+  for (const dv of PAST_SEASONS.filter((x) => x.season === PAST.season)) {
+    const dvn = await pastDivision(dv);
+    for (const [id, name] of dvn.teams) all.teams.push({ id, name, division: dv.key, roster: id === dvn.deleted ? [] : parseRoster(await playon(`/teams/${id}`, 72)) });
+    all.series.push(...dvn.series);
   }
-  // A roster spot takes a quarter of the team's games (at most 3); fewer is a stand-in, who still
-  // shows in those games, labelled.
-  const gamesOf = new Map();
-  for (const [team, m] of played) gamesOf.set(team, Math.round([...m.values()].reduce((s, e) => s + e.n, 0) / 5));
+  const today = new Map(), mainOf = new Map();
+  for (const t of all.teams) for (const p of t.roster) { if (!today.has(p.account_ids[0])) today.set(p.account_ids[0], p); for (const a of p.account_ids) mainOf.set(a, p.account_ids[0]); }
+  const main = (a) => mainOf.get(a) ?? a;
+  const lineup = (d, rad) => d.players.filter((p) => p.isRadiant === rad && p.account_id).map((p) => main(p.account_id));
+  const { sides, found } = seasonTeams({
+    games: details.map((d) => ({ id: d.match_id, time: d.start_time, win: d.radiant_win ? 0 : 1, sides: [lineup(d, true), lineup(d, false)] })),
+    series: all.series,
+    teams: all.teams.map((t) => ({ id: t.id, division: t.division, players: t.roster.map((p) => p.account_ids[0]) })),
+  });
+  pastSides = sides;
+  console.log(`  season: ${found.size} of ${all.teams.length} teams found, ${sides.size} of ${details.length} games theirs`);
+  const played = new Map(); // team -> Map(main account -> { n, last, rank, persona })
+  for (const d of details) for (const [i, team] of (sides.get(d.match_id) ?? []).entries()) for (const p of d.players) {
+    if (p.isRadiant !== (i === 0) || !p.account_id) continue;
+    const m = played.get(team) ?? played.set(team, new Map()).get(team), a = main(p.account_id);
+    const e = m.get(a) ?? m.set(a, { n: 0, last: 0 }).get(a);
+    e.n++;
+    if (d.start_time >= e.last) { e.last = d.start_time; e.rank = p.rank_tier ?? e.rank ?? null; e.persona = p.personaname ?? e.persona; }
+  }
+  // Within a division a player belongs to the team they played most for. A roster spot takes a quarter
+  // of the team's games (at most 3); fewer is a stand-in, who still shows in those games, labelled.
+  const most = new Map(), gamesOf = new Map();
   for (const t of teams) {
-    const m = played.get(t.id), need = Math.min(3, Math.ceil((gamesOf.get(t.id) ?? 0) / 4));
-    const mine = m ? [...m].filter(([a, e]) => owner.get(a) === t.id && e.n >= need).sort((x, y) => y[1].n - x[1].n) : [];
+    const m = played.get(t.id) ?? new Map();
+    gamesOf.set(t.id, Math.round([...m.values()].reduce((n, e) => n + e.n, 0) / 5));
+    for (const [a, e] of m) if (e.n > (most.get(a)?.n ?? 0)) most.set(a, { team: t.id, n: e.n });
+  }
+  for (const t of teams) {
+    const need = Math.min(3, Math.ceil(gamesOf.get(t.id) / 4));
+    const mine = [...(played.get(t.id) ?? [])].filter(([a, e]) => most.get(a).team === t.id && e.n >= need).sort((x, y) => y[1].n - x[1].n);
     if (!mine.length) { console.log(`  ${t.name}: no games found; today's PlayOn roster kept`); continue; }
     const wasHere = new Set(t.players.map((p) => p.account_ids[0]));
     t.players = mine.map(([a, e]) => {
@@ -262,7 +281,32 @@ async function pastRosters(teams, series) {
       return { name: p?.name ?? e.persona ?? `account ${a}`, account_ids: p?.account_ids ?? [a], playon_id: p?.playon_id ?? null, captain: !!p?.captain && wasHere.has(a), rank_tier: e.rank ?? p?.rank_tier ?? null };
     });
   }
-  console.log(`  rosters from games: ${teams.reduce((s, t) => s + t.players.length, 0)} players on ${played.size} of ${teams.length} teams`);
+  console.log(`  rosters from games: ${teams.reduce((n, t) => n + t.players.length, 0)} players on ${teams.filter((t) => played.has(t.id)).length} of ${teams.length} teams`);
+  // PlayOn's odd names for a bye week ("Bye", "Winner of"): a team nobody played for that never
+  // scored. Named as one, so the table and bracket leave it out (lib/playoffs.js isBye).
+  for (const t of teams.filter((t) => !played.has(t.id) && /^(bye|winner of\b.*)$/i.test(t.name.trim()))) {
+    const own = all.series.filter((x) => x.home === t.id || x.away === t.id);
+    if (!own.length || own.some((x) => (x.home === t.id ? x.home_score : x.away_score))) continue;
+    console.log(`  ${t.name}: a bye under another name`);
+    t.name = "Bye Week"; season.teams.set(t.id, t.name);
+  }
+  if (process.argv.includes("--check")) await checkPast(teams, details);
+}
+// --check: how this compares with the file already there, writing nothing.
+async function checkPast(teams, details) {
+  const old = JSON.parse(await readFile(OUT, "utf8")), was = new Map(old.games.map((g) => [g.match_id, [g.team_a_id, g.team_b_id]]));
+  const name = (id) => old.teams.find((t) => t.id === id)?.name ?? teams.find((t) => t.id === id)?.name ?? id, own = new Set(teams.map((t) => t.id));
+  const tell = (d, x) => `${new Date(d.start_time * 1000).toISOString().slice(0, 10)} ${x ? x.map(name).join(" v ") : "not a game of theirs"}`;
+  let same = 0; const diff = [], gone = [], added = [];
+  for (const d of details) {
+    const a = was.get(d.match_id), b = pastSides.get(d.match_id), mine = b && own.has(b[0]) && own.has(b[1]) ? b : null;
+    if (a && mine && String(a) === String(mine)) same++;
+    else if (a && mine) diff.push(`${tell(d, a)} -> ${mine.map(name).join(" v ")}`);
+    else if (a) gone.push(tell(d, a)); else if (mine) added.push(tell(d, mine));
+  }
+  console.log(`CHECK ${DIV.key}: ${same} same, ${diff.length} different, ${gone.length} gone, ${added.length} new`);
+  for (const [k, l] of [["different", diff], ["gone", gone], ["new", added]]) for (const x of l) console.log(`   ${k}: ${x}`);
+  process.exit(0);
 }
 
 // ---------- a past mini (--mini): rosters from its auction, series from its games ----------
@@ -436,8 +480,13 @@ for (const [playoffsId, name] of menu.filter(([, n]) => playoffNames.includes(n)
   console.log(`  ${name} (season ${playoffsId}): ${added.length} bracket series`);
 }
 
+const past = PAST ? await pastDivision(PAST) : null;
+for (const id of PAST?.drop ?? []) season.teams.delete(id);
+if (past?.deleted) { season.teams.set(past.deleted, DELETED); console.log(`  a deleted team, kept as ${past.deleted}`); }
+for (const id of PAST?.extra ?? []) if (!season.series.includes(id)) season.series.push(id);
 const teams = MINI ? await miniTeams() : [];
 for (const [id, name] of season.teams) {
+  if (id === past?.deleted) { teams.push({ id, name, players: [] }); continue; }
   const roster = parseRoster(await playon(`/teams/${id}`, 72));
   teams.push({ id, name, ...(season.division.has(id) && { division: season.division.get(id) }), players: roster });
 }
@@ -469,7 +518,8 @@ console.log(`  rosters: ${teams.reduce((s, t) => s + t.players.length, 0)} playe
 const series = MINI ? [...miniGames.series] : [];
 for (const id of season.series) {
   // Played series don't change; unplayed ones are re-checked.
-  const { names, ...s } = parseSeries(await playon(`/matches/${id}`, 6), id);
+  const { names, ...s } = parseSeries(await playon(`/matches/${id}`, SERIES_TTL), id);
+  if (past?.deleted && (s.home == null) !== (s.away == null)) s[s.home == null ? "home" : "away"] = past.deleted;
   // A bracket can name another season's team of the same name (S48 Heroic: Josh A. Chaos as
   // 14899, its S46 entry, not 15034): the division's own team by that exact name stands in.
   ["home", "away"].forEach((side, i) => {
@@ -480,7 +530,7 @@ for (const id of season.series) {
     s[side] = same[0][0];
   });
   // "TBD / Bye vs TBD / Bye" placeholders (no team links) aren't series between two teams.
-  if (!season.teams.has(s.home) || !season.teams.has(s.away)) { console.log(`  skipping series ${id}: not two division teams`); continue; }
+  if (!season.teams.has(s.home) || !season.teams.has(s.away)) { console.log(`  skipping series ${id}: not two division teams${PAST ? ` (${names.join(" v ")}, ${s.home_score}–${s.away_score}, ${new Date((s.time ?? 0) * 1000).toISOString().slice(0, 10)})` : ""}`); continue; }
   // A bye is a 1–0 forfeit win, but PlayOn shows 0–0 until an admin enters it, which can take
   // days (the team drops a point meanwhile). Once its night has passed, score it 1–0 ourselves;
   // a score PlayOn does enter is kept as it is.
@@ -502,7 +552,7 @@ series.sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
 const regularEnd = PAST ? Math.max(...series.filter((s) => groupIds.has(s.id)).map((s) => s.time ?? 0)) + 86400 : null;
 if (PAST) for (const s of series) s.post = !groupIds.has(s.id);
 if (PAST) {
-  await pastRosters(teams, series);
+  await pastRosters(teams);
   owner.clear();
   for (const t of teams) for (const p of t.players) for (const a of p.account_ids) owner.set(a, { team: t.id, name: p.name, main: p.account_ids[0], rank_tier: p.rank_tier });
 }
@@ -645,7 +695,8 @@ async function buildGame(id) {
     const [team, n] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0] ?? [];
     return n >= 3 ? Number(team) : null;
   };
-  const rad = sideTeam(true), dire = sideTeam(false);
+  const [rad, dire] = PAST ? pastSides.get(d.match_id) ?? [null, null] : [sideTeam(true), sideTeam(false)];
+  if (PAST && !(season.teams.has(rad) && season.teams.has(dire))) return null; // another division's
   if (rad == null || dire == null || rad === dire) return null;
   const teamName = (id) => teams.find((t) => t.id === id).name;
   // Which PlayOn series this game belongs to: same two teams, closest scheduled time, within
