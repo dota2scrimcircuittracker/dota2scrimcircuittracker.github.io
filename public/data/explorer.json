@@ -2,7 +2,7 @@
  "season": "S48 Explorer League - Amateur Dota 2 League",
  "playon_season_id": 670,
  "league_id": 20077,
- "updated": "2026-12-16T02:51:06.220Z",
+ "updated": "2026-12-16T17:49:37.352Z",
  "teams": [
   {
    "id": 13288,
@@ -281,59 +281,11 @@
    "away": 13288,
    "home_score": 0,
    "away_score": 2
-  },
-  {
-   "id": 20849,
-   "time": 1792717200,
-   "home": 13288,
-   "away": 15028,
-   "home_score": 2,
-   "away_score": 0
-  },
-  {
-   "id": 20850,
-   "time": 1792717200,
-   "home": 14516,
-   "away": 15055,
-   "home_score": 2,
-   "away_score": 0
-  },
-  {
-   "id": 20852,
-   "time": 1793322000,
-   "home": 15055,
-   "away": 15028,
-   "home_score": 2,
-   "away_score": 0
-  },
-  {
-   "id": 20851,
-   "time": 1793926800,
-   "home": 13288,
-   "away": 14516,
-   "home_score": 2,
-   "away_score": 0
-  },
-  {
-   "id": 20853,
-   "time": 1794531600,
-   "home": 14516,
-   "away": 15055,
-   "home_score": 2,
-   "away_score": 0
-  },
-  {
-   "id": 20854,
-   "time": 1795136400,
-   "home": 13288,
-   "away": 14516,
-   "home_score": 2,
-   "away_score": 0
   }
  ],
  "games": [
   {
-   "series_id": 20854,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -1390,7 +1342,7 @@
    ]
   },
   {
-   "series_id": 20854,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -2477,7 +2429,7 @@
    ]
   },
   {
-   "series_id": 20853,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -3532,7 +3484,7 @@
    ]
   },
   {
-   "series_id": 20851,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -4504,7 +4456,7 @@
    ]
   },
   {
-   "series_id": 20851,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -5551,7 +5503,7 @@
    ]
   },
   {
-   "series_id": 20852,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -6590,7 +6542,7 @@
    ]
   },
   {
-   "series_id": 20852,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -7625,7 +7577,7 @@
    ]
   },
   {
-   "series_id": 20850,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -8688,7 +8640,7 @@
    ]
   },
   {
-   "series_id": 20849,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -9654,7 +9606,7 @@
    ]
   },
   {
-   "series_id": 20849,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -10625,7 +10577,7 @@
    ]
   },
   {
-   "series_id": 20850,
+   "series_id": null,
    "draft": [
     {
      "order": 0,
@@ -39793,16 +39745,16 @@
    28,
    6,
    25,
-   1,
-   1794845937,
-   "Warlock",
-   1,
-   4,
-   9,
-   28,
    1
   ],
   "44917413": [
+   1797396720,
+   "Queen of Pain",
+   0,
+   2,
+   13,
+   23,
+   1,
    1797313883,
    "Lycan",
    0,
@@ -40180,20 +40132,6 @@
    7,
    7,
    13,
-   1,
-   1794805131,
-   "Lifestealer",
-   0,
-   7,
-   8,
-   11,
-   1,
-   1794801736,
-   "Disruptor",
-   1,
-   5,
-   4,
-   36,
    1
   ],
   "61789935": [
@@ -40536,13 +40474,6 @@
    7,
    5,
    17,
-   1,
-   1794798026,
-   "Io",
-   0,
-   3,
-   7,
-   22,
    1
   ],
   "91757165": [
@@ -40695,6 +40626,13 @@
    1
   ],
   "98433537": [
+   1797404981,
+   "Wraith King",
+   0,
+   2,
+   10,
+   6,
+   1,
    1797377754,
    "Ogre Magi",
    1,
@@ -41644,6 +41582,20 @@
    1
   ],
   "113362359": [
+   1797398995,
+   "Abaddon",
+   0,
+   4,
+   14,
+   13,
+   0,
+   1797395360,
+   "Lion",
+   0,
+   2,
+   9,
+   19,
+   1,
    1797248821,
    "Lina",
    0,
