@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-16T02:08:44.932Z",
+  "updated": "2026-12-16T03:41:38.908Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -218,7 +218,7 @@
     ]},
     {"id":"winter25","season":null,"name":"Winter Mini 2025","mini":true,"at":1737684655,"podium":[
       {"place":1,"label":"Champions","team":"Team mode me","players":["93641593","99260250","111757153","361860757","411352249"]},
-      {"place":2,"label":"Runners-up","team":"Team Gopzyzz","players":["6714821","85398356","149957134","202345767","367563618"]},
+      {"place":2,"label":"Runners-up","team":"Team Alaska","players":["6714821","85398356","149957134","202345767","367563618"]},
       {"place":3,"label":"3rd–4th","team":"Team 1more","players":["102279457","181567803","206706852","298941156"]},
       {"place":3,"label":"3rd–4th","team":"Team PhiNick","players":["69885361","80875284","90356112","173911834","188361397"]}
     ]},
