@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-16T01:04:44.735Z",
+  "updated": "2026-12-16T02:08:44.932Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -188,6 +188,34 @@
       {"place":2,"label":"Runners-up","team":"Cult Of The One Mag God V2","players":["164620569","165148083","203030187","236330495","361860757"]},
       {"place":3,"label":"3rd","team":"Mr. Midas","players":["39176829","74576328","105498326","241778294","428230972"]}
     ]},
+    {"id":"s43challenger","season":"S43","name":"Challenger","at":1746147600,"podium":[
+      {"place":1,"label":"Champions","team":"Slugcats","players":["3489311","50397057","87446597","165148083","341676433","1023223200"]}
+    ]},
+    {"id":"s43champion","season":"S43","name":"Champion","at":1746147600,"podium":[
+      {"place":1,"label":"Champions","team":"Family of Golf?","players":["72046975","90740716","114338342","135662764","1013327441"]},
+      {"place":2,"label":"Runners-up","team":"bob destruction task force","players":["46561667","66648223","124832883","165598328","283078614","298148498","415715049"]},
+      {"place":3,"label":"3rd","team":"Oog Boys","players":["96895570","136477138","157808123","170728655","205436003","216650131","223376902"]}
+    ]},
+    {"id":"s43conqueror","season":"S43","name":"Conqueror","at":1746147600,"podium":[
+      {"place":1,"label":"Champions","team":"SpookyScarySkeletons.","players":["19192564","51134778","87053302","206589061","905261339"]},
+      {"place":2,"label":"Runners-up","team":"Savage Spirits","players":["66653545","96967132","127295416","157521565","189218608"]},
+      {"place":3,"label":"3rd","team":"OTK - A Family Team","players":["6714821","24922145","34077312","111757153","1252599570"]}
+    ]},
+    {"id":"s43heroic","season":"S43","name":"Heroic","at":1746147600,"podium":[
+      {"place":1,"label":"Champions","team":"goo facet","players":["56849230","80875284","125736754","298941156","329188451"]},
+      {"place":2,"label":"Runners-up","team":"Piece of Shirt","players":["14875011","91703580","94503155","122065622","125329884","362604635"]},
+      {"place":3,"label":"3rd","team":"WSS.Hellbears","players":["36949149","108896499","130864202","152431092","172223308"]}
+    ]},
+    {"id":"s43voyager","season":"S43","name":"Voyager","at":1746147600,"podium":[
+      {"place":1,"label":"Champions","team":"Hobbit Hole","players":["12223644","64587052","97180447","133367153","247678407","291266712"]},
+      {"place":2,"label":"Runners-up","team":"Quasar Dreams","players":["17653711","46711175","50756763","158551390","262007292"]},
+      {"place":3,"label":"3rd","team":"Ageless Dingos","players":["38411013","81237688","127644401","137879510","334256300"]}
+    ]},
+    {"id":"s43warrior","season":"S43","name":"Warrior","at":1746147600,"podium":[
+      {"place":1,"label":"Champions","team":"Texts Go Green","players":["98580597","99479034","108978171","138538447","177976421"]},
+      {"place":2,"label":"Runners-up","team":"United Egirl Emirates","players":["30320927","51594318","55797745","89517926","102961378","137474768","310860449","361860757"]},
+      {"place":3,"label":"3rd","team":"Daddy's okay actually THIS is just to slay RNB, Dictatorship","players":["30373538","65293806","92009786","148359584","161885622"]}
+    ]},
     {"id":"winter25","season":null,"name":"Winter Mini 2025","mini":true,"at":1737684655,"podium":[
       {"place":1,"label":"Champions","team":"Team mode me","players":["93641593","99260250","111757153","361860757","411352249"]},
       {"place":2,"label":"Runners-up","team":"Team Gopzyzz","players":["6714821","85398356","149957134","202345767","367563618"]},
@@ -198,7 +226,7 @@
       {"place":1,"label":"Champions","team":"Team cold ass honky","players":["26410765","156115328","159189875","173911834","188361397"]},
       {"place":2,"label":"Runners-up","team":"Team yoshi","players":["36949149","127295416","182263270","210590885","420088832"]},
       {"place":3,"label":"3rd–4th","team":"Team Bungus","players":["7135504","96967132","156119989","165148083","258023441"]},
-      {"place":3,"label":"3rd–4th","team":"Team 沸騰したお湯に映る","players":["67635241","83934359","125919344","168898151","298281878"]}
+      {"place":3,"label":"3rd–4th","team":"Team tap dancing with wolves","players":["67635241","83934359","125919344","168898151","298281878"]}
     ]}
   ]
 }

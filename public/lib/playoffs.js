@@ -410,7 +410,8 @@ export function bracket(seeds, ratings, choose, { fixed = false, blank = false, 
 export function playedSeeds(tableIds, series) {
   const post = series.filter((x) => x.post && x.home != null && x.away != null && x.time).sort((a, b) => a.time - b.time);
   if (!post.length) return null;
-  const night = post.filter((x) => x.time - post[0].time < 2 * 86400);
+  // Round 1's night, give or take a match played a couple of days early (S43 Heroic).
+  const night = post.filter((x) => x.time - post[0].time < 3 * 86400);
   const teams = new Set(night.flatMap((x) => [x.home, x.away]));
   if (night.length !== 4 || teams.size !== 8) return null;
   const later = post.filter((x) => !night.includes(x)).flatMap((x) => [x.home, x.away]);

@@ -13,11 +13,18 @@
 import { division } from "./divisions.js";
 
 const colours = (key) => { const { color, dark, text, light, mark } = division(key); return { color, dark, light, ...(text && { text }), ...(mark && { mark }) }; };
+const S43 = { season: "S43", league: 17642, ended: "2025-05-01" };
 const S44 = { season: "S44", league: 18126, ended: "2025-08-14" };
 const S45 = { season: "S45", league: 18604, ended: "2025-12-18" };
 const S46 = { season: "S46", league: 19137, ended: "2026-04-16" };
 const S47 = { season: "S47", league: 19554, ended: "2026-07-30" };
 export const PAST_SEASONS = [
+  { key: "s43voyager", hero: "Lion", name: "S43 Voyager", short: "Voyager", playon: 603, playoffs: 610, ...S43, ...colours("voyager") },
+  { key: "s43challenger", hero: "Magnus", name: "S43 Challenger", short: "Challenger", playon: 604, playoffs: 611, ...S43, ...colours("challenger") },
+  { key: "s43warrior", hero: "Zeus", name: "S43 Warrior", short: "Warrior", playon: 605, playoffs: 612, ...S43, ...colours("warrior") },
+  { key: "s43conqueror", hero: "Tidehunter", name: "S43 Conqueror", short: "Conqueror", playon: 606, playoffs: 613, ...S43, ...colours("conqueror") },
+  { key: "s43champion", hero: "Tiny", name: "S43 Champion", short: "Champion", playon: 607, playoffs: 614, ...S43, ...colours("ad2l") },
+  { key: "s43heroic", hero: "Jakiro", name: "S43 Heroic", short: "Heroic", playon: 608, playoffs: 615, ...S43, ...colours("heroic") },
   { key: "s44voyager", hero: "Vengeful Spirit", name: "S44 Voyager", short: "Voyager", playon: 616, playoffs: 622, ...S44, ...colours("voyager") },
   { key: "s44challenger", hero: "Jakiro", name: "S44 Challenger", short: "Challenger", playon: 617, playoffs: 623, ...S44, ...colours("challenger") },
   { key: "s44warrior", hero: "Axe", name: "S44 Warrior", short: "Warrior", playon: 618, playoffs: 624, ...S44, ...colours("warrior") },
@@ -48,7 +55,7 @@ export const PAST_SEASONS = [
 ];
 // The past seasons, newest first, each with its divisions in table order: for menus and lists.
 const SPANS = { S47: "spring–summer 2026", S46: "winter–spring 2026", S45: "fall 2025",
-  S44: "spring–summer 2025" };
+  S44: "spring–summer 2025", S43: "winter–spring 2025" };
 export const PAST_BY_SEASON = [...new Set(PAST_SEASONS.map((s) => s.season))].reverse()
   .map((season) => ({ season, long: season.replace(/^S/, "Season "), span: SPANS[season], divisions: PAST_SEASONS.filter((s) => s.season === season) }));
 export const pastSeason = (key) => PAST_SEASONS.find((s) => s.key === key) ?? null;
