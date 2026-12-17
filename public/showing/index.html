@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Private page</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="../favicon.svg">
+<link rel="stylesheet" href="../fonts/fonts.css">
+<style>body{background:#0d0d0f;color:#eee;font:16px/1.5 system-ui,sans-serif;margin:0}#msg{padding:40vh 24px 0;text-align:center}</style>
+</head>
+<body>
+<p id="msg">Opening…</p>
+<script type="module">
+// The page itself is page.bin, encrypted. The key is the part of the link after #, which browsers never send to a server.
+const say = (t) => { document.getElementById("msg").textContent = t; };
+const blob = (js) => URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
+async function open() {
+  const key = location.hash.slice(1);
+  if (!key) return say("This page is private. Open it with the full link you were given.");
+  const file = await fetch("page.bin", { cache: "no-cache" });
+  if (!file.ok) return say("This page didn't load. Try again in a minute.");
+  let pack;
+  try {
+    const raw = Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+    const k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]), data = new Uint8Array(await file.arrayBuffer());
+    pack = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, k, data.slice(12))));
+  } catch { return say("That link isn't right. Check that all of it was copied."); }
+  const v = new URLSearchParams(location.search).get("v") === "1" ? pack.first : pack.wrapped;
+  await Promise.all(v.sheets.map((f) => new Promise((ok) => {
+    document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: `../${f}`, onload: ok, onerror: ok }));
+  })));
+  document.querySelector("style").textContent = "";
+  document.head.append(Object.assign(document.createElement("style"), { textContent: v.css }));
+  document.title = pack.title;
+  document.body.className = v.cls;
+  document.body.innerHTML = v.html;
+  document.querySelectorAll("[data-keep]").forEach((a) => { a.href = a.getAttribute("href") + location.hash; });
+  const core = blob(pack.core);
+  await import(blob(v.js.replace('"CORE"', JSON.stringify(core)).replaceAll('"SITE/', `"${location.origin}/`)));
+}
+addEventListener("hashchange", () => location.reload());
+open().catch((e) => { console.error(e); const m = document.getElementById("msg"); if (m) say("This page didn't load. Try refreshing."); });
+</script>
+</body>
+</html>
