@@ -15,6 +15,8 @@
 <script type="module">
 // The page itself is page.bin, encrypted. The key is the part of the link after #, which browsers never send to a server.
 const say = (t) => { document.getElementById("msg").textContent = t; };
+let unlock; // the key, once the link has been read
+const opened = async (res) => { const data = new Uint8Array(await res.arrayBuffer()); return crypto.subtle.decrypt({ name: "AES-GCM", iv: data.subarray(0, 12) }, unlock, data.subarray(12)); };
 const blob = (js) => URL.createObjectURL(new Blob([js], { type: "text/javascript" }));
 async function open() {
   const key = location.hash.slice(1);
@@ -24,8 +26,8 @@ async function open() {
   let pack;
   try {
     const raw = Uint8Array.from(atob(key.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
-    const k = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]), data = new Uint8Array(await file.arrayBuffer());
-    pack = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, k, data.slice(12))));
+    unlock = await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+    pack = JSON.parse(new TextDecoder().decode(await opened(file)));
   } catch { return say("That link isn't right. Check that all of it was copied."); }
   const v = new URLSearchParams(location.search).get("v") === "1" ? pack.first : pack.wrapped;
   await Promise.all(v.sheets.map((f) => new Promise((ok) => {
@@ -37,9 +39,23 @@ async function open() {
   document.body.className = v.cls;
   document.body.innerHTML = v.html;
   document.querySelectorAll("[data-keep]").forEach((a) => { a.href = a.getAttribute("href") + location.hash; });
+  const sounds = Object.fromEntries(Object.entries(pack.sounds).map(([name, b64]) => [name, URL.createObjectURL(new Blob([Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))], { type: "audio/mp4" }))]));
+  globalThis.awardSounds = (name) => sounds[name];
   const core = blob(pack.core);
   await import(blob(v.js.replace('"CORE"', JSON.stringify(core)).replaceAll('"SITE/', `"${location.origin}/`)));
 }
+// The videos are encrypted the same way: fetch, unlock, then save.
+document.addEventListener("click", async (e) => {
+  const a = e.target.closest("[data-mp4]"); if (!a) return;
+  e.preventDefault(); if (a.dataset.busy) return;
+  const label = a.textContent; a.dataset.busy = 1; a.textContent = "Getting the video…";
+  try {
+    const res = await fetch(`${a.dataset.mp4}.bin`, { cache: "no-cache" }); if (!res.ok) throw new Error(res.status);
+    const url = URL.createObjectURL(new Blob([await opened(res)], { type: "video/mp4" })), save = Object.assign(document.createElement("a"), { href: url, download: a.download });
+    document.body.append(save); save.click(); save.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000); a.textContent = label;
+  } catch (err) { console.error(err); a.textContent = "Download failed. Try again."; }
+  delete a.dataset.busy;
+});
 addEventListener("hashchange", () => location.reload());
 open().catch((e) => { console.error(e); const m = document.getElementById("msg"); if (m) say("This page didn't load. Try refreshing."); });
 </script>
