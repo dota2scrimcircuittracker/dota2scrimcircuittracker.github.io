@@ -2,7 +2,7 @@
  "season": "S48 Heroic/Aegis League - Amateur Dota 2 League",
  "playon_season_id": 676,
  "league_id": 20077,
- "updated": "2026-12-18T08:57:02.160Z",
+ "updated": "2026-12-18T13:58:16.176Z",
  "teams": [
   {
    "id": 15047,
@@ -225256,6 +225256,13 @@
    1
   ],
   "108449604": [
+   1797583389,
+   "Ogre Magi",
+   1,
+   20,
+   7,
+   21,
+   1,
    1797580384,
    "Tusk",
    1,
