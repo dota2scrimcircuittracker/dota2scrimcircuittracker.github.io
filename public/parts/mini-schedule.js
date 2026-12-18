@@ -55,7 +55,7 @@ function matchLine(src, ctx, s, mark = null) {
     return `<span class="ms-team ${k}${lost ? " lost" : ""}${id === mark ? " me" : ""}">${id != null ? teamLink(src, n[id], id) : `<span class="muted">TBD</span>`}</span>`;
   };
   const mid = played(s)
-    ? `<b class="ms-score" title="${s.from === "sheet" ? "Result from the admins' sheet" : s.from === "games" ? "Result from the synced game" : "No game found (likely a forfeit): result from the later matches"}">${s.home_score}–${s.away_score}</b>`
+    ? `<b class="ms-score" title="${s.from === "sheet" ? "Result from the admins' sheet" : s.from === "games" ? "Result from the synced game" : s.from === "next" ? "No game found (unticketed?): the winner played the next round" :"No game found (likely a forfeit): result from the later matches"}">${s.home_score}–${s.away_score}</b>`
     : o ? `<span class="ms-odds" title="Model: ${esc(n[s.home])} ${pct(o.home)} · ${esc(n[s.away])} ${pct(o.away)}">${pct(o.home)}<i>·</i>${pct(o.away)}</span>` : `<span class="ms-odds">v</span>`;
   return `<li class="ms-match${played(s) ? " done" : ""}">${side(s.home, "home")}${mid}${side(s.away, "away")}</li>`;
 }

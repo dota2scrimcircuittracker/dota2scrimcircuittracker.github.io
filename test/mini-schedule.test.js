@@ -212,6 +212,22 @@ test("playoffStage: winners move on from synced games, the sheet's scores or its
   assert.equal(playoffStage(parsePlayoffs(poRows()), d, NIGHTS).champion, 11);
 });
 
+test("playoffStage: an unticketed game counts for whoever played the next round that night", () => {
+  const t0 = nightStart(NIGHTS[1]), g = (id, home, away, time) => ({ id, home, away, time, home_score: 0, away_score: 1 });
+  // Every game up to the semifinals but round 2 match 4 (12 v 8), which was never synced; 12 then played 11.
+  const d = { teams: poTeams, series: [g(50, 1, 2, t0), g(52, 3, 4, t0), g(53, 5, 6, t0), g(54, 7, 8, t0), g(55, 9, 2, t0 + 5000), g(56, 10, 3, t0 + 5000), g(57, 11, 5, t0 + 5000), g(60, 11, 12, t0 + 9000)] };
+  const r24 = () => playoffStage(parsePlayoffs(poRows()), d, NIGHTS).series.find((s) => s.round === 2 && s.n === 4);
+  const before = r24();
+  assert.deepEqual([before.home, before.away].sort((x, y) => x - y), [8, 12]);
+  const m = r24();
+  assert.equal(m.from, "next");
+  assert.equal(m.home === 12 ? m.home_score : m.away_score, 1);
+  assert.equal(playoffStage(parsePlayoffs(poRows()), d, NIGHTS).series.find((s) => s.round === 3 && s.n === 2).from, "games");
+  // The same game on another night doesn't count.
+  d.series.at(-1).time = nightStart(NIGHTS[0]);
+  assert.equal(r24().from, null);
+});
+
 test("eliminatedTeams: out in the groups, then each loser; nobody before the bracket or after the final", () => {
   const t0 = nightStart(NIGHTS[1]), d = { teams: poTeams, series: [] }, of = (rows = poRows()) => [...eliminatedTeams(playoffStage(parsePlayoffs(rows), d, NIGHTS), poTeams)].sort((a, b) => a - b);
   assert.deepEqual(of(), [13, 14]);

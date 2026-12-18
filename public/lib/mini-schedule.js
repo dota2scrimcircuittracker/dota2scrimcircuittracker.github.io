@@ -230,6 +230,17 @@ export function playoffStage(matches, d, nights) {
   const raw = (round, n) => matches.find((m) => m.round === round && m.n === n) ?? null;
   const idOf = (name) => { if (!name) return null; const t = teamFor(name, d.teams); if (!t) unknown.add(name); return t?.id ?? null; };
   const won = (round, n) => { const s = series.find((x) => x.round === round && x.n === n); return s ? winnerOf(s) : null; };
+  // The teams the winner of (round, n) meets next: round 2's seeded team, else the other match feeding the same slot.
+  const nextFoes = (round, n) => {
+    if (round === 1) return [idOf(raw(2, n)?.a)].filter((x) => x != null);
+    const s = n % 2 ? n + 1 : n - 1, m = raw(round, s);
+    const feeds = round === 2 ? [null, won(1, s)] : [won(round - 1, 2 * s - 1), won(round - 1, 2 * s)];
+    return [idOf(m?.a) ?? feeds[0], idOf(m?.b) ?? feeds[1]].filter((x) => x != null);
+  };
+  const playedNext = (x, foes, day) => {
+    const start = nightStart(day);
+    return (d.series ?? []).some((s) => s.time >= start - 3 * 3600 && s.time < start + 12 * 3600 && ((s.home === x && foes.includes(s.away)) || (s.away === x && foes.includes(s.home))));
+  };
   for (let round = 1; round <= 4; round++) {
     for (let n = 1; n <= PO_SIZE[round - 1]; n++) {
       const m = raw(round, n), best_of = round === 4 ? 3 : 1, need = (best_of + 1) / 2;
@@ -250,6 +261,12 @@ export function playoffStage(matches, d, nights) {
           [home_score, away_score, from] = [m.as, m.bs, "sheet"];
         } else if (through.length === 1) {
           [home_score, away_score, from] = [through[0] === home ? 1 : 0, through[0] === home ? 0 : 1, "sheet"];
+        } else if (round < 4) {
+          // An unticketed game (never synced) with nothing on the sheet: whichever of the two has a synced
+          // game against a team from the other side of the next match went through.
+          const nextDay = round === 3 ? nights[2] : day;
+          const on = [home, away].filter((x) => playedNext(x, nextFoes(round, n), nextDay));
+          if (on.length === 1) [home_score, away_score, from] = [on[0] === home ? 1 : 0, on[0] === home ? 0 : 1, "next"];
         }
       }
       series.push({ id: Number(day.replace(/-/g, "")) * 100 + round * 10 + n, playoff: true, round, n, home, away, time, home_score, away_score, best_of, from, game });
