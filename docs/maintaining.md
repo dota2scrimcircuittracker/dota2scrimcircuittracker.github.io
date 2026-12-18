@@ -280,7 +280,7 @@ How it works; `pages/mini.js`, `parts/mini-room.js`, numbers in `lib/mini-draft.
 `test/mini-draft.test.js`). Its data:
 - `public/data/mini-history.json`: each sign-up's past minis, from the past minis' files by
   `node scripts/minis/mini-history.js`; rerun when a past mini is resynced or added.
-- `public/data/trophies.json`: every finished division's and mini's top three and who played for them (the profiles'
+- `public/data/trophies.json`: how every team finished in each finished division and mini and who played for them (the profiles'
   trophy case), from the league files by `node scripts/gen/gen-trophies.js`. The sync runs it; run it by hand after adding a past
   season or mini. A league whose file is gone or replaced keeps the trophies already in it.
 - `public/data/mini-scout.json`: each sign-up's league form (tier list rating per division, this season
@@ -317,7 +317,7 @@ lobbies older than 6 hours). Keep `NEXT_MINI` until the mini is over: the Fantas
 the Draft tab's champion read it. Then remove it and the two sync steps. The next season (`NEXT_SEASON` in
 `divisions.js`, `#/s49/`) shows last season's format until AD2L posts its divisions.
 
-**Past seasons** (`public/lib/seasons-past.js`: S47 back to S41, Heroic and Aegis apart in S47 and S46) are
+**Past seasons** (`public/lib/seasons-past.js`: S47 back to S40, Heroic and Aegis apart in S47 and S46) are
 built once the same way: `npm run sync -- --past <key>`. Teams and group-stage series come from the
 division's PlayOn season. PlayOn keeps only each team's current roster (its match pages show
 today's too), so who played for whom is worked out from the season's games, every division at once
@@ -328,7 +328,13 @@ Today's rosters are only a hint. A roster spot takes a quarter of the team's gam
 `npm run sync -- --past <key> --check` compares the result with the file already there and writes nothing.
 A team deleted from PlayOn since ("TBD / Bye" on its matches) is kept as "Deleted team" when a division has just one
 (S42 Voyager's champion); matches PlayOn's bracket page doesn't link go in the table's `extra`. "Bye" and
-"Winner of" teams that never played or scored are byes, renamed "Bye Week"; a test team goes in the table's `drop`.
+"Winner of" teams that never played or scored are byes, renamed "Bye Week"; a test team, or one that never played, goes in the table's `drop`. `names` renames a team (S40 Warrior's
+"Slugcats (4 Wins - Bye Week)" would read as a bye), and `sides` names a team PlayOn left blank on a match.
+At OpenDota's daily limit (about 3,000 calls; a season takes 600 to 900) the sync waits for the reset at 00:02 UTC and carries on.
+OpenDota's list for S40 and S39 stops at the newest 500 games, so the first week is cut off: the sync finds those games in
+the players' own histories (`cutGames`). Games played up to 8 days off PlayOn's date join the series with their score (`offDate`).
+S40 Explorer/Voyager's bracket is gone from PlayOn (`playoffs: null`): its playoff series are made from the games and marked
+`loose` (`lib/divisions.js` bracketLost). The Bracket tab lists them, with no rounds, places, champion or trophies.
 The playoffs are the bracket's own PlayOn season (`playoffs` in the table: S47's 662–669, not
 linked from today's menu). The file is a finished league: every series carries `post` (group stage
 or playoffs; `lib/divisions.js` isPostseason reads it before SEASON's dates), `regular_end` says when

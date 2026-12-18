@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-16T15:19:06.641Z",
+  "updated": "2026-12-18T06:21:27.346Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -299,6 +299,31 @@
       {"place":2,"label":"Runners-up","team":"Team yoshi","players":["36949149","127295416","182263270","210590885","420088832"]},
       {"place":3,"label":"3rd–4th","team":"Team Bungus","players":["7135504","96967132","156119989","165148083","258023441"]},
       {"place":3,"label":"3rd–4th","team":"Team tap dancing with wolves","players":["67635241","83934359","125919344","168898151","298281878"]}
+    ]},
+    {"id":"s40challenger","season":"S40","name":"Challenger","at":1714093200,"podium":[
+      {"place":1,"label":"Champions","team":"Nameless","players":["51594318","81237688","111155842","137474768","255985156"]},
+      {"place":2,"label":"Runners-up","team":"Golf Thirstday?","players":["78715942","177522597","196058997","216779138","320390511"]},
+      {"place":3,"label":"3rd","team":"Mary Todd Lincoln","players":["59238764","67635241","112279430","134218573","316683987"]}
+    ]},
+    {"id":"s40champion","season":"S40","name":"Champion","at":1714093200,"podium":[
+      {"place":1,"label":"Champions","team":"Ensō","players":["84473930","90143300","127139604","152431092","156115328","165692653","173365627","206589061"]},
+      {"place":2,"label":"Runners-up","team":"WASTED.Fellas in Paris","players":["96895570","102264839","157808123","205436003","216650131"]},
+      {"place":3,"label":"3rd","team":"Pure Damage","players":["80518956","86493830","173911834","184219860","272264716"]}
+    ]},
+    {"id":"s40conqueror","season":"S40","name":"Conqueror","at":1714093200,"podium":[
+      {"place":1,"label":"Champions","team":"Los Animales de Golf?","players":["90740716","114338342","140711072","165746893","192372866"]},
+      {"place":2,"label":"Runners-up","team":"Savage Spirits","players":["96967132","127295416","157521565","161885622","189218608"]},
+      {"place":3,"label":"3rd","team":"Helmets On","players":["33429859","34077312","52558152","52719223","128999026"]}
+    ]},
+    {"id":"s40heroic","season":"S40","name":"Heroic","at":1714093200,"podium":[
+      {"place":1,"label":"Champions","team":"Season 40 Champs","players":["16460913","79287072","114300841","125736754","329188451"]},
+      {"place":2,"label":"Runners-up","team":"Team Tidehunter","players":["91102314","91985975","101387028","116468025","119377295","157808123","249009736"]},
+      {"place":3,"label":"3rd","team":"New Rebellion","players":["84362769","117329309","158682036","202993487","241370187","311367188"]}
+    ]},
+    {"id":"s40warrior","season":"S40","name":"Warrior","at":1714093200,"podium":[
+      {"place":1,"label":"Champions","team":"Edge Unit","players":["51402834","111901976","125205615","133088414","1074402995"]},
+      {"place":2,"label":"Runners-up","team":"IMAGINE GETTING VAC BANNED KEKW","players":["30373538","63789984","65293806","97474983","187012620","362604635"]},
+      {"place":3,"label":"3rd","team":"GRIN Hive","players":["12652012","33454116","165148083","288775780","359449557","1209829962"]}
     ]}
   ]
 }

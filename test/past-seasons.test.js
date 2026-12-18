@@ -23,13 +23,15 @@ test("a league's group-stage end and a series' best-of come from its own file wh
 test("past seasons: unique keys, each with a bracket season, weighted below a game this season", () => {
   assert.equal(new Set(PAST_SEASONS.map((s) => s.key)).size, PAST_SEASONS.length);
   for (const s of PAST_SEASONS) {
-    assert.ok(Number.isInteger(s.playon) && Number.isInteger(s.playoffs) && s.color, s.key);
+    assert.ok(Number.isInteger(s.playon) && (Number.isInteger(s.playoffs) || s.playoffs === null) && s.color, s.key);
     const w = seasonWeight(s, Date.parse(`${s.ended}T00:00:00Z`) + 365 * 86400e3); // a year after it ended
     assert.ok(Math.abs(w - 0.7) < 0.01, `${s.key}: ${w}`);
   }
 });
 
 import { playedSeeds, playoffPicture, TBD } from "../public/lib/playoffs.js";
+import { bracketLost } from "../public/lib/divisions.js";
+import { seasonOver, seasonResults } from "../public/lib/wrapped.js";
 
 test("a finished bracket takes its slots from round 1 as played, not the table", () => {
   // Table order 1..9; night one: 1 v 2 and 5 v 4 upper (both teams play again), 3 v 9 and 6 v 7
@@ -59,12 +61,28 @@ test("round 1 is still read when one of its matches was a week late", () => {
 });
 
 test("every past season's bracket follows its series to the champion", () => {
-  for (const { key } of PAST_SEASONS) {
+  for (const { key, playoffs } of PAST_SEASONS) {
     const d = JSON.parse(readFileSync(new URL(`../public/data/${key}.json`, import.meta.url), "utf8"));
+    assert.equal(bracketLost(d.series), playoffs === null, key);
+    if (playoffs === null) continue;
     const b = playoffPicture(d.teams, d.series, new Map(), { blank: true }).divisions[0].bracket;
     const open = b.matches.filter((m) => m.winner === TBD).map((m) => m.id);
     assert.deepEqual(open, [], `${key}: matches with no result`);
     const last = d.series.filter((x) => x.post && x.home_score !== x.away_score).sort((x, y) => x.time - y.time).at(-1);
     assert.equal(b.champion, last.home_score > last.away_score ? last.home : last.away, `${key}: champion`);
   }
+});
+
+test("a season whose bracket is lost has playoff records but no places or champion", () => {
+  // S40 Explorer/Voyager: the playoff series come from the games.
+  const d = { teams: [1, 2, 3].map((id) => ({ id, name: `T${id}`, players: [] })), series: [
+    { id: 1, time: 1000, home: 1, away: 2, home_score: 2, away_score: 0, post: false },
+    { id: 2, time: 1000 + 7 * 86400, home: 1, away: 2, home_score: 1, away_score: 2, post: true, loose: true, best_of: 3 }] };
+  assert.equal(seasonOver(d), true);
+  const r = seasonResults(d);
+  assert.deepEqual(r.champions, []);
+  assert.deepEqual([...r.playoffSeries], [2]);
+  assert.equal(r.teams.get(3).playoff, null);
+  const { w, l, gw, gl, place, label } = r.teams.get(2).playoff;
+  assert.deepEqual({ w, l, gw, gl, place, label }, { w: 1, l: 0, gw: 2, gl: 1, place: null, label: "Made the playoffs" });
 });

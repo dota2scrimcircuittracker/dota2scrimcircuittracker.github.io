@@ -116,6 +116,45 @@ export function matchTeams({ teams, series, meetings, lineups }) {
   return lineupOf;
 }
 
+// Games with no series that were played well off PlayOn's date (S40's Feb 8 matches a week late, a
+// playoff match three days early): a night's games between two teams go to the series of theirs with no
+// games that has exactly that score, at most 8 days away. Map(game -> series id).
+// games: { start_time, team_a_id, team_b_id, winner: "a" | "b", series_id }, as in a data file.
+export function offDate(series, games) {
+  const out = new Map(), pair = (a, b) => [a, b].sort((x, y) => x - y).join("-");
+  const taken = new Set(games.map((g) => g.series_id).filter((x) => x != null));
+  for (const n of nightsOf(games.filter((g) => g.series_id == null))) {
+    const wins = (t) => n.games.filter((g) => (g.winner === "a" ? g.team_a_id : g.team_b_id) === t).length;
+    const s = series.filter((x) => x.time && !taken.has(x.id) && pair(x.home, x.away) === n.pair && Math.abs(x.time - n.time) < 8 * DAY
+      && x.home_score === wins(x.home) && x.away_score === wins(x.away))
+      .sort((x, y) => Math.abs(x.time - n.time) - Math.abs(y.time - n.time))[0];
+    if (!s) continue;
+    taken.add(s.id);
+    for (const g of n.games) out.set(g, s.id);
+  }
+  return out;
+}
+// Two teams' games with no more than `gap` seconds between one and the next: [{ pair, time, games }], oldest first.
+function nightsOf(games, gap = DAY / 2) {
+  const open = new Map(), out = [];
+  for (const g of [...games].sort((a, b) => a.start_time - b.start_time)) {
+    const pair = [g.team_a_id, g.team_b_id].sort((x, y) => x - y).join("-");
+    let n = open.get(pair);
+    if (!n || g.start_time - n.games.at(-1).start_time > gap) { n = { pair, time: g.start_time, games: [] }; open.set(pair, n); out.push(n); }
+    n.games.push(g);
+  }
+  return out;
+}
+// A bracket PlayOn no longer has (S40 Explorer/Voyager): its series from the games alone. Games on
+// back-to-back nights are one series (that season's last one, a Bo5). Ids are the first game's; `loose` says there's no bracket to put them in.
+export function playoffSeriesOf(games) {
+  return nightsOf(games, 1.5 * DAY).map(({ time, games: own }) => {
+    const { id, team_a_id: home, team_b_id: away } = own[0];
+    const won = (t) => own.filter((g) => (g.winner === "a" ? g.team_a_id : g.team_b_id) === t).length;
+    return { id: Number(id), time, home, away, home_score: won(home), away_score: won(away), loose: true, games: own };
+  });
+}
+
 // The whole season: { sides: Map(game id -> [team id | null, team id | null]), found: team ids with a
 // lineup }. Only games between two teams that have a series together, or are in one division (a
 // tiebreaker PlayOn never posted: S46 Aegis's, Mar 5 2026).

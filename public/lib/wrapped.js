@@ -5,7 +5,7 @@ import { playerKey, mainAccount, gameMvp, mvpRate, hasDetails, isRemake, playerS
 import { laneBoard } from "./lanes.js";
 import { postseason, playoffPicture, TBD } from "./playoffs.js";
 import { fitRatings, gameSeriesOdds, gamePostOdds } from "./predict.js";
-import { isPostseason, groupStage, CONFIRMED_FINAL } from "./divisions.js";
+import { isPostseason, groupStage, CONFIRMED_FINAL, bracketLost } from "./divisions.js";
 import { isPlayed } from "./schedule.js";
 import { miniResults } from "./finish.js";
 import { ordinal } from "./ranks.js";
@@ -611,7 +611,14 @@ export function seasonResults(d, { split = false } = {}) {
   });
   const champions = [];
   const brackets = split ? (pic.brackets ?? []).map((b) => [b.name, b.bracket]) : pic.divisions.map((dv) => ["", dv.bracket]);
-  for (const [name, b] of brackets) {
+  // No bracket to place them in: who was in the playoffs and their record there.
+  if (bracketLost(d.series)) for (const s of d.series.filter((x) => playoffSeries.has(x.id))) for (const [id, us, them] of [[s.home, s.home_score, s.away_score], [s.away, s.away_score, s.home_score]]) {
+    const e = teams.get(id);
+    if (!e) continue;
+    const p = e.playoff ??= { bracket: null, place: null, size: 1, label: "Made the playoffs", w: 0, l: 0, gw: 0, gl: 0, alive: false, out: null };
+    p.gw += us; p.gl += them; if (us > them) p.w++; else if (us < them) p.l++;
+  }
+  for (const [name, b] of bracketLost(d.series) ? [] : brackets) {
     if (!b) continue;
     const ms = b.matches.filter((m) => m.real && !m.bye);
     const ids = [...new Set(b.matches.flatMap((m) => [m.a, m.b]).filter((x) => x != null && x !== TBD))];
@@ -1007,6 +1014,7 @@ export function seasonAwards(games, { series = [], teams = [], reads = [], cuts 
 // split: Heroic/Aegis combined, two brackets, needs both. d: { teams, series }. Used by the page
 // (pages/wrapped.js) and the deploy's link previews (scripts/deploy/wrapped-pages.js).
 export function seasonOver(d, { split = false } = {}) {
+  if (bracketLost(d.series)) return true; // a past season
   const ps = postseason(d.teams, d.series, fitRatings(d.teams, d.series), { split });
   const need = split ? [...ps.bracketTeams.values()].filter((t) => t.size).length : 1;
   const done = ps.decided.filter((m) => m.id === "gf" && m.winner != null && m.winner !== TBD).length;

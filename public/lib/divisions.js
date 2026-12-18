@@ -131,6 +131,9 @@ export const regularEndOf = (d) => d?.regular_end ?? SEASON.regularEnd;
 // A postseason series' best-of when it's known: listed here, or set by the sync (a past season's,
 // read from its score).
 export const seriesBestOf = (s) => SERIES_BEST_OF[s.id] ?? s.best_of;
+// A past season whose bracket PlayOn deleted (S40 Explorer/Voyager): its playoff series are known from their
+// games (marked `loose` by the sync), but not which round each was, nor who won the title.
+export const bracketLost = (series) => series.some((s) => s.loose);
 export const groupStage = (series) => series.filter((s) => !isPostseason(s));
 
 // The postseason as played so far: each tiebreaker and playoff series, final or still to play.

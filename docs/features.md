@@ -18,7 +18,7 @@ and change it: [maintaining.md](maintaining.md).
   tilted wall of hero art (18 random heroes each visit, from `img/hero-art/`) drifting slowly past,
   faded out in the middle (still in performance mode and with reduced motion; the drift is heavy in Firefox). Phones show two league cards a row.
 - **League menu** — the same waterfall, the current league's group first: AD2L Minis (Winter 2026 … Spring 2024) while
-  the Winter Mini is on, AD2L Season 48 (divisions, All divisions), then AD2L Season 47 back to Season 41, each a folding group. Only the group
+  the Winter Mini is on, AD2L Season 48 (divisions, All divisions), then AD2L Season 47 back to Season 40, each a folding group. Only the group
   holding the league you're in is open; any other unfolds.
   The menu scrolls when it's taller than the window. Each past season in
   `lib/seasons-past.js` gets a group of its own (PAST_BY_SEASON, app.js menuGroup).
@@ -446,16 +446,18 @@ game they played (sortable).
 A **Leagues** line under the team line links every division, mini and past season they have games
 in, newest first, with the one being viewed in bold. Hidden when there's only one.
 
-**Trophy case** (`parts/trophies.js`, `lib/trophies.js`): above the tabs, a gold, silver or bronze cup for each
-top-three finish in an AD2L division and a smaller ribbon for each in a mini, with the season or mini and the team.
-For players on the team's roster with at least one recorded game for it; stand-ins don't get one. A mini's two beaten semifinalists share 3rd (3rd–4th). A cup opens that season's bracket, a ribbon
-the mini's final standings. Covers every season and mini the site has (Season 41 on, minis since 2024); a league's
+**Trophy case** (`parts/trophies.js`, `lib/trophies.js`): above the tabs, how every team the player was on finished,
+newest first: a gold, silver or bronze cup for a top-three finish in an AD2L division, a smaller ribbon for one in a
+mini, and a numbered medal for any other playoff place. A season that ended in the group stage gets a star medal,
+with its group-stage place beside it.
+For players on the team's roster with at least one recorded game for it; stand-ins don't get one. A mini's two beaten semifinalists share 3rd (3rd–4th). A division finish opens that season's bracket, a mini's
+its final standings. Covers every season and mini the site has (Season 40 on, minis since 2024); a league's
 show once its grand final is played. Hidden for players with none.
 
 **All leagues** (AD2L profiles, the default; only the past seasons the player has a game in are loaded, `data/past-players.json`): a player who also played in another S48 division
 (stand-in games), a mini or a past season gets those games on their profile too (`parts/combined.js`,
-matched by account). A switch under the team line picks **All leagues** or **<league> only**
-(`?leagues=this`); the note beside it names each league and its game count. Record, cards, best
+matched by account). A dropdown on the right of the header picks **All leagues** or **<league> only**
+(`?leagues=this`) and lists each league with its game count and tier weight. **Profiles** beside it links their Stratz, OpenDota, Dotabuff and PlayOn pages. Record, cards, best
 games, heroes, combat, laning, items, map and the Games list (with a League column; a game opens in
 its own league) use every game. The tier letter is one rating over every game against this
 league's field, with a past mini's game counting for less: half a game when new, × 0.7 each year

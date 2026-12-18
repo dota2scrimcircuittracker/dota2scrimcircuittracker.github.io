@@ -22,7 +22,7 @@
 import { matchOdds, modelCall, gameChance } from "./predict.js";
 import { isPlayed, gameWins, strengthOfSchedule } from "./schedule.js";
 import { ordinal as ord } from "./ranks.js";
-import { isPostseason, groupStage, REMOVED, CONFIRMED_PICKS, CONFIRMED_FINAL, seriesBestOf } from "./divisions.js";
+import { isPostseason, groupStage, REMOVED, CONFIRMED_PICKS, CONFIRMED_FINAL, seriesBestOf, bracketLost } from "./divisions.js";
 
 export const REG_WEEKS = 7;
 export const isBye = (t) => /\bbye week\b/i.test(t?.name ?? "");
@@ -580,6 +580,7 @@ export function postseason(teams, series, ratings, { split = false, version = HE
   const post = series.filter(isPostseason);
   const out = { roles: new Map(), lock: null, decided: [], bracketTeams: new Map() };
   if (!post.length) return out;
+  if (bracketLost(post)) { for (const s of post) out.roles.set(s.id, { kind: "bracket", label: "Playoffs", bestOf: seriesBestOf(s) ?? 3 }); return out; }
   const pic = playoffPicture(teams, series, ratings, { split, version });
   const tbs = pic.divisions.flatMap((dv) => dv.tiebreakers.flatMap((tb) => tb.matches));
   const brackets = split ? pic.brackets.map((b) => [b.name, b.bracket]) : pic.divisions.map((dv) => ["", dv.bracket]);

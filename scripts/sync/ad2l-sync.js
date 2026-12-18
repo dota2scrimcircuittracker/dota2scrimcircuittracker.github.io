@@ -29,7 +29,7 @@ import { timingFields } from "./timing-fields.js";
 import { combatFields, gameExtras, firstDeathOf, detailOf, detailName, detailJson } from "./combat-fields.js";
 import { leagueJson } from "./league-json.js";
 import { wardLog, visionMap, visionFields } from "./vision.js";
-import { seasonTeams } from "./season-teams.js";
+import { seasonTeams, lineupsOf, offDate, playoffSeriesOf } from "./season-teams.js";
 import { SEASON, DIVISIONS, division, ANNOUNCED, isPostseason } from "../../public/lib/divisions.js";
 import { MINIS, NEXT_MINI, mini } from "../../public/lib/minis.js";
 import { PAST_SEASONS, pastSeason } from "../../public/lib/seasons-past.js";
@@ -84,8 +84,15 @@ async function playon(p, ttlHours) {
   return html;
 }
 
-let lastOD = 0, odCalls = 0;
+let lastOD = 0, odCalls = 0, odLeft = Infinity; // odLeft: calls left today, as OpenDota last said
 async function opendota(p, method = "GET", tries = 6) {
+  // A past season is ~500 games: near the daily limit, its sync waits for the reset (midnight UTC).
+  if (PAST && odLeft <= 10) {
+    const wait = 86400e3 - (Date.now() % 86400e3) + 120e3, until = Date.now() + wait;
+    console.log(`  OpenDota's daily limit is used up; carrying on at ${new Date(until).toISOString().slice(0, 16)}Z`);
+    while (Date.now() < until) await sleep(Math.min(60e3, until - Date.now()));
+    odLeft = Infinity;
+  }
   // 429s: wait what OpenDota asks (Retry-After) or 30s, 60s, ... up to 2 min, six times
   // (about 9 minutes in all). The scheduled sync runs on shared GitHub runners, whose IPs
   // other OpenDota users share, so a burst of 429s there isn't this script's own pace.
@@ -96,6 +103,8 @@ async function opendota(p, method = "GET", tries = 6) {
     // A dropped connection (ECONNRESET, "terminated") is a hiccup like a 5xx: retry it too.
     const res = await fetch(`https://api.opendota.com/api${p}`, { method, headers: { "user-agent": UA } })
       .catch((e) => { if (attempt === tries - 1) throw e; return { status: 599, error: e }; });
+    const left = res.headers?.get("x-rate-limit-remaining-day");
+    if (left != null) odLeft = Number(left);
     if (res.status === 429) {
       const after = Number(res.headers.get("retry-after"));
       const wait = Math.min(120e3, after > 0 ? after * 1000 : 30e3 * (attempt + 1));
@@ -202,13 +211,20 @@ const pastGames = { candidates: new Set() };
 // one such side a night it's one team, kept as "Deleted team" so its games, lineup and bracket spots
 // aren't lost (S42 Voyager's champion is one). `extra` in the table: matches PlayOn's bracket doesn't link.
 const DELETED = "Deleted team";
+// A side PlayOn left blank, from the table (`sides`).
+function fillSide(x, dv) {
+  const t = dv?.sides?.[x.id];
+  if (t) { if (x.home == null) x.home = t; else if (x.away == null) x.away = t; }
+  return x;
+}
 const pastDivisions = new Map();
 const pastDivision = (dv) => pastDivisions.get(dv.key) ?? pastDivisions.set(dv.key, (async () => {
-  const group = parseSeason(await playon(`/seasons/${dv.playon}`, 24)), html = await playon(`/seasons/${dv.playoffs}`, 24);
+  const group = parseSeason(await playon(`/seasons/${dv.playon}`, 24)), html = dv.playoffs ? await playon(`/seasons/${dv.playoffs}`, 24) : "";
   for (const id of dv.drop ?? []) group.teams.delete(id);
+  for (const [id, name] of Object.entries(dv.names ?? {})) group.teams.set(Number(id), name);
   const list = [];
   for (const id of new Set([...group.series, ...parseSeason(html).series, ...(dv.extra ?? [])])) {
-    const { names, ...x } = parseSeries(await playon(`/matches/${id}`, SERIES_TTL), id);
+    const { names, ...x } = fillSide(parseSeries(await playon(`/matches/${id}`, SERIES_TTL), id), dv);
     // A bracket can name another season's team of the same name: the division's own stands in.
     const own = (t, name) => (group.teams.has(t) ? t : [...group.teams].filter(([, n]) => n.trim() === name).map(([k]) => k)[0] ?? null);
     list.push({ ...x, home: own(x.home, names[0]), away: own(x.away, names[1]), lost: (x.home == null) !== (x.away == null) });
@@ -231,12 +247,18 @@ let pastSides = new Map();
 async function pastRosters(teams) {
   const ids = await opendota(`/leagues/${LEAGUE_ID}/matchIds`);
   const details = [];
-  for (const id of ids) {
+  const take = async (id) => {
     pastGames.candidates.add(id);
     const d = await matchDetail(id).catch((e) => (console.log(`  match ${id}: ${e.message}`), null));
     if (d?.leagueid === LEAGUE_ID && d.players?.length === 10 && !d.players.every((p) => !p.kills && !p.deaths && !p.assists)) details.push(d);
-  }
+  };
+  for (const id of ids) await take(id);
   console.log(`  ${ids.length} games in league ${LEAGUE_ID}, ${details.length} with lineups`);
+  if (ids.length === LIST_MAX) {
+    const had = details.length;
+    for (const id of await cutGames(details)) await take(id);
+    console.log(`  the list stops at ${LIST_MAX}: ${details.length - had} earlier games from the players' own histories`);
+  }
   // Every division's teams and series that season, this one's included.
   const all = { teams: [], series: [] };
   for (const dv of PAST_SEASONS.filter((x) => x.season === PAST.season)) {
@@ -291,6 +313,26 @@ async function pastRosters(teams) {
     t.name = "Bye Week"; season.teams.set(t.id, t.name);
   }
   if (process.argv.includes("--check")) await checkPast(teams, details);
+}
+// For S39 and S40 OpenDota lists exactly 500 games, the newest, so the first week is cut off. Two players
+// of each lineup are asked for their practice lobbies from before the list starts. Kept on disk: the
+// season's other divisions need the same ones.
+const LIST_MAX = 500;
+async function cutGames(details) {
+  const file = path.join(CACHE, "opendota", `past_cut_${LEAGUE_ID}.json`);
+  if (existsSync(file)) return JSON.parse(await readFile(file, "utf8"));
+  const start = Math.min(...details.map((d) => d.start_time)), from = start - 21 * 86400;
+  const { lineups } = lineupsOf(details.map((d) => ({ id: d.match_id, time: d.start_time, sides: [true, false].map((r) => d.players.filter((p) => p.isRadiant === r && p.account_id).map((p) => p.account_id)) })));
+  const ask = new Set(lineups.filter((l) => l.games >= 3).flatMap((l) => [...l.players].sort((a, b) => b[1] - a[1]).slice(0, 2).map(([p]) => p)));
+  const found = new Set();
+  let failed = 0;
+  for (const a of ask) {
+    const rows = await opendota(`/players/${a}/matches?lobby_type=1&significant=0&project=start_time`).catch((e) => (failed++, console.log(`  ${a}: ${e.message}`), []));
+    for (const r of rows) if (r.start_time >= from && r.start_time < start) found.add(r.match_id);
+  }
+  const out = [...found].sort();
+  if (!failed) { await mkdir(path.dirname(file), { recursive: true }); await writeFile(file, JSON.stringify(out)); }
+  return out;
 }
 // --check: how this compares with the file already there, writing nothing.
 async function checkPast(teams, details) {
@@ -469,7 +511,7 @@ const [, pre = "", names = seasonName, post = ""] = seasonName.match(/^(.*?\s)?(
 const playoffNames = names.split("/").map((n) => `${pre}${n}${post} Playoffs`);
 const menu = [...seasonHtml.matchAll(/href="\/seasons\/(\d+)"[^>]*>\s*([^<]+?)\s*<\/a>/g)].map((m) => [Number(m[1]), decode(m[2])]);
 // A past season's bracket isn't in today's menu: its id is in the table (lib/seasons-past.js).
-if (PAST) menu.push([PAST.playoffs, playoffNames[0]]);
+if (PAST?.playoffs) menu.push([PAST.playoffs, playoffNames[0]]);
 // Group-stage series: those on the division's own season page (a past season's are all played, so
 // where the group stage ends comes from them, not from SEASON).
 const groupIds = new Set(season.series);
@@ -482,6 +524,7 @@ for (const [playoffsId, name] of menu.filter(([, n]) => playoffNames.includes(n)
 
 const past = PAST ? await pastDivision(PAST) : null;
 for (const id of PAST?.drop ?? []) season.teams.delete(id);
+for (const [id, name] of Object.entries(PAST?.names ?? {})) season.teams.set(Number(id), name);
 if (past?.deleted) { season.teams.set(past.deleted, DELETED); console.log(`  a deleted team, kept as ${past.deleted}`); }
 for (const id of PAST?.extra ?? []) if (!season.series.includes(id)) season.series.push(id);
 const teams = MINI ? await miniTeams() : [];
@@ -518,7 +561,7 @@ console.log(`  rosters: ${teams.reduce((s, t) => s + t.players.length, 0)} playe
 const series = MINI ? [...miniGames.series] : [];
 for (const id of season.series) {
   // Played series don't change; unplayed ones are re-checked.
-  const { names, ...s } = parseSeries(await playon(`/matches/${id}`, SERIES_TTL), id);
+  const { names, ...s } = fillSide(parseSeries(await playon(`/matches/${id}`, SERIES_TTL), id), PAST);
   if (past?.deleted && (s.home == null) !== (s.away == null)) s[s.home == null ? "home" : "away"] = past.deleted;
   // A bracket can name another season's team of the same name (S48 Heroic: Josh A. Chaos as
   // 14899, its S46 entry, not 15034): the division's own team by that exact name stands in.
@@ -902,10 +945,20 @@ if (PAST) for (const g of games.filter((g) => g.series_id == null && g.start_tim
 }
 if (PAST) for (const x of series.filter((s) => s.post && s.time)) {
   for (const g of games) if (g.series_id === x.id && x.time - g.start_time > 2 * 86400) g.series_id = null;
+}
+// Games played well off PlayOn's date go to the series whose score they add up to (season-teams.js).
+if (PAST) for (const [g, id] of offDate(series, games)) g.series_id = id;
+if (PAST) for (const x of series.filter((s) => s.post && s.time)) {
   if (x.home_score && x.home_score === x.away_score) {
     const own = games.filter((g) => g.series_id === x.id), won = (t) => own.filter((g) => (g.winner === "a" ? g.team_a_id : g.team_b_id) === t).length;
     if (own.length) { console.log(`  series ${x.id}: PlayOn has ${x.home_score}–${x.away_score}; its night's games say ${won(x.home)}–${won(x.away)}`); [x.home_score, x.away_score] = [won(x.home), won(x.away)]; }
   }
+}
+// The bracket is gone from PlayOn: its series are made from the games played after the group stage.
+if (PAST && !PAST.playoffs) {
+  const made = playoffSeriesOf(games.filter((g) => g.series_id == null && g.start_time > regularEnd));
+  for (const { games: own, ...x } of made) { series.push({ ...x, post: true }); for (const g of own) g.series_id = x.id; }
+  console.log(`  no bracket on PlayOn: ${made.length} playoff series made from the games`);
 }
 if (PAST) for (const x of series) { const top = Math.max(x.home_score ?? 0, x.away_score ?? 0); if (x.post && top > 0) x.best_of = 2 * top - 1; }
 

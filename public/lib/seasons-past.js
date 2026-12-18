@@ -3,8 +3,13 @@
 // Each data file is built once by `npm run sync -- --past <key>`:
 //   playon: the division's PlayOn season id (dota.playon.gg/seasons/<id>): teams and series.
 //   playoffs: its bracket's PlayOn season id ("S47 Explorer League Playoffs"): the postseason series.
+//            null: PlayOn deleted the bracket (S40 Explorer/Voyager's). Its series come from the games.
 //   extra:  playoff matches PlayOn has but its bracket page doesn't link (series ids).
-//   drop:   teams that aren't real (S41 Voyager's "Match Test", a placeholder with one unplayed series in S42 Conqueror).
+//   drop:   teams that aren't real (S41 Voyager's "Match Test", a placeholder with one unplayed series in S42
+//           Conqueror), or signed up and never played (three in S40 Heroic, each with one unscored bye).
+//   names:  { team id: name } over PlayOn's (S40 Warrior's "Slugcats (4 Wins - Bye Week)" is a team, not a bye).
+//   sides:  { series id: team id } for a side PlayOn left blank: the match before it never got a score there, so
+//           nobody moved on. Read off the games and the bracket.
 //   league: the season's Dota league id; OpenDota lists its games (/leagues/<id>/matchIds).
 //   ended:  the season's last league night (Y-M-D), for how much its games count in a tier.
 //   hero:   its most-picked hero (with hero art, no two divisions of a season the same): the Wrapped hub tile's
@@ -15,6 +20,7 @@
 import { division } from "./divisions.js";
 
 const colours = (key) => { const { color, dark, text, light, mark } = division(key); return { color, dark, light, ...(text && { text }), ...(mark && { mark }) }; };
+const S40 = { season: "S40", league: 16106, ended: "2024-04-25" };
 const S41 = { season: "S41", league: 16585, ended: "2024-08-22" };
 const S42 = { season: "S42", league: 17080, ended: "2024-12-19" };
 const S43 = { season: "S43", league: 17642, ended: "2025-05-01" };
@@ -23,6 +29,12 @@ const S45 = { season: "S45", league: 18604, ended: "2025-12-18" };
 const S46 = { season: "S46", league: 19137, ended: "2026-04-16" };
 const S47 = { season: "S47", league: 19554, ended: "2026-07-30" };
 export const PAST_SEASONS = [
+  { key: "s40voyager", hero: "Viper", name: "S40 Explorer/Voyager", short: "Explorer/Voyager", playon: 554, playoffs: null, ...S40, ...colours("voyager") },
+  { key: "s40challenger", hero: "Centaur Warrunner", name: "S40 Challenger", short: "Challenger", playon: 555, playoffs: 565, ...S40, ...colours("challenger") },
+  { key: "s40warrior", hero: "Abaddon", name: "S40 Warrior", short: "Warrior", playon: 556, playoffs: 563, names: { 14450: "Slugcats" }, sides: { 18262: 14558 }, ...S40, ...colours("warrior") },
+  { key: "s40conqueror", hero: "Hoodwink", name: "S40 Conqueror", short: "Conqueror", playon: 557, playoffs: 562, extra: [18244], ...S40, ...colours("conqueror") },
+  { key: "s40champion", hero: "Lion", name: "S40 Champion", short: "Champion", playon: 558, playoffs: 564, ...S40, ...colours("ad2l") },
+  { key: "s40heroic", hero: "Vengeful Spirit", name: "S40 Heroic", short: "Heroic", playon: 559, playoffs: 560, drop: [13809, 14411, 14471], sides: { 18220: 14563, 18221: 14548 }, ...S40, ...colours("heroic") },
   { key: "s41explorer", hero: "Crystal Maiden", name: "S41 Explorer", short: "Explorer", playon: 566, playoffs: 587, ...S41, ...colours("explorer") },
   { key: "s41voyager", hero: "Axe", name: "S41 Voyager", short: "Voyager", playon: 567, playoffs: 581, drop: [12704], ...S41, ...colours("voyager") },
   { key: "s41challenger", hero: "Hoodwink", name: "S41 Challenger", short: "Challenger", playon: 568, playoffs: 580, ...S41, ...colours("challenger") },
@@ -73,7 +85,7 @@ export const PAST_SEASONS = [
 ];
 // The past seasons, newest first, each with its divisions in table order: for menus and lists.
 const SPANS = { S47: "spring–summer 2026", S46: "winter–spring 2026", S45: "fall 2025",
-  S44: "spring–summer 2025", S43: "winter–spring 2025", S42: "fall 2024", S41: "spring–summer 2024" };
+  S44: "spring–summer 2025", S43: "winter–spring 2025", S42: "fall 2024", S41: "spring–summer 2024", S40: "winter–spring 2024" };
 export const PAST_BY_SEASON = [...new Set(PAST_SEASONS.map((s) => s.season))].reverse()
   .map((season) => ({ season, long: season.replace(/^S/, "Season "), span: SPANS[season], divisions: PAST_SEASONS.filter((s) => s.season === season) }));
 export const pastSeason = (key) => PAST_SEASONS.find((s) => s.key === key) ?? null;

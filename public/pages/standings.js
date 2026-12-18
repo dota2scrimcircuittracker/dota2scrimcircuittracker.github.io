@@ -9,7 +9,7 @@ import { withDraft, draftData, draftDataFor, draftAt } from "../parts/cmdraft.js
 import { strengthOfSchedule, gameWins } from "../lib/schedule.js";
 import { info } from "../lib/glossary.js";
 import { weekStart, DIVISIONS, teamLink, pct, esc, app, pageHead, playerTabs, sortableTable, SOURCES, wirePlayerTabs } from "../core.js";
-import { groupStage, isPostseason, withAnnounced, announcedRole, postseasonRows, regularEndOf } from "../lib/divisions.js";
+import { groupStage, isPostseason, withAnnounced, announcedRole, postseasonRows, regularEndOf, bracketLost } from "../lib/divisions.js";
 import { postseason } from "../lib/playoffs.js";
 import { pageTabs, STANDINGS_TABS } from "../lib/pagetabs.js";
 import { loading, errorBox } from "../parts/lanes.js";
@@ -41,8 +41,10 @@ const soon = (s) => !isPlayed(s) && s.time * 1000 > Date.now() - 6 * 3600e3;
 // Matches: every series, played and upcoming, one box per week (per division in Combined
 // Heroic), laid out like a Liquipedia group stage. PlayOn only publishes the next week's
 // pairings, so the last box is as far ahead as anyone knows. "" when nothing is scheduled.
-function matchesHtml(src, d, ratings) {
-  const { series, team, bye, gamesOf, wk, weekNo, split, divOf } = seriesContext(src, d);
+// only(series): just those, with no lead line (the playoffs on the Bracket tab when the bracket is lost).
+function matchesHtml(src, d, ratings, only = null) {
+  const { series: every, team, bye, gamesOf, wk, weekNo, split, divOf } = seriesContext(src, d);
+  const series = only ? every.filter(only) : every;
   if (!series.length) return "";
   const boxes = new Map();
   for (const s of series) {
@@ -89,8 +91,8 @@ function matchesHtml(src, d, ratings) {
       ${b.list.map((s) => row(s, night)).join("")}
     </section>`;
   }).join("");
-  return `<p class="table-note keep mx-lead">${series.filter(isPlayed).length} series played${left ? ` · ${left} to come` : ""}. Green won, red lost, gold tied.
-      PlayOn posts pairings about a week ahead.</p>
+  return `${only ? "" : `<p class="table-note keep mx-lead">${series.filter(isPlayed).length} series played${left ? ` · ${left} to come` : ""}. Green won, red lost, gold tied.
+      PlayOn posts pairings about a week ahead.</p>`}
     <div class="mx-grid${split ? " mx-split" : ""}${src.all ? " mx-all" : ""} reveal">${html}</div>`;
 }
 
@@ -247,7 +249,7 @@ export async function renderStandings(src) {
   const roles = ps?.roles ?? null;
   const isTiebreak = (s) => roles?.get(s.id)?.kind === "tiebreak";
   const gOrder = groupOrder(rows.filter((r) => !bye.has(r.id)).map((r) => ({ ...r, sos: sosOf.get(r.id)?.sos ?? null })), { mini: !!src.mini, tiebreaks: post.filter(isTiebreak), series: played });
-  const final = post.length ? finalStandings(gOrder, post.filter((s) => !isTiebreak(s) && !bye.has(s.home) && !bye.has(s.away)), { single: !!src.mini }) : null;
+  const final = post.length && !bracketLost(post) ? finalStandings(gOrder, post.filter((s) => !isTiebreak(s) && !bye.has(s.home) && !bye.has(s.away)), { single: !!src.mini }) : null;
   const finalOf = new Map((final ?? []).map((f, i) => [f.id, { ...f, i }]));
   // A mini has several groups, each with its own places and winner; a division is one group.
   const gPlace = src.mini ? groupPlaces(gOrder, played) : new Map(gOrder.map((id, i) => [id, i + 1]));
@@ -321,7 +323,9 @@ export async function renderStandings(src) {
   // None on All, or on a past mini (its series are made from its games). The current mini's comes from
   // the admins' sheet. A past season's is the
   // whole bracket as it was played.
-  const bracketHtml = src.key === NEXT_MINI.key ? playoffBracketHtml(src, mstage) : src.all || src.mini ? "" : regularEndOf(d) != null
+  const bracketHtml = src.key === NEXT_MINI.key ? playoffBracketHtml(src, mstage) : src.all || src.mini ? "" : bracketLost(d.series)
+    ? `<p class="table-note keep">PlayOn no longer has this bracket. These are the playoff matches found from their games, so the rounds and the champion aren't marked.</p>${matchesHtml(src, d, ratings, isPostseason)}`
+    : regularEndOf(d) != null
     ? `<section class="wkb-box"><p class="table-note">${src.past ? "The playoffs as they were played." : `Results so far, no picks. <span class="po-maybe-note">A dashed box marks a match whose teams could still change.</span> Pick your own on <a href="${src.root}/predict?tab=bracket">Predict</a>.`}</p><div id="st-bracket"></div></section>`
     : `<div class="panel empty">The bracket shows once the group stage ends.</div>`;
 

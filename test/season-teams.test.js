@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lineupsOf, seasonTeams } from "../scripts/sync/season-teams.js";
+import { lineupsOf, seasonTeams, offDate, playoffSeriesOf } from "../scripts/sync/season-teams.js";
 
 // A made-up season: two divisions of four teams (1-4 and 11-14), each playing a round robin weekly.
 // Team t's players are t*10+1 ... t*10+5.
@@ -57,4 +57,19 @@ test("a tiebreaker with no series counts within a division, not across two", () 
   const r = seasonTeams({ games: [...s.games.filter((g) => String([...g.truth].sort()) !== "1,2"), ...extra], series, teams: ids.map((id) => ({ id, division: id < 10 ? "a" : "b", players: roster(id) })) });
   assert.deepEqual(r.sides.get(901), [1, 2]);
   assert.equal(r.sides.has(902), false);
+});
+
+const game = (id, day, a, b, winner) => ({ id: String(id), start_time: 1e6 + day * 86400 + id * 3600, team_a_id: a, team_b_id: b, winner, series_id: null });
+test("games played off PlayOn's date go to the series with their score", () => {
+  const s = (id, day, home, away, home_score, away_score) => ({ id, time: 1e6 + day * 86400, home, away, home_score, away_score });
+  // 1 v 2 a week late, 2-0; 3 v 4's score doesn't fit; 5 v 6's series already has its games.
+  const late = [game(1, 7, 1, 2, "a"), game(2, 7, 2, 1, "b")], wrong = [game(1, 7, 3, 4, "a"), game(2, 7, 3, 4, "b")], extra = [game(1, 5, 5, 6, "a")];
+  const own = { ...game(1, 0, 5, 6, "a"), series_id: 12 };
+  const out = offDate([s(10, 0, 1, 2, 2, 0), s(11, 0, 3, 4, 2, 0), s(12, 0, 5, 6, 1, 0)], [...late, ...wrong, ...extra, own]);
+  assert.deepEqual([...out], [[late[0], 10], [late[1], 10]]);
+});
+
+test("a lost bracket's series come from its games, two nights running as one", () => {
+  const x = playoffSeriesOf([game(1, 0, 1, 2, "a"), game(2, 0, 2, 1, "b"), game(3, 1, 1, 2, "b"), game(4, 1, 1, 2, "a"), game(5, 7, 1, 2, "a")]);
+  assert.deepEqual(x.map((s) => [s.id, s.home_score, s.away_score, s.loose]), [[1, 3, 1, true], [5, 1, 0, true]]);
 });
