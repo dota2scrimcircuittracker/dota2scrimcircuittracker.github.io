@@ -1,4 +1,4 @@
-{"updated":"2026-12-11T07:03:08.264Z",
+{"updated":"2026-12-18T04:09:29.726Z",
 "players":[
 {"account":44917413,"pos":4,"team":15028,"division":"explorer"},
 {"account":174273718,"pos":1,"team":15028,"division":"explorer"},
@@ -75,7 +75,7 @@
 {"account":492378726,"pos":3,"team":null,"division":null},
 {"account":19958520,"pos":3,"team":15020,"division":"conqueror"},
 {"account":449211082,"pos":3,"team":15014,"division":"conqueror"},
-{"account":128672357,"pos":1,"team":14242,"division":"heroic"},
+{"account":128672357,"pos":2,"team":14242,"division":"heroic"},
 {"account":98580597,"pos":1,"team":15015,"division":"conqueror"},
 {"account":99260250,"pos":4,"team":null,"division":null},
 {"account":177205524,"pos":3,"team":null,"division":"conqueror"},
