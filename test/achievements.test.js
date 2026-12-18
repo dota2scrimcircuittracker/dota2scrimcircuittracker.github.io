@@ -206,13 +206,12 @@ test('signing your profile pays a border pack; best bracket and Fantasy champion
   assert.ok(ACHIEVEMENTS.every((a) => !a.soon));
 });
 
-test('border and signature packs hold exactly three items; only a border pack can add a legendary background', () => {
-  // A roll of 0 lands every chance (the background's 4% included), .99 misses them.
+test('border and signature packs hold exactly three items and no background', () => {
   for (const pack of ['common:border', 'rare:border', 'common:signature', 'legendary:signature']) {
     for (const roll of [0, 0.99]) {
       const o = rollPack({ packs: [pack], inventory: {}, screens: [] }, 0, () => roll);
       assert.equal(o.rewards.length, 3);
-      assert.equal(o.screens.length, pack.endsWith(':border') && roll === 0 ? 1 : 0);
+      assert.equal(o.screens.length, 0);
     }
   }
 });

@@ -1123,10 +1123,12 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   back one, skips to the results, forces a tie, sets 6, 13, 16 or 28 cards a lane, and plays as a voter, a player with cards
   in (enter, withdraw, last-minute entries, own-match rules) or Fav (removals). It's kept in that browser
   through reloads and never reaches the Worker.
-- **Loading screen packs**: each contains five unowned screens and no card items. All 443 screens
+- **Loading screen packs**: each contains five unowned screens and no card items. The 443 regular screens
   have equal drop chances. Every Steam player receives three packs once on their next visit,
   including new sign-ups, with a "Fav sent you" notice. Normal card packs also include two
-  unowned screens while any remain. Screens appear in Collection with hero and ownership filters,
+  unowned screens while any remain. Card packs of any rarity and loading screen packs
+  have a 4% chance of an unowned legendary background on top (card packs even once every other
+  screen is owned). Border, finish and signature packs never hold one. Screens appear in Collection with hero and ownership filters,
   can be previewed before collecting, and become card backgrounds in Customize. Hero-specific
   screens fit their hero; event and team screens fit any hero. Near completion, a pack contains
   the remaining screens; when none remain, it stays unopened.

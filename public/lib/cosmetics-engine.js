@@ -160,8 +160,7 @@ function preferNew(item,items,inventory,random) {
 // A themed pack (lib/pack-types.js): three items of its kind, rolled with the same odds as a normal
 // pack of that rarity or better (the floor's rarities, weighted by PACK_ODDS). A roll that lands on
 // a rarity the kind has no items in moves up to the next rarity it has (signatures have no commons),
-// so legendary stays as rare as in a normal pack. No bonus screens (border packs may hold a legendary
-// background, below), and no effect on the
+// so legendary stays as rare as in a normal pack. No screens or backgrounds, and no effect on the
 // normal-pack timer.
 function rollThemedPack(state, packIndex, random) {
   const {tier,kind}=parsePack(state.packs[packIndex]), types=PACK_KIND_TYPES[kind], next=structuredClone(state), rewards=[];
@@ -178,16 +177,15 @@ function rollThemedPack(state, packIndex, random) {
     rewards.push({key:item.key,duplicate:(next.inventory[item.key]??0)>0});
     next.inventory[item.key]=(next.inventory[item.key]??0)+1;
   }
-  // Border packs also have the legendary odds of a legendary background (lib/legendary-screens.js)
-  // the player doesn't have yet, on top of the three borders.
-  const screens=[];
-  if(kind==='border'&&random()<PACK_ODDS.legendary/100) {
-    const left=LEGENDARY_SCREENS.filter(s=>s.drops!==false&&!(next.screens??[]).includes(s.id));
-    if(left.length)screens.push(left[Math.min(left.length-1,Math.floor(random()*left.length))].id);
-  }
-  if(screens.length)next.screens=[...(next.screens??[]),...screens];
   next.packs.splice(packIndex,1);
-  return {state:next,rewards:arcanaLast(rewards),screens};
+  return {state:next,rewards:arcanaLast(rewards),screens:[]};
+}
+// Card packs of any rarity and loading screen packs also have the legendary odds of a legendary background
+// (lib/legendary-screens.js) the player doesn't have yet, on top of everything else in the pack.
+function rollLegendaryScreen(owned,random) {
+  if(random()>=PACK_ODDS.legendary/100)return [];
+  const left=LEGENDARY_SCREENS.filter(s=>s.drops!==false&&!owned.includes(s.id));
+  return left.length?[left[Math.min(left.length-1,Math.floor(random()*left.length))].id]:[];
 }
 export function rollPack(state, packIndex, random = Math.random, now = new Date()) {
   if(!Number.isInteger(packIndex) || packIndex<0 || packIndex>=state.packs.length) throw new Error('Choose an available pack.');
@@ -197,6 +195,7 @@ export function rollPack(state, packIndex, random = Math.random, now = new Date(
     // A loading screen pack: five screens the player doesn't have, no cards.
     const screens=rollScreens(next.screens??[],random,SCREEN_PACK_SIZE);
     if(!screens.length)throw new Error('You already have every loading screen.');
+    screens.push(...rollLegendaryScreen(next.screens??[],random));
     next.screens=[...(next.screens??[]),...screens];next.packs.splice(packIndex,1);
     return {state:next,rewards,screens};
   }
@@ -212,7 +211,7 @@ export function rollPack(state, packIndex, random = Math.random, now = new Date(
     rewards.push({key:item.key,duplicate:(next.inventory[item.key]??0)>0});
     next.inventory[item.key]=(next.inventory[item.key]??0)+1;
   }
-  const screens=rollScreens(next.screens??[],random);
+  const screens=[...rollScreens(next.screens??[],random),...rollLegendaryScreen(next.screens??[],random)];
   if(screens.length)next.screens=[...(next.screens??[]),...screens];
   next.packs.splice(packIndex,1);
   if(next.nextPackAt==null && next.packs.filter(p=>p==='common').length<NORMAL_PACK_CAP)next.nextPackAt=now.getTime()+PACK_INTERVAL_MS;

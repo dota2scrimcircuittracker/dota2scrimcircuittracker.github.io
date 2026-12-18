@@ -35,7 +35,7 @@ test('eight-hour refill accrues offline up to three, pauses at capacity and resu
 });
 test('roll boundaries follow exact odds; packs contain three and do not mutate input',()=>{
   const first=grantLogin(null),seq=[.6882,0,.6884,0,.8580,0];let at=0;
-  const result=rollPack(first,0,()=>seq[at++]);
+  const result=rollPack(first,0,()=>seq[at++]??.99);
   assert.deepEqual(result.rewards.map(r=>CATALOG.find(i=>i.key===r.key).rarity),['common','rare','epic']);
   assert.equal(result.state.packs.length,2);assert.equal(first.packs.length,3);
   const legend=rollPack(first,0,()=>.994);assert.ok(legend.rewards.every(r=>CATALOG.find(i=>i.key===r.key).rarity==='legendary'));

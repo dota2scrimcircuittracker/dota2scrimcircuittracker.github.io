@@ -36,7 +36,7 @@ test('three screen packs are granted once to existing and new players without ch
     assert.deepEqual(applyPackGrants(granted,2000),granted);
     let state=granted;const seen=new Set(state.screens??[]);
     for(let i=0;i<3;i++) {
-      const result=rollPack(state,state.packs.indexOf('screens'),()=>0);
+      const result=rollPack(state,state.packs.indexOf('screens'),()=>.99);
       assert.equal(result.rewards.length,0);assert.equal(result.screens.length,SCREEN_PACK_SIZE);
       for(const id of result.screens){assert.ok(!seen.has(id));seen.add(id);}
       assert.deepEqual(result.state.inventory,original.inventory);
@@ -48,7 +48,8 @@ test('three screen packs are granted once to existing and new players without ch
 
 test('screen packs return remaining screens near completion and preserve the pack if none remain',()=>{
   const state={...grantLogin(null),packs:['screens'],screens:SCREEN_ART.slice(2).map(s=>s.id)};
-  const result=rollPack(state,0,()=>0);
+  const rolls=[0,0]; // the two screens left, then .99 misses the legendary background
+  const result=rollPack(state,0,()=>rolls.shift()??.99);
   assert.deepEqual(result.screens,SCREEN_ART.slice(0,2).map(s=>s.id));
   assert.equal(result.state.packs.length,0);
   assert.throws(()=>rollPack({...result.state,packs:['screens']},0),/every loading screen/);
@@ -66,7 +67,7 @@ test('every pack adds two loading screens the player did not have', () => {
   let state=grantLogin(null);
   const seen=new Set();
   for(let n=0;n<3;n++) {
-    const opened=rollPack(state,0);
+    const opened=rollPack(state,0,()=>.99); // .99 misses the legendary background
     assert.equal(opened.screens.length,SCREENS_PER_PACK);
     for(const id of opened.screens) {assert.ok(!seen.has(id));seen.add(id);}
     state=opened.state;
@@ -77,9 +78,9 @@ test('every pack adds two loading screens the player did not have', () => {
 test('screens stop once a player owns them all', () => {
   const all=SCREEN_ART.map(s=>s.id);
   const nearly={...grantLogin(null),screens:all.slice(1)};
-  const last=rollPack(nearly,0);
+  const last=rollPack(nearly,0,()=>.99);
   assert.deepEqual(last.screens,[all[0]]);
-  const none=rollPack(last.state,0);
+  const none=rollPack(last.state,0,()=>.99);
   assert.deepEqual(none.screens,[]);
   assert.equal(none.state.screens.length,all.length);
 });
