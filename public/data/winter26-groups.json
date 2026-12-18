@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-11T19:24:01.505Z",
+ "updated": "2026-12-18T03:41:31.962Z",
  "groups": [
   {
    "key": "A",
@@ -341,7 +341,7 @@
    "round": 2,
    "n": 1,
    "a": "foreigner",
-   "b": "",
+   "b": "ipa",
    "as": null,
    "bs": null
   },
@@ -349,7 +349,7 @@
    "round": 2,
    "n": 2,
    "a": "kii",
-   "b": "",
+   "b": "sleepiest",
    "as": null,
    "bs": null
   },
@@ -357,7 +357,7 @@
    "round": 2,
    "n": 3,
    "a": "pitchblack",
-   "b": "",
+   "b": "fav",
    "as": null,
    "bs": null
   },
@@ -365,7 +365,7 @@
    "round": 2,
    "n": 4,
    "a": "spike",
-   "b": "",
+   "b": "a1tron",
    "as": null,
    "bs": null
   },
