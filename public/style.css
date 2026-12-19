@@ -7022,3 +7022,324 @@ html.app-mode:not(.at-home) .app-back {
 html.light .foot button.app-get { color: var(--jade-deep); }
 /* The how-to card: its steps stand out. */
 .app-hint .app-step { font: inherit; font-weight: 700; color: var(--bone); text-transform: none; letter-spacing: 0; }
+
+/* ---------- App home (parts/app-home.js): installed app only ----------
+   A bottom bar of icons, a stories row on top of the Feed, and the full-screen story viewer. */
+.app-tabs { display: none; }
+html.app-home .app-tabs {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
+  display: grid; grid-template-columns: repeat(5, 1fr);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  background: color-mix(in srgb, var(--ink) 92%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border-top: 1px solid var(--seam);
+}
+html.app-home .app-tabs a { display: grid; place-items: center; height: 52px; color: var(--dust); }
+html.app-home .app-tabs a[aria-current="page"] { color: var(--bone); }
+html.app-home .app-tabs a[aria-current="page"] svg { stroke-width: 2.5; }
+html.app-home .app-tabs svg { width: 26px; height: 26px; }
+html.app-home body { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+html.app-home .foot { margin-bottom: 8px; }
+html.app-home :is(.tour-invite, .fb-banner, .vs-sound-ask) { bottom: calc(66px + env(safe-area-inset-bottom)); }
+html.story-open { overflow: hidden; }
+html.story-open .app-tabs { display: none; }
+/* The Feed is the home page: no Gallery heading or section tabs over it. */
+html.app-home.app-feed #app > .page-head { display: none; }
+
+/* Stories: a row of rings, scrolled sideways. Opened ones go grey and move to the end. */
+.app-stories { margin: 4px calc(-1 * var(--gutter, 14px)) 14px; border-bottom: 1px solid var(--seam); }
+.app-stories-row {
+  display: flex; gap: 14px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity;
+  padding: 8px var(--gutter, 14px) 12px;
+}
+.app-stories-row::-webkit-scrollbar { display: none; }
+.story-ring {
+  flex: none; display: grid; justify-items: center; gap: 6px; width: 70px; padding: 0; scroll-snap-align: start;
+  background: none; border: 0; clip-path: none; color: var(--bone); cursor: pointer;
+}
+.story-ring i {
+  display: block; width: 66px; height: 66px; padding: 3px; border-radius: 50%;
+  background: conic-gradient(from 210deg, var(--gold), var(--ember), #c34bff, var(--gold));
+}
+.story-ring.story-play i { background: conic-gradient(from 210deg, var(--jade), var(--gold), var(--ember), var(--jade)); }
+.story-ring.story-cards i { background: conic-gradient(from 210deg, #c34bff, #4bb4ff, var(--jade), #c34bff); }
+.story-ring.seen i { background: var(--seam-2, #3a352d); }
+.story-ring i > * {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden;
+  border: 3px solid var(--ink); background: var(--stone); object-fit: cover; box-sizing: border-box;
+}
+.story-ring .story-ring-img { object-fit: cover; }
+.story-ring.story-series .story-ring-img { object-fit: contain; padding: 6px; background: var(--stone-2, #1c1915); }
+.story-ring-txt { font: 700 18px/1 var(--display); letter-spacing: .02em; color: var(--bone); }
+.story-ring-card { background: linear-gradient(140deg, #2b1840, #10261c) !important; }
+.story-ring b {
+  max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font: 500 11px/1.2 var(--body); letter-spacing: 0; text-transform: none; color: var(--dust);
+}
+.story-ring:not(.seen) b { color: var(--bone); }
+.story-ring-wait i { background: var(--stone); animation: story-wait 1.2s ease-in-out infinite alternate; }
+.story-ring-wait b { width: 48px; height: 9px; border-radius: 4px; background: var(--stone); }
+@keyframes story-wait { to { opacity: .45; } }
+
+/* The viewer: full screen, slides advance on their own; tap the right side for next, left for back. */
+.story-view { position: fixed; inset: 0; z-index: 2147483000; background: #000; display: grid; place-items: center; touch-action: none; user-select: none; -webkit-user-select: none; }
+.sv-frame {
+  position: relative; width: min(100vw, calc(100dvh * 9 / 16)); height: 100dvh; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, #2a2418, #0c0b0a 70%); color: #fff;
+}
+.sv-bg { position: absolute; inset: 0; background: center 20% / cover no-repeat; opacity: 0; transition: opacity .3s; }
+.sv-bg.on { opacity: 1; }
+.sv-bg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(0,0,0,.55) 0%, rgba(0,0,0,.05) 30%, rgba(0,0,0,.35) 55%, rgba(0,0,0,.92) 100%); }
+.sv-bars { position: absolute; z-index: 3; left: 10px; right: 10px; top: calc(8px + env(safe-area-inset-top)); display: flex; gap: 4px; }
+.sv-bars i { flex: 1; height: 2.5px; border-radius: 2px; background: rgba(255,255,255,.3); overflow: hidden; }
+.sv-bars b { display: block; height: 100%; width: 0; background: #fff; }
+.sv-head { position: absolute; z-index: 3; left: 12px; right: 56px; top: calc(20px + env(safe-area-inset-top)); display: flex; align-items: center; gap: 10px; }
+.sv-pic { flex: none; width: 36px; height: 36px; border-radius: 50%; overflow: hidden; background: var(--stone); display: grid; place-items: center; }
+.sv-pic > * { width: 100%; height: 100%; object-fit: cover; display: grid; place-items: center; border-radius: 50%; }
+.sv-pic .story-ring-txt { font-size: 14px; }
+.sv-title { display: grid; min-width: 0; }
+.sv-title b { font: 600 14px/1.25 var(--body); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-shadow: 0 1px 4px rgba(0,0,0,.6); }
+.sv-title time { font: 400 12px/1.2 var(--body); color: rgba(255,255,255,.75); }
+.sv-close { position: absolute; z-index: 5; right: 6px; top: calc(16px + env(safe-area-inset-top)); width: 44px; height: 44px; display: grid; place-items: center; color: #fff; background: none; border: 0; clip-path: none; cursor: pointer; }
+.sv-close svg { width: 24px; height: 24px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.6)); }
+.sv-tap { position: absolute; z-index: 2; top: 70px; bottom: 90px; background: none; border: 0; clip-path: none; padding: 0; cursor: pointer; }
+.sv-tap:active { opacity: 1; }
+.sv-prev { left: 0; width: 33%; }
+.sv-next { right: 0; width: 67%; }
+.sv-body { position: absolute; z-index: 1; inset: calc(72px + env(safe-area-inset-top)) 18px calc(88px + env(safe-area-inset-bottom)); display: grid; align-content: end; }
+.sv-cta {
+  position: absolute; z-index: 4; left: 50%; transform: translateX(-50%); bottom: calc(22px + env(safe-area-inset-bottom));
+  padding: 11px 22px; border-radius: 999px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.35);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); color: #fff; font: 600 14px/1 var(--body); text-decoration: none; white-space: nowrap;
+}
+/* A game of a series: both teams, the winner lit, and the winner's best line. */
+.sv-game { display: grid; gap: 12px; }
+.sv-kicker, .sv-hero, .sv-note { margin: 0; font: 600 12px/1.3 var(--mono); letter-spacing: .1em; text-transform: uppercase; color: rgba(255,255,255,.8); }
+.sv-team { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto; column-gap: 12px; align-items: center; opacity: .62; }
+.sv-team.won { opacity: 1; }
+.sv-team .sv-logo { grid-row: span 3; width: 52px; height: 52px; object-fit: contain; border-radius: 10px; background: rgba(0,0,0,.35); }
+.sv-logo-txt { display: grid; place-items: center; font: 700 18px/1 var(--display); }
+.sv-team strong { font: 700 26px/1 var(--display); letter-spacing: .01em; }
+.sv-team small { font: 700 11px/1.4 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--jade); }
+.sv-heroes { display: flex; gap: 3px; margin-top: 4px; }
+.sv-heroes img { width: 34px; height: 19px; object-fit: cover; border-radius: 2px; }
+.sv-vs { font: 600 11px/1 var(--mono); letter-spacing: .2em; text-transform: uppercase; color: rgba(255,255,255,.5); padding-left: 64px; }
+.sv-star { display: flex; align-items: center; gap: 10px; margin: 6px 0 0; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.45); font: 400 14px/1.35 var(--body); }
+.sv-star img { width: 44px; height: 25px; object-fit: cover; border-radius: 3px; }
+/* A big game: the hero's portrait fills the screen, the line sits over its foot. */
+.sv-play { display: grid; gap: 6px; }
+.sv-badge { justify-self: start; margin: 0 0 4px; padding: 5px 10px; border-radius: 999px; background: var(--ember); color: #fff; font: 700 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; }
+.sv-kda { margin: 0; font: 800 64px/0.95 var(--display); display: flex; align-items: baseline; gap: 6px; }
+.sv-kda i { font-style: normal; font-size: 40px; color: rgba(255,255,255,.45); }
+.sv-nums { display: flex; gap: 22px; margin: 10px 0 0; }
+.sv-nums div { display: grid; gap: 2px; }
+.sv-nums dt { font: 600 10px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: rgba(255,255,255,.65); }
+.sv-nums dd { margin: 0; font: 700 24px/1 var(--display); }
+.sv-game-link { position: relative; z-index: 3; justify-self: start; margin-top: 8px; color: rgba(255,255,255,.85); font: 500 13px/1 var(--body); }
+/* A new card look: the card, centred. */
+.sv-body.sv-card-slide { align-content: center; justify-items: center; gap: 14px; }
+.sv-card { width: min(78vw, 320px); }
+.sv-card .ft-card { width: 100%; margin: 0 auto; }
+.sv-bg.cut { background-position: center 8%; background-size: 150% auto; }
+.story-view :is(.sv-tap, .sv-close), .app-stories .story-ring { background: none !important; border: 0 !important; transform: none !important; box-shadow: none; }
+
+/* The Feed in the app: posts run edge to edge like a photo app's, one under another, with a round
+   picture (the poster's initials, ringed in the post's rarity), the name in bold and the time beside it. */
+html.app-home.app-feed .feed-compose-signin { margin: 0 0 10px; font-size: 13px; }
+html.app-home.app-feed .feed-view { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0; margin: 0 0 12px; border: 0; background: none; }
+html.app-home.app-feed .feed-view:not(.open) :is(.feed-view-pick, .feed-view-range) { display: none; }
+html.app-home.app-feed .feed-view.open :is(.feed-view-pick, .feed-view-range) { flex-basis: 100%; }
+html.app-home .app-filter-btn {
+  margin-left: auto; padding: 7px 14px; border-radius: 999px; clip-path: none;
+  font: 500 13px/1 var(--body); letter-spacing: 0; text-transform: none;
+  color: var(--bone); background: var(--stone); border: 1px solid var(--seam);
+}
+html.app-home .app-filter-btn[aria-expanded="true"] { border-color: var(--bone); }
+html.app-home.app-feed .feed-list { gap: 0; max-width: 620px; margin: 0 -16px; }
+html.app-home.app-feed .feed-post {
+  border: 0; border-radius: 0; background: none; padding: 0 0 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--seam) 80%, transparent);
+}
+html.app-home.app-feed .feed-post > header {
+  display: grid; grid-template-columns: 36px auto auto 1fr; align-items: center; column-gap: 8px; row-gap: 1px;
+  padding: 12px 14px 10px;
+}
+html.app-home.app-feed .feed-post > header::before {
+  content: attr(data-av); grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%;
+  font: 700 13px/1 var(--display); letter-spacing: .03em; color: var(--bone);
+  background: radial-gradient(circle, #1d1822 60%, transparent 61%), conic-gradient(from 200deg, var(--rarity), color-mix(in srgb, var(--rarity) 30%, var(--gold)), var(--rarity));
+}
+html.app-home.app-feed .feed-post > header > a:first-of-type { grid-column: 2; font-weight: 700; color: var(--bone); text-decoration: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.app-home.app-feed .feed-post > header > time { grid-column: 3; margin: 0; font-size: 12px; }
+html.app-home.app-feed .feed-post > header > time::before { content: "· "; }
+html.app-home.app-feed .feed-post > header > span:not(.feed-tools) { grid-column: 2 / -1; grid-row: 2; font-size: 13px; line-height: 1.3; }
+html.app-home.app-feed .feed-post > header > .feed-tools { grid-column: 4; grid-row: 1; justify-self: end; display: flex; gap: 10px; }
+html.app-home.app-feed .feed-post :is(.feed-pin-badge, .feed-pin-note) { margin: 10px 14px 0; }
+html.app-home.app-feed .feed-user-body { padding: 0 14px; }
+html.app-home.app-feed .feed-user-body :is(.feed-images, .feed-clip, iframe, video) { margin-left: -14px; margin-right: -14px; width: calc(100% + 28px); max-width: none; border-radius: 0; }
+html.app-home.app-feed .feed-card-wrap { padding: 4px 28px 6px; box-sizing: border-box; }
+html.app-home.app-feed .feed-media-wrap:not(.feed-card-wrap) { padding: 0 14px; }
+html.app-home.app-feed .feed-post :is(.feed-reacts, .feed-user-foot, .feed-card-rating) { padding-left: 14px; padding-right: 14px; }
+html.app-home.app-feed .feed-post .feed-comments { margin: 6px 0 0; padding: 4px 14px 10px; border: 0; background: none; border-radius: 0; font-size: 14px; }
+html.app-home.app-feed .feed-post .feed-error:empty { display: none; }
+
+/* ---------- App editor (parts/app-home.js dressEditor): Customize, full screen ----------
+   A top bar (close, design, Save), the card pinned under it at about 40% of the screen, a row of
+   section tabs under the card, and the one open section scrolling beneath. */
+html.app-home.app-editor :is(header.top, .app-tabs, .foot, #app > .page-head, .local-collection-review) { display: none !important; }
+html.app-home.app-editor body { padding-bottom: env(safe-area-inset-bottom); }
+html.app-home.app-editor #app { padding-top: 0; }
+html.app-home.app-editor .collection-body.editor-workspace { --app-ed-head: 52px; padding: 0; }
+/* Top bar */
+html.app-home.app-editor .editor-design-header {
+  position: sticky; top: env(safe-area-inset-top); z-index: 30; margin: 0 -16px; padding: 6px 10px;
+  display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; grid-template-areas: "close design save" "bar bar bar"; align-items: center; gap: 4px 8px;
+  background: var(--ink); border: 0; border-bottom: 1px solid var(--seam); border-radius: 0; box-shadow: none;
+}
+html.app-home.app-editor .app-editor-close {
+  grid-area: close; width: 40px; height: 40px; display: grid; place-items: center; padding: 0;
+  color: var(--bone); background: none !important; border: 0 !important; clip-path: none; transform: none !important;
+}
+html.app-home.app-editor .app-editor-close svg { width: 24px; height: 24px; }
+html.app-home.app-editor .editor-design-header > label { grid-area: design; display: block; min-width: 0; font-size: 0; }
+html.app-home.app-editor .editor-design-header > label select { width: 100%; font-size: 15px; font-weight: 600; background: none; border: 0; padding: 6px 4px; color: var(--bone); }
+html.app-home.app-editor .editor-actionbar { display: contents; }
+html.app-home.app-editor .editor-actionbar [data-save] {
+  grid-area: save; padding: 9px 16px; border-radius: 999px; clip-path: none;
+  font: 700 14px/1 var(--body); letter-spacing: 0; text-transform: none;
+  color: var(--on-accent) !important; background: var(--jade) !important; border: 0 !important;
+}
+html.app-home.app-editor .editor-actionbar [data-save]:disabled { color: var(--dust) !important; background: var(--stone) !important; opacity: 1; }
+/* Second row: save state, then undo, redo and the rest, scrolling sideways. */
+/* The save state is read out, not shown: the lit Save button and "· Draft" in the design name show it. */
+html.app-home.app-editor .editor-design-header { grid-template-areas: "close design save" "row row row"; }
+html.app-home.app-editor .editor-save-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+html.app-home.app-editor .app-ed-row { grid-area: row; padding: 0 2px 2px; display: flex; align-items: flex-start; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+html.app-home.app-editor .app-ed-row::-webkit-scrollbar { display: none; }
+html.app-home.app-editor .app-ed-row > button, html.app-home.app-editor .app-ed-row .editor-design-options > summary {
+  flex: none; padding: 6px 11px; border-radius: 999px; clip-path: none; white-space: nowrap; list-style: none;
+  font: 500 12px/1 var(--body); letter-spacing: 0; text-transform: none;
+  color: var(--bone); background: var(--stone); border: 1px solid var(--seam);
+}
+html.app-home.app-editor .app-ed-row > button:disabled { opacity: .4; }
+html.app-home.app-editor .app-ed-row .editor-design-options { flex: none; }
+html.app-home.app-editor .app-ed-row .editor-design-options[open] { position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top) + var(--app-ed-top, 92px)); z-index: 40; max-height: 60dvh; overflow: auto; padding: 12px; border-radius: 14px; background: var(--stone); border: 1px solid var(--seam); }
+/* The card, pinned */
+html.app-home.app-editor .card-editor { display: block; margin: 0 -16px; }
+html.app-home.app-editor [data-card-editor] {
+  position: sticky; top: calc(env(safe-area-inset-top) + var(--app-ed-top, 92px)); z-index: 20;
+  display: grid; justify-items: center; gap: 6px; margin: 0; padding: 8px 0 0;
+  background: radial-gradient(90% 70% at 50% 30%, #221d16, var(--ink) 75%); border: 0; border-radius: 0; box-shadow: none;
+}
+html.app-home.app-editor [data-card-editor] > :is(.editor-preview-heading, p) { display: none; }
+html.app-home.app-editor [data-card-editor] .ft-card,
+html.app-home.app-editor [data-card-editor] .ft-twin { width: min(56vw, calc(31dvh * 5 / 7)); max-width: none; margin: 0 auto; }
+html.app-home.app-editor [data-card-editor] .ft-twin .ft-card { width: 100%; }
+html.app-home.app-editor :is(.editor-preview-tools, .editor-target-tools) {
+  order: 5; display: flex; gap: 6px; width: 100%; margin: 0; padding: 0 12px; box-sizing: border-box; overflow-x: auto; scrollbar-width: none; justify-content: safe center;
+}
+html.app-home.app-editor .editor-preview-tools { order: 4; }
+html.app-home.app-editor :is(.editor-preview-tools, .editor-target-tools) button {
+  flex: none; min-height: 0; padding: 5px 10px; border-radius: 999px; clip-path: none; white-space: nowrap;
+  font: 500 12px/1.1 var(--body); letter-spacing: 0; text-transform: none;
+  color: var(--bone); background: rgba(255,255,255,.06); border: 1px solid var(--seam);
+}
+html.app-home.app-editor :is(.editor-preview-tools, .editor-target-tools) button[aria-pressed="true"] { color: var(--ink); background: var(--bone); border-color: var(--bone); }
+/* Section tabs, along the foot of the pinned card */
+html.app-home.app-editor .app-editor-tabs {
+  order: 6; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; margin-top: 0;
+  border-top: 1px solid var(--seam); border-bottom: 1px solid var(--seam); background: var(--ink);
+}
+html.app-home.app-editor .app-editor-tabs button {
+  padding: 11px 0; clip-path: none; background: none !important; border: 0; border-bottom: 2px solid transparent; transform: none !important;
+  font: 600 13px/1 var(--body); letter-spacing: 0; text-transform: none; color: var(--dust);
+}
+html.app-home.app-editor .app-editor-tabs button[aria-selected="true"] { color: var(--bone); border-bottom-color: var(--bone); }
+/* The open section: no accordion heading, no frame */
+html.app-home.app-editor .card-editor-controls { padding: 12px 16px 24px; display: block; }
+html.app-home.app-editor .card-editor-controls > [data-editor-accordion] { margin: 0; border: 0; background: none; box-shadow: none; padding: 0; }
+html.app-home.app-editor .card-editor-controls > [data-editor-accordion]:not([open]) { display: none; }
+html.app-home.app-editor .card-editor-controls > [data-editor-accordion] > summary { display: none; }
+/* Adjusting a picked object (signature, symbol, text): above the section, framed */
+html.app-home.app-editor .editor-adjustment-dock { position: static; margin: 10px 16px 0; max-height: none; }
+
+/* No top tabs in the app: the bottom bar reaches every section (parts/app-home.js). The site's nav
+   row goes (Leagues opens its links as a sheet), and so do the Gallery's section tabs (under Me). */
+html.app-home #nav, html.app-home .pp-tabs[aria-label="Gallery sections"] { display: none !important; }
+html.app-home .top { row-gap: 0; }
+/* The sheet: slides up from the bottom over a dimmed page. */
+.app-sheet { position: fixed; inset: 0; z-index: 2147482000; }
+.app-sheet-back { position: absolute; inset: 0; background: rgba(0, 0, 0, .55); opacity: 0; transition: opacity .2s; }
+.app-sheet-panel {
+  position: absolute; left: 0; right: 0; bottom: 0; max-height: 78dvh; overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px 0 calc(14px + env(safe-area-inset-bottom)); border-radius: 18px 18px 0 0;
+  background: var(--stone); border-top: 1px solid var(--seam); box-shadow: 0 -12px 40px rgba(0, 0, 0, .5);
+  transform: translateY(100%); transition: transform .22s cubic-bezier(.2, .8, .2, 1);
+}
+.app-sheet.open .app-sheet-back { opacity: 1; }
+.app-sheet.open .app-sheet-panel { transform: none; }
+.app-sheet-grip { display: block; width: 40px; height: 4px; margin: 2px auto 10px; border-radius: 2px; background: var(--seam-2, #3a352d); }
+.app-sheet h2 { margin: 0 20px 8px; font: 700 22px/1.1 var(--display); letter-spacing: .01em; color: var(--bone); }
+.app-sheet ul { list-style: none; margin: 0; padding: 0; }
+.app-sheet-group { margin: 14px 20px 4px; font: 600 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dust); }
+.app-sheet a {
+  display: grid; gap: 2px; padding: 13px 20px; text-decoration: none; color: var(--bone);
+  font: 500 16px/1.2 var(--body); border-left: 3px solid transparent;
+}
+.app-sheet a small { font: 400 12px/1.3 var(--body); color: var(--dust); }
+.app-sheet a[aria-current="page"] { border-left-color: var(--jade); background: rgba(var(--jade-rgb), .08); }
+.app-sheet a:active { background: var(--hover); }
+.app-sheet h2::before, .app-sheet h2::after { content: none; display: none; }
+
+/* Page tabs as a dropdown (parts/app-home.js dressPageTabs): the open tab's name and a chevron, under
+   the page title; the tab row itself is hidden. */
+html.app-home .pp-tabs[data-app-dd] { display: none !important; }
+.app-tab-dd { display: none; }
+html.app-home .app-tab-dd {
+  display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 10px; padding: 8px 12px 8px 14px;
+  border-radius: 999px; clip-path: none; transform: none !important;
+  font: 600 14px/1 var(--body); letter-spacing: 0; text-transform: none;
+  color: var(--bone); background: var(--stone) !important; border: 1px solid var(--seam-2, #3a352d) !important;
+}
+html.app-home .app-tab-dd svg { width: 16px; height: 16px; color: var(--dust); }
+
+/* The Feed's surfaces in the app: a plain dark base (no streak or grain behind it), and each part on
+   its own panel running edge to edge: the stories band, the post box with the filters, and every post,
+   with a thin strip of the base between them. */
+html.app-home.app-feed { --feed-base: #070706; --feed-panel: #141210; --feed-line: #23201b; }
+html.app-home.app-feed body { background: var(--feed-base); }
+html.app-home.app-feed :is(.river, .grain) { display: none; }
+html.app-home.app-feed .top { background: var(--feed-panel); border-bottom: 1px solid var(--feed-line); }
+html.app-home.app-feed #app { padding-top: 0; }
+html.app-home.app-feed .app-stories {
+  margin: 0 -16px 8px; padding-top: 4px; background: var(--feed-panel); border-bottom: 1px solid var(--feed-line);
+}
+html.app-home.app-feed .story-ring i > * { border-color: var(--feed-panel); }
+html.app-home.app-feed .feed-side {
+  margin: 0 -16px 8px; padding: 14px 16px 12px; background: var(--feed-panel);
+  border-top: 1px solid var(--feed-line); border-bottom: 1px solid var(--feed-line);
+}
+html.app-home.app-feed .feed-side > :last-child { margin-bottom: 0; }
+html.app-home.app-feed .feed-side .feed-compose { margin: 0 0 12px; border: 1px solid var(--feed-line); border-radius: 14px; background: var(--feed-base); }
+html.app-home.app-feed .feed-side .feed-view { margin: 0; }
+html.app-home.app-feed .feed-list { gap: 8px; }
+html.app-home.app-feed .feed-post {
+  background: var(--feed-panel); padding-bottom: 8px;
+  border-top: 1px solid var(--feed-line); border-bottom: 1px solid var(--feed-line);
+}
+html.app-home.app-feed .feed-post > header::before { background: radial-gradient(circle, var(--feed-panel) 60%, transparent 61%), conic-gradient(from 200deg, var(--rarity), color-mix(in srgb, var(--rarity) 30%, var(--gold)), var(--rarity)); }
+/* Inside a post: games, polls and pulls sit on the base colour, rounded, so they read as content. */
+html.app-home.app-feed .feed-post :is(.feed-pulls > li, .feed-poll, .feed-game) { background: var(--feed-base); border-color: var(--feed-line); }
+html.app-home.app-feed .feed-more { padding: 16px 0 8px; }
+/* The Gallery's purple tints on fields, pills and small buttons, in the Feed's warm greys instead. */
+html.app-home.app-feed :is(.feed-side, .feed-post) :is(textarea, input[type="text"], input:not([type]), [contenteditable="true"]) {
+  background: var(--feed-base) !important; border-color: var(--feed-line) !important; color: var(--bone);
+}
+html.app-home.app-feed :is(.feed-view-scope, .feed-view-sort) { background: var(--feed-base); border-color: var(--feed-line); }
+html.app-home.app-feed :is(.feed-side, .feed-post) button:not(.link-btn, [data-react], .feed-reacts-more, [aria-checked="true"], .app-filter-btn, .primary, [data-zoom]) {
+  background-color: #1c1915; border-color: var(--feed-line);
+}
+html.app-home.app-feed .feed-post [data-react] { background-color: #1c1915; border-color: var(--feed-line); }
+html.app-home.app-feed .feed-post [data-react][aria-pressed="true"] { border-color: var(--jade); }
+html.app-home.app-feed .app-filter-btn { background: var(--feed-base); border-color: var(--feed-line); }
+html.app-home.app-feed .feed-post .feed-poll { background: none; }
+html.app-home.app-feed .feed-post .feed-poll-choice { background-color: var(--feed-base); border-color: var(--feed-line); }

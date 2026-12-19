@@ -1,0 +1,480 @@
+// The installed app's home (lib/app-mode.js turns it on): a bottom tab bar of icons, a stories row
+// at the top of the Feed, and a full-screen story viewer. Stories come from lib/app-stories.js:
+// the latest league night's series and best games, and new card designs from the Feed.
+// Styles: style.css "App home".
+import { esc, SOURCES, allLoad, gameLeague, playerHref, dur } from "../core.js";
+import { readableName, commonName } from "../lib/nicknames.js";
+import { heroImg } from "../lib/hero-meta.js";
+import { teamLogoHtml } from "../lib/team-logos.js";
+import { feedPosts } from "../lib/cosmetics.js";
+import { APP_TABS, tabOf, latestNight, seriesStories, performanceStories, cardStories, orderBySeen } from "../lib/app-stories.js";
+
+const ICONS = {
+  home: '<path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-4.5v-6h-5v6H5a1 1 0 0 1-1-1z"/>',
+  leagues: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7M10 17h4v3h-4z"/>',
+  stats: '<path d="M5 20V11M10 20V5M15 20v-7M20 20V8"/>',
+  create: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M12 8.5v7M8.5 12h7"/>',
+  me: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20a7 7 0 0 1 14 0"/>',
+};
+const icon = (id) => `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICONS[id]}</svg>`;
+
+const SEEN_KEY = "app-stories-seen";
+const seenSet = () => { try { return new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? "[]")); } catch { return new Set(); } };
+const markSeen = (id) => {
+  const s = [...seenSet().add(id)].slice(-300);
+  try { localStorage.setItem(SEEN_KEY, JSON.stringify(s)); } catch { /* no storage */ }
+};
+const ago = (t) => {
+  const m = Math.round((Date.now() - t) / 60000);
+  return m < 60 ? `${Math.max(m, 1)}m` : m < 1440 ? `${Math.round(m / 60)}h` : `${Math.round(m / 1440)}d`;
+};
+// The hero's full render (a cut-out, large), from the same CDN as its icon.
+const heroRender = (name) => heroImg(name)?.replace(/images\/dota_react\/heroes\/([^/]+)\.png$/, "videos/dota_react/heroes/renders/$1.png") ?? null;
+const initials = (name) => String(name ?? "?").split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+
+// ---------- Tab bar ----------
+
+// A sheet that slides up over the tab bar: a title and a list of links. Tapping outside, a link, or
+// swiping it down closes it.
+function openSheet({ title, items, here }) {
+  document.querySelector(".app-sheet")?.remove();
+  const sheet = document.createElement("div");
+  sheet.className = "app-sheet";
+  const cur = String(here() ?? "").replace(/\?.*$/, "").replace(/\/$/, "");
+  const row = (x) => x.heading ? `<li class="app-sheet-group">${esc(x.heading)}</li>`
+    : `<li><a href="${esc(x.href ?? "#/")}"${x.action ? ` data-sheet-action="${esc(x.action)}"` : ""}${x.current || (x.href && x.href.replace(/\/$/, "") === cur) ? ' aria-current="page"' : ""}><span>${esc(x.label)}</span>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</a></li>`;
+  sheet.innerHTML = `<div class="app-sheet-back"></div><section class="app-sheet-panel" role="dialog" aria-modal="true" aria-label="${esc(title)}">
+    <span class="app-sheet-grip" aria-hidden="true"></span><h2>${esc(title)}</h2><ul>${items.map(row).join("")}</ul></section>`;
+  document.body.append(sheet);
+  requestAnimationFrame(() => sheet.classList.add("open"));
+  const close = () => { sheet.classList.remove("open"); setTimeout(() => sheet.remove(), 220); removeEventListener("keydown", onKey); };
+  const onKey = (e) => { if (e.key === "Escape") close(); };
+  addEventListener("keydown", onKey);
+  sheet.querySelector(".app-sheet-back").onclick = close;
+  const panel = sheet.querySelector(".app-sheet-panel");
+  let y0 = null;
+  panel.addEventListener("touchstart", (e) => { y0 = panel.scrollTop <= 0 ? e.touches[0].clientY : null; }, { passive: true });
+  panel.addEventListener("touchend", (e) => { if (y0 != null && e.changedTouches[0].clientY - y0 > 70) close(); y0 = null; });
+  panel.addEventListener("click", (e) => {
+    const a = e.target.closest("a");
+    if (!a) return;
+    const action = a.dataset.sheetAction;
+    if (action) { e.preventDefault(); items.find((x) => x.action === action)?.run?.(); }
+    close();
+  });
+  return close;
+}
+
+// The league you're looking at and its sections, read off the site's own top nav (app.js), which the
+// app hides. Gallery isn't one: it's under Me.
+function leagueItems() {
+  const links = [...document.querySelectorAll("#nav > a, #nav > .nav-item > a")]
+    .filter((a) => a.dataset.nav !== "gallery").map((a) => ({ label: a.textContent.trim(), href: a.getAttribute("href") }));
+  return [...links, { heading: "Switch" }, { label: "All leagues and seasons", sub: "Divisions, minis and past seasons", href: "#/" }];
+}
+const leagueName = () => {
+  const brand = document.querySelector("#home-link");
+  const sub = brand?.querySelector("[class*=sub], small, span span")?.textContent.trim();
+  return sub || brand?.textContent.replace(/^\s*AD2L\s*/, "").trim() || "Leagues";
+};
+
+// Me: your player page, then the Gallery's sections (pages/gallery.js). Feed is Home, Customize is Create.
+async function meItems() {
+  const [{ myProfileHref, startSteamSignIn }, { GALLERY_TABS }] = await Promise.all([import("./me.js"), import("../lib/pagetabs.js")]);
+  const mine = await myProfileHref().catch(() => null);
+  const gallery = GALLERY_TABS.filter(([id]) => !["feed", "customize"].includes(id))
+    .map(([id, label, seg]) => ({ label: id === "gallery" ? "Card gallery" : label, href: `#/gallery${seg ? `/${seg}` : ""}` }));
+  return [
+    mine ? { label: "My profile", sub: "Your stats, cards and trophies", href: mine } : { label: "Sign in with Steam", sub: "For your profile, packs and posts", action: "signin", run: startSteamSignIn },
+    { heading: "Cards" }, ...gallery,
+  ];
+}
+
+function mountTabBar({ here, go }) {
+  const bar = document.createElement("nav");
+  bar.className = "app-tabs";
+  bar.setAttribute("aria-label", "App");
+  bar.innerHTML = APP_TABS.map(([id, label, href]) => `<a data-app-tab="${id}" href="${href ?? "#/"}" aria-label="${label}">${icon(id)}</a>`).join("");
+  document.body.append(bar);
+  let mine = null;
+  import("./me.js").then((m) => m.myProfileHref()).then((h) => { mine = h; sync(); }).catch(() => {});
+  bar.addEventListener("click", async (e) => {
+    const a = e.target.closest("[data-app-tab]");
+    if (!a) return;
+    const id = a.dataset.appTab;
+    // Leagues and Me open a sheet of their sections; the others go straight to their page.
+    if (id === "leagues") { e.preventDefault(); openSheet({ title: leagueName(), items: leagueItems(), here }); return; }
+    if (id === "me") { e.preventDefault(); openSheet({ title: "You", items: await meItems(), here }); return; }
+    // Tapping the tab you're on goes back to its top, like the apps it copies.
+    if (a.getAttribute("aria-current") === "page") { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+  });
+  const sync = () => {
+    const h = here(), on = mine && h.startsWith(mine) ? "me" : tabOf(h);
+    bar.querySelectorAll("[data-app-tab]").forEach((a) => { if (a.dataset.appTab === on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+    document.documentElement.classList.toggle("app-feed", /^#\/gallery\/feed/.test(h));
+    document.documentElement.classList.toggle("app-editor", /^#\/gallery\/customize/.test(h));
+    document.querySelector(".app-sheet")?.remove();
+  };
+  window.addEventListener("hashchange", sync);
+  window.addEventListener("popstate", sync); // Back to an address that differs by more than its hash
+  sync();
+}
+
+// ---------- Stories ----------
+
+let loaded = null;
+function loadStories() {
+  return loaded ??= (async () => {
+    const [games, feed, cards, strangers] = await Promise.all([allLoad().catch(() => []), feedPosts({ type: ["cards"], sort: "new" }).catch(() => ({ posts: [] })),
+      import("./card-data.js").then((m) => m.cardData()).catch(() => ({ teams: [] })), import("../lib/scout.js").then((m) => m.knownNames()).catch(() => new Map())]);
+    const roster = new Map((cards.teams ?? []).flatMap((t) => t.players.map((p) => [String(p.account_id), p.name])));
+    const night = latestNight(games);
+    const byId = new Map(games.map((g) => [g.id, g]));
+    const nicknames = feed.nicknames ?? {};
+    const nameOf = (a) => commonName(a) ?? readableName(nicknames[a]) ?? roster.get(String(a)) ?? strangers.get(String(a)) ?? `Player ${a}`;
+    return {
+      byId, nameOf,
+      stories: [...seriesStories(night), ...performanceStories(night), ...cardStories(feed.posts ?? [])],
+    };
+  })().catch((e) => { loaded = null; throw e; });
+}
+
+const ringOf = (s, nameOf) => {
+  if (s.kind === "series") {
+    const win = s.winner === "b" ? s.teamB : s.teamA;
+    const logo = teamLogoHtml(win, "story-ring-img");
+    return { pic: logo || `<span class="story-ring-txt">${esc(initials(win.name))}</span>`, label: `${Math.max(...s.score)}–${Math.min(...s.score)} ${win.name}` };
+  }
+  if (s.kind === "play") {
+    const src = heroImg(s.hero);
+    return { pic: src ? `<img class="story-ring-img" src="${esc(src)}" alt="" loading="lazy">` : `<span class="story-ring-txt">${esc(initials(s.hero))}</span>`, label: s.name };
+  }
+  return { pic: `<span class="story-ring-txt story-ring-card">${esc(initials(nameOf(s.account)))}</span>`, label: nameOf(s.account) };
+};
+
+async function mountStories(host) {
+  const row = document.createElement("section");
+  row.className = "app-stories";
+  row.setAttribute("aria-label", "Stories");
+  row.innerHTML = '<div class="app-stories-row">' + '<span class="story-ring story-ring-wait"><i></i><b></b></span>'.repeat(6) + "</div>";
+  host.before(row);
+  let data;
+  try { data = await loadStories(); } catch { row.remove(); return; }
+  if (!row.isConnected) return;
+  const draw = () => {
+    const seen = seenSet(), list = orderBySeen(data.stories, seen);
+    if (!list.length) { row.remove(); return; }
+    row.querySelector(".app-stories-row").innerHTML = list.map((s) => {
+      const { pic, label } = ringOf(s, data.nameOf);
+      return `<button type="button" class="story-ring story-${s.kind}${seen.has(s.id) ? " seen" : ""}" data-story="${esc(s.id)}"><i>${pic}</i><b>${esc(label)}</b></button>`;
+    }).join("");
+    row._list = list;
+  };
+  draw();
+  row.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-story]");
+    if (!b) return;
+    const list = row._list, start = list.findIndex((s) => s.id === b.dataset.story);
+    openViewer(list, start, data, draw);
+  });
+}
+
+// ---------- Viewer ----------
+
+const SLIDE_MS = 6000;
+
+const slidesOf = (s, data) => {
+  if (s.kind === "series") return s.games.map((id, i) => ({ type: "game", game: data.byId.get(id), n: i + 1, story: s })).filter((x) => x.game);
+  if (s.kind === "play") return [{ type: "play", story: s }];
+  return s.posts.map((p) => ({ type: "card", post: p, story: s }));
+};
+
+const gameHref = (g) => `${SOURCES[gameLeague.get(g.id)]?.root ?? "#/all"}/game/${g.id}`;
+
+function topLine(g, side) {
+  const lines = (g.players ?? []).filter((p) => p.team === side);
+  return lines.sort((a, b) => (b.kills + b.assists) / Math.max(b.deaths, 1) - (a.kills + a.assists) / Math.max(a.deaths, 1))[0] ?? null;
+}
+
+function gameSlide({ game: g, n, story }) {
+  const win = g.winner, star = topLine(g, win ?? "a"), bg = star ? heroRender(star.hero) : null;
+  const side = (s) => {
+    const name = s === "a" ? g.team_a : g.team_b, id = s === "a" ? g.team_a_id : g.team_b_id;
+    const heroes = (g.players ?? []).filter((p) => p.team === s).map((p) => heroImg(p.hero)).filter(Boolean);
+    return `<div class="sv-team${win === s ? " won" : ""}">${teamLogoHtml({ id, name }, "sv-logo") || `<span class="sv-logo sv-logo-txt">${esc(initials(name))}</span>`}
+      <strong>${esc(name)}</strong>${win === s ? "<small>Victory</small>" : ""}
+      <span class="sv-heroes">${heroes.map((src) => `<img src="${esc(src)}" alt="" loading="lazy">`).join("")}</span></div>`;
+  };
+  return {
+    bg, cut: true, href: gameHref(g), cta: "Open game",
+    html: `<div class="sv-game"><p class="sv-kicker">Game ${n} · ${dur(g.duration_sec ?? 0)}</p>${side("a")}<span class="sv-vs">vs</span>${side("b")}
+      ${star ? `<p class="sv-star"><img src="${esc(heroImg(star.hero) ?? "")}" alt=""><span><b>${esc(star.name)}</b> ${star.kills}/${star.deaths}/${star.assists} on ${esc(star.hero)}</span></p>` : ""}</div>`,
+  };
+}
+
+function playSlide({ story: s }) {
+  const league = gameLeague.get(s.game);
+  return {
+    bg: heroRender(s.hero), cut: true, href: s.account != null ? playerHref(SOURCES[league] ?? SOURCES.all, String(s.account)) : `${SOURCES[league]?.root ?? "#/all"}/game/${s.game}`,
+    cta: s.account != null ? "View player" : "Open game",
+    html: `<div class="sv-play">${s.badge ? `<p class="sv-badge">${esc(s.badge)}</p>` : ""}
+      <p class="sv-kda"><b>${s.kills}</b><i>/</i><b>${s.deaths}</b><i>/</i><b>${s.assists}</b></p>
+      <p class="sv-hero">${esc(s.hero)} · ${s.win ? "Win" : "Loss"}</p>
+      <dl class="sv-nums">${s.gpm != null ? `<div><dt>GPM</dt><dd>${s.gpm}</dd></div>` : ""}${s.damage != null ? `<div><dt>Damage</dt><dd>${(s.damage / 1000).toFixed(1)}k</dd></div>` : ""}</dl>
+      <a class="sv-game-link" href="${SOURCES[league]?.root ?? "#/all"}/game/${s.game}" data-sv-go>Open the game</a></div>`,
+  };
+}
+
+let cardKit = null;
+async function cardSlide({ post: p }, data) {
+  cardKit ??= Promise.all([import("./card-data.js"), import("../lib/store.js"), import("./player-card.js")]).then(async ([cd, st, pc]) => {
+    const [d, overrides] = await Promise.all([cd.cardData().catch(() => cd.NO_CARD_DATA), st.listCards().catch(() => new Map())]);
+    const roster = new Map(d.teams.flatMap((t) => t.players.map((pl) => [String(pl.account_id), { team: t.name, league: t.league }])));
+    return { pc, roster, renderer: pc.createPlayerCards([], { cards: overrides, data: d, teams: d.teams, tiers: d.tiers }) };
+  });
+  const { pc, roster, renderer } = await cardKit;
+  const r = roster.get(String(p.account));
+  const card = renderer.card({ account: Number(p.account), name: data.nameOf(p.account), team: r?.team ?? "AD2L" }, null, { own: true, equipmentOverride: p.design });
+  return {
+    bg: null, cta: "Open post", post: p.id, fit: pc.fitDesignCards,
+    html: `${pc.PAINT_FILTER}<div class="sv-card">${card}</div><p class="sv-note">New look for card ${p.slot + 1}</p>`,
+  };
+}
+
+function storyHead(s, data) {
+  const { pic } = ringOf(s, data.nameOf);
+  const title = s.kind === "series" ? `${s.teamA.name} ${s.score[0]}–${s.score[1]} ${s.teamB.name}`
+    : s.kind === "play" ? `${s.name}${s.team ? ` · ${s.team}` : ""}` : data.nameOf(s.account);
+  return `<span class="sv-pic">${pic}</span><span class="sv-title"><b>${esc(title)}</b><time>${ago(s.at)}</time></span>`;
+}
+
+function openViewer(list, start, data, onClose) {
+  const view = document.createElement("div");
+  view.className = "story-view";
+  view.setAttribute("role", "dialog");
+  view.setAttribute("aria-modal", "true");
+  view.setAttribute("aria-label", "Stories");
+  view.innerHTML = `<div class="sv-frame"><div class="sv-bg"></div><div class="sv-bars"></div><header class="sv-head"></header>
+    <button type="button" class="sv-close" aria-label="Close stories">${'<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>'}</button>
+    <div class="sv-body"></div><a class="sv-cta" href="#/" data-sv-go></a>
+    <button type="button" class="sv-tap sv-prev" aria-label="Previous"></button><button type="button" class="sv-tap sv-next" aria-label="Next"></button></div>`;
+  document.body.append(view);
+  document.documentElement.classList.add("story-open");
+  const $ = (sel) => view.querySelector(sel);
+  let si = start, slides = [], ki = 0, timer = null, t0 = 0, left = SLIDE_MS, paused = false, token = 0;
+
+  const close = () => {
+    clearTimeout(timer);
+    view.remove();
+    document.documentElement.classList.remove("story-open");
+    removeEventListener("keydown", onKey);
+    onClose?.();
+  };
+  const run = (ms) => {
+    clearTimeout(timer);
+    t0 = Date.now(); left = ms;
+    const bar = $(`.sv-bars i:nth-child(${ki + 1}) b`);
+    if (bar) { bar.style.transition = "none"; bar.style.width = `${100 - (ms / SLIDE_MS) * 100}%`; void bar.offsetWidth; bar.style.transition = `width ${ms}ms linear`; bar.style.width = "100%"; }
+    timer = setTimeout(next, ms);
+  };
+  const pause = () => {
+    if (paused) return;
+    paused = true; clearTimeout(timer); left -= Date.now() - t0;
+    const bar = $(`.sv-bars i:nth-child(${ki + 1}) b`);
+    if (bar) { bar.style.width = getComputedStyle(bar).width; bar.style.transition = "none"; }
+  };
+  const resume = () => { if (!paused) return; paused = false; run(Math.max(left, 300)); };
+
+  async function showSlide() {
+    const my = ++token;
+    $(".sv-bars").querySelectorAll("i").forEach((el, i) => { const b = el.firstElementChild; b.style.transition = "none"; b.style.width = i < ki ? "100%" : "0%"; });
+    const raw = slides[ki];
+    const slide = raw.type === "game" ? gameSlide(raw) : raw.type === "play" ? playSlide(raw) : await cardSlide(raw, data).catch(() => ({ html: '<p class="sv-note">This card could not load.</p>', cta: "Open post", post: raw.post.id }));
+    if (my !== token || !view.isConnected) return;
+    $(".sv-bg").style.backgroundImage = slide.bg ? `url("${slide.bg}")` : "";
+    $(".sv-bg").classList.toggle("on", !!slide.bg);
+    $(".sv-bg").classList.toggle("cut", !!slide.cut);
+    $(".sv-body").innerHTML = slide.html;
+    $(".sv-body").className = `sv-body sv-${raw.type}-slide`;
+    slide.fit?.($(".sv-body"));
+    const cta = $(".sv-cta");
+    cta.textContent = slide.cta;
+    cta.setAttribute("href", slide.href ?? "#/gallery/feed");
+    cta.dataset.post = slide.post ?? "";
+    paused = false;
+    run(SLIDE_MS);
+  }
+  function showStory() {
+    const s = list[si];
+    markSeen(s.id);
+    slides = slidesOf(s, data);
+    if (!slides.length) { si++; return si < list.length ? showStory() : close(); }
+    ki = 0;
+    $(".sv-head").innerHTML = storyHead(s, data);
+    $(".sv-bars").innerHTML = slides.map(() => "<i><b></b></i>").join("");
+    showSlide();
+  }
+  function next() {
+    if (ki < slides.length - 1) { ki++; showSlide(); return; }
+    if (si < list.length - 1) { si++; showStory(); return; }
+    close();
+  }
+  function prev() {
+    if (ki > 0) { ki--; showSlide(); return; }
+    if (si > 0) { si--; showStory(); return; }
+    showSlide();
+  }
+  const onKey = (e) => {
+    if (e.key === "Escape") close();
+    else if (e.key === "ArrowRight") next();
+    else if (e.key === "ArrowLeft") prev();
+  };
+  addEventListener("keydown", onKey);
+  $(".sv-close").addEventListener("click", close);
+  // A tap moves on; holding pauses, like the apps it copies. Swiping down closes.
+  let downAt = 0, y0 = null, held = false, holdTimer = null;
+  view.addEventListener("pointerdown", (e) => {
+    if (e.target.closest(".sv-close, [data-sv-go]")) return;
+    downAt = Date.now(); y0 = e.clientY; held = false;
+    holdTimer = setTimeout(() => { held = true; pause(); }, 220);
+  });
+  view.addEventListener("pointerup", (e) => {
+    clearTimeout(holdTimer);
+    if (y0 != null && e.clientY - y0 > 90) { close(); return; }
+    y0 = null;
+    if (held) { resume(); held = false; }
+  });
+  view.addEventListener("click", (e) => {
+    if (e.target.closest(".sv-tap")) {
+      if (Date.now() - downAt > 220) return; // that was a hold, not a tap
+      (e.target.closest(".sv-prev") ? prev : next)();
+      return;
+    }
+    const go = e.target.closest("[data-sv-go]");
+    if (!go) return;
+    const post = go.dataset.post;
+    close();
+    if (post) { e.preventDefault(); import("./collection.js").then((m) => m.goGallery("feed", post)); }
+  });
+  showStory();
+}
+
+// ---------- Page tabs as a dropdown ----------
+
+// A page's own tabs (core.js .pp-tabs: Table / Matches, Tier list / Stat leaders…) become one button
+// under the title naming the open tab; it opens a sheet of them, and a pick presses the real tab, so
+// the page works as it always has. The Gallery's are hidden outright (Me has them).
+function dressPageTabs(root, here) {
+  for (const bar of root.querySelectorAll('.pp-tabs:not([data-app-dd]):not([aria-label="Gallery sections"])')) {
+    bar.dataset.appDd = "";
+    const dd = document.createElement("button");
+    dd.type = "button"; dd.className = "app-tab-dd"; dd.setAttribute("aria-haspopup", "dialog");
+    const tabs = () => [...bar.querySelectorAll('[role="tab"]')].filter((b) => !b.hidden);
+    const label = () => {
+      const on = bar.querySelector('[role="tab"][aria-selected="true"]') ?? tabs()[0];
+      dd.innerHTML = `<span>${esc(on?.textContent.trim() ?? "")}</span><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>`;
+      dd.setAttribute("aria-label", `${bar.getAttribute("aria-label") ?? "Sections"}: ${on?.textContent.trim() ?? ""}. Change`);
+    };
+    dd.onclick = () => {
+      const list = tabs();
+      openSheet({
+        title: (bar.getAttribute("aria-label") || "Sections").replace(/\s+(sections|tabs)$/i, ""), here,
+        items: list.map((b, i) => ({ label: b.textContent.trim(), action: `tab-${i}`, current: b.getAttribute("aria-selected") === "true", run: () => { b.click(); label(); window.scrollTo({ top: 0 }); } })),
+      });
+    };
+    bar.before(dd);
+    label();
+    new MutationObserver(label).observe(bar, { subtree: true, attributes: true, attributeFilter: ["aria-selected"], childList: true, characterData: true });
+  }
+}
+
+// ---------- Card editor ----------
+
+// The Customize editor (parts/collection.js, parts/card-editor-ui.js) in the app: full screen, with a
+// top bar (close, design, Save), the card pinned under it, and one section at a time picked from a
+// row of tabs. The controls are the editor's own; this only arranges them. Styles: style.css "App editor".
+const EDITOR_TABS = [["artwork", "Art"], ["treatment", "Style"], ["text", "Text"], ["front-layout", "Front"], ["back-layout", "Back"]];
+function dressEditor(host, go) {
+  const head = host.querySelector(".editor-design-header:not([data-app-dressed])");
+  if (head) {
+    head.dataset.appDressed = "";
+    const close = document.createElement("button");
+    close.type = "button"; close.className = "app-editor-close"; close.setAttribute("aria-label", "Close the editor");
+    close.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+    close.onclick = () => { if (history.length > 1) history.back(); else go("#/gallery/feed"); };
+    head.prepend(close);
+    // Undo, Redo, Duplicate, Revert and Design options share one row under the bar, scrolling sideways.
+    const row = document.createElement("div");
+    row.className = "app-ed-row";
+    row.append(...head.querySelectorAll(".editor-actionbar > button:not([data-save])"), ...head.querySelectorAll(":scope > .editor-design-options, :scope > .editor-inline-name"));
+    head.append(row);
+    // The pinned card sits under the bar, however tall it wraps.
+    new ResizeObserver(() => document.documentElement.style.setProperty("--app-ed-top", `${head.offsetHeight}px`)).observe(head);
+  }
+  const controls = host.querySelector(".card-editor-controls:not([data-app-dressed])");
+  if (!controls) return;
+  controls.dataset.appDressed = "";
+  const sections = new Map([...controls.querySelectorAll(":scope > [data-editor-accordion]")].map((d) => [d.dataset.editorAccordion, d]));
+  const tabs = document.createElement("div");
+  tabs.className = "app-editor-tabs";
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Card editor sections");
+  tabs.innerHTML = EDITOR_TABS.filter(([k]) => sections.has(k)).map(([k, label]) => `<button type="button" role="tab" data-app-section="${k}">${label}</button>`).join("");
+  const sync = () => tabs.querySelectorAll("[data-app-section]").forEach((b) => b.setAttribute("aria-selected", String(!!sections.get(b.dataset.appSection)?.open)));
+  tabs.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-app-section]");
+    if (!b) return;
+    const d = sections.get(b.dataset.appSection);
+    d.open = true; // the sections share a name, so opening one closes the rest
+    sync();
+    controls.scrollIntoView({ block: "start", behavior: "smooth" });
+  });
+  sections.forEach((d) => d.addEventListener("toggle", sync));
+  // One section is always open; with none, the first one opens.
+  if (![...sections.values()].some((d) => d.open)) [...sections.values()][0].open = true;
+  host.querySelector("[data-card-editor]")?.append(tabs);
+  sync();
+}
+
+// ---------- Mount ----------
+
+// Starting at the league hub opens the Feed instead, once per launch.
+export function mountAppHome({ here, go }) {
+  document.documentElement.classList.add("app-home");
+  const h = here();
+  if (h === "" || h === "#" || h === "#/" || /^#\/ad2l\/?$/.test(h)) {
+    history.replaceState(history.state, "", `${location.pathname}${location.search}#/gallery/feed`);
+    dispatchEvent(new HashChangeEvent("hashchange"));
+  }
+  mountTabBar({ here, go });
+  // The Feed is drawn by pages/gallery.js; the stories row goes on top of it whenever it appears.
+  const app = document.getElementById("app");
+  // The Feed's posts get round initials for a picture, and its filters fold behind a Filter button.
+  const dress = (host) => {
+    host.querySelectorAll(".feed-post > header:not([data-av])").forEach((h) => { h.dataset.av = initials(h.querySelector("a")?.textContent); });
+    const view = host.querySelector(".feed-view:not([data-app-filter])");
+    if (view) {
+      view.dataset.appFilter = "";
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "app-filter-btn"; b.textContent = "Filter"; b.setAttribute("aria-expanded", "false");
+      b.onclick = () => b.setAttribute("aria-expanded", String(view.classList.toggle("open")));
+      view.querySelector(".feed-view-sort")?.after(b);
+    }
+  };
+  const check = () => {
+    const host = app.querySelector(".collection-host");
+    if (!host) return;
+    if (/^#\/gallery\/feed/.test(here()) && !app.querySelector(".app-stories")) mountStories(host);
+    if (host._appDressed) return;
+    host._appDressed = true;
+    const both = () => { dress(host); dressEditor(host, go); };
+    both();
+    new MutationObserver(both).observe(host, { childList: true, subtree: true });
+  };
+  new MutationObserver(check).observe(app, { childList: true });
+  const tabsLater = () => dressPageTabs(document, here);
+  new MutationObserver(tabsLater).observe(app, { childList: true, subtree: true });
+  tabsLater();
+  addEventListener("popstate", () => setTimeout(check));
+  check();
+}

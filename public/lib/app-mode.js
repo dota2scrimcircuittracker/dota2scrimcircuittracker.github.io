@@ -26,7 +26,9 @@ export const wantsInstallHint = ({ iosSafari, appMode, dismissed, visits }) =>
   iosSafari && !appMode && !dismissed && visits >= 2;
 
 // The home page: no Back button there.
-export const atHome = (route) => /^#?\/?(ad2l\/?)?$/.test(route ?? "");
+export const atHome = (route, home = null) => home ? String(route ?? "").replace(/\?.*$/, "").replace(/\/$/, "") === home : /^#?\/?(ad2l\/?)?$/.test(route ?? "");
+// The app's home page: the Feed, with stories on top (parts/app-home.js).
+const HOME = "#/gallery/feed";
 
 // Pull to reload: how far the finger has to travel, and the indicator's travel for a pull.
 export const PULL_READY = 120;
@@ -98,10 +100,10 @@ function mountBack({ here, go }) {
   btn.onclick = () => {
     const at = location.href;
     history.back();
-    setTimeout(() => { if (location.href === at) go("#/"); }, 350);
+    setTimeout(() => { if (location.href === at) go(HOME); }, 350);
   };
   brand.before(btn);
-  const sync = () => document.documentElement.classList.toggle("at-home", atHome(here()));
+  const sync = () => document.documentElement.classList.toggle("at-home", atHome(here()) || atHome(here(), HOME));
   window.addEventListener("hashchange", sync);
   window.addEventListener("popstate", sync);
   sync();
@@ -280,13 +282,16 @@ export async function initAppMode({ here, go }) {
   const env = { ua: navigator.userAgent, platform: navigator.platform, touchPoints: navigator.maxTouchPoints };
   if (isIos(env)) stopFocusZoom();
   // Installed: it was installed from the preview, so the app's parts go on at once.
-  if (isAppMode()) {
+  // ?app-mode=1 on localhost tries the installed app in a browser tab, until the tab closes.
+  if (isLocal() && /[?&]app-mode=1/.test(location.search)) sessionStorage.setItem("app-mode-test", "1");
+  if (isAppMode() || (isLocal() && sessionStorage.getItem("app-mode-test"))) {
     document.documentElement.classList.add("app-mode");
     addInstallTags();
     countLaunch();
     mountBack({ here, go });
     mountReloadSetting();
     mountPull();
+    import("../parts/app-home.js").then((m) => m.mountAppHome({ here, go })).catch((e) => console.warn("app home unavailable", e));
     return;
   }
   if (!isLocal() && !(await previewOk())) return;
