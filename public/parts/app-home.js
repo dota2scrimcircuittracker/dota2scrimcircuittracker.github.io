@@ -105,11 +105,22 @@ function mountTabBar({ here, go }) {
     // Leagues and Me open a sheet of their sections; the others go straight to their page.
     if (id === "leagues") { e.preventDefault(); openSheet({ title: leagueName(), items: leagueItems(), here }); return; }
     if (id === "me") { e.preventDefault(); openSheet({ title: "You", items: await meItems(), here }); return; }
-    // Tapping the tab you're on goes back to its top, like the apps it copies.
-    if (a.getAttribute("aria-current") === "page") { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    const root = a.getAttribute("href");
+    // Tapping the tab you're on steps back to its first page, then to that page's top, like the apps
+    // it copies. Another tab opens where you left it, scrolled where you were.
+    if (a.getAttribute("aria-current") === "page") {
+      e.preventDefault();
+      if (here().replace(/\?.*$/, "") !== root) go(root); else window.scrollTo({ top: 0, behavior: "smooth" });
+      return;
+    }
+    const back = lastIn[id] ?? root;
+    e.preventDefault();
+    restoreScroll(spots.get(back));
+    go(back);
   });
   const sync = () => {
     const h = here(), on = mine && h.startsWith(mine) ? "me" : tabOf(h);
+    if (on) lastIn[on] = h;
     bar.querySelectorAll("[data-app-tab]").forEach((a) => { if (a.dataset.appTab === on) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
     document.documentElement.classList.toggle("app-feed", /^#\/gallery\/feed/.test(h));
     document.documentElement.classList.toggle("app-editor", /^#\/gallery\/customize/.test(h));
@@ -117,7 +128,69 @@ function mountTabBar({ here, go }) {
   };
   window.addEventListener("hashchange", sync);
   window.addEventListener("popstate", sync); // Back to an address that differs by more than its hash
+  // Back and forward (navigate() pushes, so popstate is only those) land where you were too.
+  window.addEventListener("popstate", () => restoreScroll(spots.get(here())));
+  let raf = 0;
+  addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; spots.set(here(), scrollY); }); }, { passive: true });
   sync();
+  // Signed in, the Me tab is your Steam picture (the header's own copy of it is hidden in the app).
+  const meTab = bar.querySelector('[data-app-tab="me"]');
+  const avatar = () => {
+    const src = document.querySelector("#me .me-av img")?.getAttribute("src");
+    if (src && meTab.dataset.av !== src) { meTab.dataset.av = src; meTab.innerHTML = `<img class="app-tab-av" src="${esc(src)}" alt="" referrerpolicy="no-referrer">`; }
+  };
+  const me = document.getElementById("me");
+  if (me) new MutationObserver(avatar).observe(me, { childList: true, subtree: true });
+  avatar();
+}
+
+// ---------- Where you were ----------
+
+// The scroll position of every page you've been on this launch, and the last page in each tab.
+const spots = new Map();
+const lastIn = {};
+// Scroll back to y once the next page has drawn (app.js replaces #app's children) and is tall
+// enough: for two seconds after it draws, at most six after the move. A touch or wheel of your own
+// stops it.
+let drawn = 0;
+function restoreScroll(y) {
+  if (!(y > 0)) return;
+  const start = drawn, t0 = Date.now();
+  let seenAt = 0, settled = 0;
+  const stop = () => { clearInterval(timer); removeEventListener("touchstart", stop); removeEventListener("wheel", stop); };
+  const timer = setInterval(() => {
+    const now = Date.now();
+    if (now - t0 > 6000 || (seenAt && now - seenAt > 2000)) return stop();
+    if (drawn === start) return;
+    seenAt ||= now;
+    if (document.documentElement.scrollHeight - innerHeight < y - 2) return;
+    if (Math.abs(scrollY - y) > 2) { window.scrollTo(0, y); settled = 0; } else if (++settled > 4) stop();
+  }, 80);
+  addEventListener("touchstart", stop, { passive: true });
+  addEventListener("wheel", stop, { passive: true });
+}
+
+// Double-tapping a post's card (or picture) loves it, with a heart over the spot, like the apps it
+// copies. It presses the post's own react button, so it saves the same way, and never takes a love
+// back. One tap still does whatever it did.
+function wireDoubleTap(host) {
+  let last = 0, lastPost = null;
+  host.addEventListener("pointerup", (e) => {
+    const media = e.target.closest(".feed-post .feed-media-wrap");
+    if (!media || e.target.closest("button, a, input, select, textarea")) return;
+    const post = media.closest(".feed-post"), now = Date.now();
+    if (post !== lastPost || now - last > 320) { last = now; lastPost = post; return; }
+    last = 0; lastPost = null;
+    const love = [...post.querySelectorAll(".feed-react-main")].find((b) => !b.closest(".feed-comments"));
+    if (love && love.getAttribute("aria-pressed") !== "true") love.click();
+    const r = media.getBoundingClientRect(), heart = document.createElement("span");
+    heart.className = "app-heart-pop"; heart.setAttribute("aria-hidden", "true");
+    heart.style.left = `${e.clientX - r.left}px`; heart.style.top = `${e.clientY - r.top}px`;
+    heart.innerHTML = '<svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7.1 4.5c2 0 3.5 1.1 4.9 2.9 1.4-1.8 2.9-2.9 4.9-2.9 3.5 0 5.7 3.4 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>';
+    if (getComputedStyle(media).position === "static") media.style.position = "relative";
+    media.append(heart);
+    setTimeout(() => heart.remove(), 900);
+  });
 }
 
 // ---------- Stories ----------
@@ -332,21 +405,29 @@ function openViewer(list, start, data, onClose) {
   addEventListener("keydown", onKey);
   $(".sv-close").addEventListener("click", close);
   // A tap moves on; holding pauses, like the apps it copies. Swiping down closes.
-  let downAt = 0, y0 = null, held = false, holdTimer = null;
+  let downAt = 0, x0 = 0, y0 = null, held = false, holdTimer = null, swiped = 0;
   view.addEventListener("pointerdown", (e) => {
     if (e.target.closest(".sv-close, [data-sv-go]")) return;
-    downAt = Date.now(); y0 = e.clientY; held = false;
+    downAt = Date.now(); x0 = e.clientX; y0 = e.clientY; held = false;
     holdTimer = setTimeout(() => { held = true; pause(); }, 220);
   });
   view.addEventListener("pointerup", (e) => {
     clearTimeout(holdTimer);
     if (y0 != null && e.clientY - y0 > 90) { close(); return; }
+    // A sideways swipe moves a whole story: left to the next, right to the one before.
+    const dx = e.clientX - x0;
+    if (y0 != null && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(e.clientY - y0)) {
+      y0 = null; held = false; swiped = Date.now();
+      if (dx < 0) { if (si < list.length - 1) { si++; showStory(); } else close(); }
+      else if (si > 0) { si--; showStory(); } else showSlide();
+      return;
+    }
     y0 = null;
     if (held) { resume(); held = false; }
   });
   view.addEventListener("click", (e) => {
     if (e.target.closest(".sv-tap")) {
-      if (Date.now() - downAt > 220) return; // that was a hold, not a tap
+      if (Date.now() - downAt > 220 || Date.now() - swiped < 400) return; // a hold or a swipe, not a tap
       (e.target.closest(".sv-prev") ? prev : next)();
       return;
     }
@@ -484,11 +565,12 @@ export function mountAppHome({ here, go }) {
     if (/^#\/gallery\/feed/.test(here()) && !app.querySelector(".app-stories")) mountStories(host);
     if (host._appDressed) return;
     host._appDressed = true;
+    wireDoubleTap(host);
     const both = () => { dress(host); dressEditor(host, go); };
     both();
     new MutationObserver(both).observe(host, { childList: true, subtree: true });
   };
-  new MutationObserver(check).observe(app, { childList: true });
+  new MutationObserver(() => { drawn++; check(); }).observe(app, { childList: true });
   const tabsLater = () => dressPageTabs(document, here);
   new MutationObserver(tabsLater).observe(app, { childList: true, subtree: true });
   tabsLater();
