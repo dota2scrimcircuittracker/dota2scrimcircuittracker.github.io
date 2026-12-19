@@ -23,6 +23,15 @@
     border: 1px solid var(--accent);
   }
   .me-av { width: 34px; height: 34px; }
+  /* Installed app (lib/app-mode.js): Back leads the row, off the home page. */
+  html.app-mode:not(.at-home) .top {
+    grid-template-columns: auto minmax(0, 1fr) repeat(5, auto);
+    grid-template-areas: "back brand gift search me league cog" "nav nav nav nav nav nav nav";
+  }
+  html.app-mode:not(.at-home) .app-back { grid-area: back; width: 28px; height: 36px; margin: 0; }
+  /* Room for the league name: no diamond, slightly smaller words. */
+  html.app-mode:not(.at-home) .brand-mark { display: none; }
+  html.app-mode:not(.at-home) .top .brand-word { font-size: 17px; }
 
   /* ---------- type scale ----------
      Smaller, tighter type on phones so labels and numbers stop colliding. The uppercase mono
@@ -114,7 +123,7 @@
   .radar-card .radar-label { font-size: 11px; }
 
   /* The tour invite (and cup notice) sits over the page bottom: leave room to scroll past it. */
-  body:has(.tour-invite) { padding-bottom: 72px; }
+  body:has(.tour-invite) { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 
   /* Hero tier list: a band holds up to ~20 heroes, so the side letter (centred in an 800px
      band) was off screen. The letter becomes a tag on top and the heroes take the full width. */

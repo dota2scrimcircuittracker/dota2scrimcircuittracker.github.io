@@ -6961,3 +6961,56 @@ tr.mr-row-avoid td:first-child { box-shadow: inset 3px 0 0 var(--loss, #e05a5a);
 .sb-round { position: absolute; top: 0; width: 190px; display: flex; justify-content: space-between; align-items: baseline; }
 .sb-round b { font-family: var(--display); font-size: 16px; letter-spacing: .02em; }
 .sb-round small { font-size: 11px; color: var(--dim); }
+
+/* ---------- installed app (lib/app-mode.js, manifest.json) ----------
+   viewport-fit=cover (index.html) runs the page under the notch and the home bar, and in the
+   app opened from the iPhone home screen (html.app-mode) under a see-through status bar. These
+   keep the page's own content clear of them. On screens without them the insets are 0. */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body { padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+.tour-invite { bottom: calc(16px + env(safe-area-inset-bottom)); }
+.fb-banner { bottom: calc(14px + env(safe-area-inset-bottom)); }
+.vs-sound-ask { bottom: calc(16px + env(safe-area-inset-bottom)); }
+@media (max-width: 760px) { .tour-invite { bottom: calc(8px + env(safe-area-inset-bottom)); } }
+/* The status bar is solid (index.html), so its inset is 0. Should iPhone ever run the page under
+   it, the page starts below it and a dark backing keeps its white clock readable (light theme too). */
+html.app-mode { overscroll-behavior-y: none; }
+html.app-mode body { padding-top: env(safe-area-inset-top); }
+html.app-mode body::before {
+  content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top);
+  z-index: 2147483600; background: #0c0b0a; pointer-events: none;
+}
+@media (min-width: 761px) { html.app-mode .top { top: env(safe-area-inset-top); } }
+
+/* Back: the browser's Back button, which the installed app doesn't have. Not on the home page. */
+.app-back { display: none; }
+html.app-mode:not(.at-home) .app-back {
+  display: inline-flex; align-items: center; justify-content: center; flex: none;
+  width: 38px; height: 36px; margin-right: -8px; padding: 0; cursor: pointer; clip-path: none;
+  color: var(--bone); background: var(--stone); border: 1px solid var(--seam); border-radius: 2px;
+}
+/* Phones: mobile.css puts it first in the header row. */
+/* Reload, in the settings cog (installed app only). */
+.settings-row.app-reload { width: 100%; background: none; border: 0; clip-path: none; font: 400 14px/1.5 var(--body); letter-spacing: normal; text-transform: none; text-align: left; }
+.settings-row.app-reload svg { width: 16px; height: 16px; flex: none; color: var(--dust); }
+/* Pull down at the top of the page to reload: a round arrow drops in, and turns jade once letting go reloads. */
+.app-pull {
+  position: fixed; left: 50%; top: calc(env(safe-area-inset-top) - 44px); z-index: 2147483500;
+  display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%;
+  color: var(--dust); background: var(--stone-2); border: 1px solid var(--seam-2); box-shadow: 0 6px 18px rgba(0, 0, 0, .4);
+  transform: translate(-50%, var(--pull, 0px)) rotate(var(--turn, 0deg)); opacity: 0; pointer-events: none;
+  transition: opacity .15s;
+}
+.app-pull.on { opacity: 1; transition: none; }
+.app-pull.ready { color: var(--jade, #5fd39b); border-color: currentColor; }
+.app-pull.spin { animation: app-pull-spin .7s linear infinite; }
+@keyframes app-pull-spin { to { transform: translate(-50%, var(--pull, 0px)) rotate(360deg); } }
+.app-pull svg { width: 20px; height: 20px; }
+
+/* Phones and tablets: no grey flash on tap; a tap dims what it presses instead. */
+@media (pointer: coarse) {
+  :is(a, button, summary, label, [role="button"], [data-href]) { -webkit-tap-highlight-color: transparent; }
+  :is(a, button, summary, [role="button"], [data-href]):active { opacity: .7; }
+}
+/* The add-to-home-screen card (iPhone Safari): its step stands out. */
+.app-hint .app-step { font: inherit; font-weight: 700; color: var(--bone); text-transform: none; letter-spacing: 0; }

@@ -4,7 +4,8 @@
   <meta charset="utf-8">
   <!-- Pages live at /warrior/players/ etc. too: resolve style.css, data/ and img/ from the root. -->
   <base href="/">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- viewport-fit=cover: the page runs under the notch and home bar (style.css "installed app"). -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>AD2L Stat Tracker</title>
   <meta name="description" content="Dota 2 AD2L stats: standings, weekly recaps, players, heroes and predictions.">
   <meta name="theme-color" content="#0c0b0a">
@@ -21,6 +22,8 @@
   <meta name="twitter:card" content="summary_large_image">
   <link rel="canonical" href="https://dota2scrimcircuittracker.github.io/">
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <!-- Installable app: the manifest and iPhone tags are added by lib/app-mode.js (private preview
+       link for now). No service worker: pages and data always load from the network. -->
   <!-- Third-party modules (Firebase, Tesseract, modern-screenshot) load only if their bytes match
        these hashes. After changing a CDN URL or version: node scripts/gen/cdn-integrity.js -->
   <script type="importmap">

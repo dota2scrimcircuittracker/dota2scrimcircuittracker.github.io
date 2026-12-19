@@ -1,0 +1,210 @@
+// The site opened from the home screen (manifest.json, display: standalone) has no browser bar:
+// no Back, no reload, no address. html.app-mode then adds what's missing: a Back button in the
+// header, pull down at the top to reload, and Reload in the settings cog. Notch, status bar and
+// home bar spacing: style.css "installed app".
+// In iPhone Safari (not installed) a one-time card shows how to add the site to the home screen,
+// since Safari never offers it by itself.
+
+// Opened from the home screen: iPhone's own flag, or the manifest's display mode elsewhere.
+export const isAppMode = (w = globalThis) =>
+  w.navigator?.standalone === true || !!w.matchMedia?.("(display-mode: standalone)").matches;
+
+// iPhone, iPod or iPad. An iPad asking for desktop sites calls itself a Mac with a touch screen.
+export const isIos = ({ ua = "", platform = "", touchPoints = 0 } = {}) =>
+  /iPhone|iPad|iPod/.test(ua) || (platform === "MacIntel" && touchPoints > 1);
+
+// Safari itself: other iPhone browsers and apps' built-in browsers (Discord, Google) name
+// themselves, or leave out "Safari/". Their menus differ, so the card's steps would be wrong.
+export const isIosSafari = (env = {}) =>
+  isIos(env) && /Safari\//.test(env.ua ?? "") && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|DuckDuckGo|YaBrowser/.test(env.ua ?? "");
+
+// The add-to-home-screen card: iPhone Safari, not installed, never dismissed, and from the
+// visitor's second visit (one-off visitors from a shared link don't get it).
+export const wantsInstallHint = ({ iosSafari, appMode, dismissed, visits }) =>
+  iosSafari && !appMode && !dismissed && visits >= 2;
+
+// The home page: no Back button there.
+export const atHome = (route) => /^#?\/?(ad2l\/?)?$/.test(route ?? "");
+
+// Pull to reload: how far the finger has to travel, and the indicator's travel for a pull.
+export const PULL_READY = 120;
+export const pullOffset = (dy) => Math.max(0, Math.min(dy * 0.5, 80));
+
+const HINT_KEY = "app-hint-done", VISITS_KEY = "app-hint-visits";
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* not remembered */ } },
+};
+
+// A visit is a browser tab: counted once per tab, kept across visits.
+function countHintVisit() {
+  let n = Number(store.get(VISITS_KEY)) || 0;
+  try {
+    if (!sessionStorage.getItem(VISITS_KEY)) { sessionStorage.setItem(VISITS_KEY, "1"); store.set(VISITS_KEY, String(++n)); }
+  } catch { /* storage blocked: no count, no card */ }
+  return n;
+}
+
+const BACK_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5 8 12l7 7"/></svg>`;
+const RELOAD_ICON = `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/></svg>`;
+
+// Back: the previous page in this app. With nothing before it (the app was opened on this page),
+// back does nothing in an installed app, so go home instead.
+function mountBack({ here, go }) {
+  const top = document.querySelector("header.top"), brand = top?.querySelector(".brand");
+  if (!brand) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "app-back";
+  btn.setAttribute("aria-label", "Back");
+  btn.title = "Back";
+  btn.innerHTML = BACK_ICON;
+  btn.onclick = () => {
+    const at = location.href;
+    history.back();
+    setTimeout(() => { if (location.href === at) go("#/"); }, 350);
+  };
+  brand.before(btn);
+  const sync = () => document.documentElement.classList.toggle("at-home", atHome(here()));
+  window.addEventListener("hashchange", sync);
+  window.addEventListener("popstate", sync);
+  sync();
+}
+
+// Reload in the settings cog, for when a pull isn't handy.
+function mountReloadSetting() {
+  const pop = document.getElementById("settings-pop");
+  if (!pop) return;
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "settings-row app-reload";
+  btn.innerHTML = `${RELOAD_ICON} Reload`;
+  btn.onclick = () => location.reload();
+  pop.querySelector(".menu-label")?.after(btn);
+}
+
+// Is something under the finger scrolled down, or meant for dragging? Then a pull is that, not a reload.
+function busyTarget(el) {
+  if (el.closest?.("dialog, input, textarea, select, canvas, [draggable='true'], .cards-reorderable, .side-panel, .fb-catch, .vs-root, [data-no-pull]")) return true;
+  for (let n = el; n && n !== document.body; n = n.parentElement) if (n.scrollTop > 0) return true;
+  return !!document.querySelector("dialog[open]");
+}
+
+// Pull down at the top of the page to reload, as in an app.
+function mountPull() {
+  const ind = document.createElement("div");
+  ind.className = "app-pull";
+  ind.setAttribute("aria-hidden", "true");
+  ind.innerHTML = RELOAD_ICON;
+  document.body.append(ind);
+  let x0 = 0, y0 = null, ready = false;
+  const reset = () => { y0 = null; ready = false; ind.classList.remove("on", "ready"); ind.style.removeProperty("--pull"); ind.style.removeProperty("--turn"); };
+  addEventListener("touchstart", (e) => {
+    reset();
+    if (scrollY > 0 || e.touches.length !== 1 || busyTarget(e.target)) return;
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+  }, { passive: true });
+  addEventListener("touchmove", (e) => {
+    if (y0 == null) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    // Sideways (a table or card strip), upward, or the page has moved: not a pull.
+    if (dy <= 0 || Math.abs(dx) > dy) return reset();
+    if (scrollY > 0) return;
+    ready = dy >= PULL_READY;
+    ind.classList.add("on");
+    ind.classList.toggle("ready", ready);
+    ind.style.setProperty("--pull", `${pullOffset(dy)}px`);
+    ind.style.setProperty("--turn", `${Math.min(dy / PULL_READY, 1) * 270}deg`);
+  }, { passive: true });
+  const end = () => {
+    if (!ready) return reset();
+    ind.classList.add("spin");
+    location.reload();
+  };
+  addEventListener("touchend", end, { passive: true });
+  addEventListener("touchcancel", reset, { passive: true });
+}
+
+// The add-to-home-screen card, once, after the first page and clear of the site's other notices.
+function mountInstallHint() {
+  let card = null;
+  const done = () => { store.set(HINT_KEY, "1"); card?.remove(); card = null; };
+  const show = () => {
+    if (card || store.get(HINT_KEY)) return;
+    card = document.createElement("div");
+    card.className = "tour-invite cup-notice app-hint";
+    card.setAttribute("role", "dialog");
+    card.setAttribute("aria-label", "Add to Home Screen");
+    card.innerHTML = `<b>Get the app</b>
+      <span>In Safari's Share menu, tap <b class="app-step">Add to Home Screen</b>. AD2L Stats then opens from your home screen, full screen like an app.</span>
+      <div class="tour-btns"><button type="button" class="tour-btn tour-primary">Got it</button></div>`;
+    card.querySelector("button").onclick = done;
+    document.body.append(card);
+  };
+  const wait = Date.now() + 20000;
+  const tick = () => {
+    if (store.get(HINT_KEY)) return;
+    const busy = document.querySelector(".tour-invite, .notice-stack > *") || document.body.matches(".touring, .tour-pick");
+    if (busy || Date.now() < wait) return void setTimeout(tick, 3000);
+    show();
+  };
+  setTimeout(tick, 3000);
+}
+
+// iPhone zooms the page into a text field whose text is under 16px, and stays zoomed. A viewport
+// cap stops that; iPhone still lets people pinch to zoom (Android wouldn't, so iPhone only).
+function stopFocusZoom() {
+  const vp = document.querySelector('meta[name="viewport"]');
+  if (vp && !/maximum-scale/.test(vp.content)) vp.content += ", maximum-scale=1";
+}
+
+// Private preview (Fav, 2026-12-18: testing the install on a phone before it's public): the site
+// is installable only with ?app-preview=<key> anywhere in the address, or on the dev server.
+// The key is remembered on this browser, so the installed app (which opens at /) keeps it. Only
+// the key's SHA-256 is here. Not security: it only keeps the install off for everyone else.
+const PREVIEW_HASH = "b4fa23bfdc7d96751510e91b9da323754137b52a4914e597d695f90838e3d23b";
+const PREVIEW_STORE = "app-preview";
+const isLocal = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+export const previewKeyIn = (href) => { const m = /[?&]app-preview=([^&#]+)/.exec(href ?? ""); return m ? decodeURIComponent(m[1]) : null; };
+async function previewOk() {
+  try {
+    const fromLink = previewKeyIn(location.href);
+    if (fromLink) store.set(PREVIEW_STORE, fromLink);
+    const key = store.get(PREVIEW_STORE);
+    if (!key || !crypto?.subtle) return false;
+    const hex = [...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(key)))].map((b) => b.toString(16).padStart(2, "0")).join("");
+    if (hex === PREVIEW_HASH) return true;
+    localStorage.removeItem(PREVIEW_STORE);
+  } catch { /* storage or crypto blocked */ }
+  return false;
+}
+
+// The manifest and iPhone's home-screen tags: what makes the site installable.
+function addInstallTags() {
+  if (document.querySelector('link[rel="manifest"]')) return;
+  const tag = (name, attrs) => { const el = document.createElement(name); Object.assign(el, attrs); document.head.append(el); };
+  tag("link", { rel: "manifest", href: "manifest.json" });
+  tag("link", { rel: "apple-touch-icon", href: "img/app/apple-touch-icon.png" });
+  tag("meta", { name: "apple-mobile-web-app-title", content: "AD2L Stats" });
+  // A solid black status bar, so the page (and its sticky bars) start below it.
+  tag("meta", { name: "apple-mobile-web-app-status-bar-style", content: "black" });
+}
+
+// here() is the current "#/..." route; go(href) navigates in-app.
+export async function initAppMode({ here, go }) {
+  const env = { ua: navigator.userAgent, platform: navigator.platform, touchPoints: navigator.maxTouchPoints };
+  if (isIos(env)) stopFocusZoom();
+  // Installed: it was installed from the preview, so the app's parts go on at once.
+  if (isAppMode()) {
+    document.documentElement.classList.add("app-mode");
+    addInstallTags();
+    mountBack({ here, go });
+    mountReloadSetting();
+    mountPull();
+    return;
+  }
+  if (!isLocal() && !(await previewOk())) return;
+  addInstallTags();
+  const visits = countHintVisit();
+  if (wantsInstallHint({ iosSafari: isIosSafari(env), appMode: false, dismissed: !!store.get(HINT_KEY), visits })) mountInstallHint();
+}

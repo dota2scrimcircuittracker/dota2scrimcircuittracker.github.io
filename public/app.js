@@ -17,6 +17,7 @@ import { startCardMotion } from "./lib/card-motion.js";
 import { perfWanted, setPerfMode, followPerfMode, liftPerf, watchLag } from "./lib/perf-mode.js";
 import { reloadIfStale } from "./lib/stale-build.js";
 import { watchFit } from "./lib/fit-page.js";
+import { initAppMode } from "./lib/app-mode.js";
 
 // Upload (and editing an upload) and Predictions load on first visit.
 // Stream card (parts/stream-card.js): hide the site from the first frame; the card opens once the profile loads.
@@ -965,6 +966,9 @@ if (steamToken) {
   history.replaceState(history.state, "", location.pathname + location.search + (back.startsWith("#/") ? back : ""));
   import("./lib/store.js").then((s) => s.steamSignIn(steamToken)).then(() => { mountMe(); mountGift(); route(); hubToMyLeague(); }).catch((e) => console.warn("Steam sign-in failed", e));
 }
+// Opened from the home screen: Back, pull to reload, notch spacing. In iPhone Safari: how to
+// add it to the home screen (lib/app-mode.js).
+initAppMode({ here, go: (h) => { history.pushState(null, "", addressOf(h)); window.dispatchEvent(new HashChangeEvent("hashchange")); } }).catch((e) => console.warn("app mode unavailable", e));
 route();
 if (!steamToken) hubToMyLeague();
 mountMe();
