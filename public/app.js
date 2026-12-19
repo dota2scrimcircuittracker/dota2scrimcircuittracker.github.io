@@ -11,7 +11,7 @@ import { HERO_META } from "./lib/hero-meta.js";
 import { esc, DIVISIONS, SOURCES, TM_KEY, timeSel, gameWeeker, seriesWeek, shortDate, divLite, allMatches, addressOf, routedAt, setRoutedAt, navigate, goToSection, showTab, app, tabInUrl, here, bySlug, timeSrc, allLoad, gameLeague, setTitle, myTeam, setMyTeam, myTeamOptions, teamFromOption, pageHead } from "./core.js";
 import { weekOfFn } from "./parts/lanes.js";
 import { tabList, PLAYERS_PAGE_TABS, HEROES_PAGE_TABS, PREDICT_TABS, DRAFTER_MODES, GALLERY_TABS } from "./lib/pagetabs.js";
-import { mountMe, myLeagueHome } from "./parts/me.js";
+import { mountMe } from "./parts/me.js";
 import { watchPlusSlots } from "./lib/hero-levels.js";
 import { startCardMotion } from "./lib/card-motion.js";
 import { perfWanted, setPerfMode, followPerfMode, liftPerf, watchLag } from "./lib/perf-mode.js";
@@ -949,28 +949,16 @@ window.addEventListener("popstate", onNav);
 wireInfo();
 // Steam sign-in (fantasy) comes back as #fantasy-token=…: take it out of the address before the
 // router reads the hash as a page, then sign in with it (lib/store.js steamSignIn).
-// Arriving on the hub signed in opens the league whose roster has you instead (only while that
-// division is still playing: parts/me.js myLeagueHome), unless you've
-// moved on while it looked. The Home link still opens the hub: this runs on arrival only.
-async function hubToMyLeague() {
-  if (!/^#\/(ad2l\/?)?$/.test(here())) return;
-  const at = location.href;
-  const home = await myLeagueHome().catch(() => null);
-  if (!home || location.href !== at) return;
-  history.replaceState(null, "", addressOf(home));
-  route();
-}
 const steamToken = /^#fantasy-token=([\w-]+\.[\w-]+\.[\w-]+)$/.exec(location.hash)?.[1];
 if (steamToken) {
   let back = ""; try { back = sessionStorage.getItem("steam-back") ?? ""; sessionStorage.removeItem("steam-back"); } catch { /* storage blocked */ }
   history.replaceState(history.state, "", location.pathname + location.search + (back.startsWith("#/") ? back : ""));
-  import("./lib/store.js").then((s) => s.steamSignIn(steamToken)).then(() => { mountMe(); mountGift(); route(); hubToMyLeague(); }).catch((e) => console.warn("Steam sign-in failed", e));
+  import("./lib/store.js").then((s) => s.steamSignIn(steamToken)).then(() => { mountMe(); mountGift(); route(); }).catch((e) => console.warn("Steam sign-in failed", e));
 }
 // Opened from the home screen: Back, pull to reload, notch spacing. In iPhone Safari: how to
 // add it to the home screen (lib/app-mode.js).
 initAppMode({ here, go: (h) => { history.pushState(null, "", addressOf(h)); window.dispatchEvent(new HashChangeEvent("hashchange")); } }).catch((e) => console.warn("app mode unavailable", e));
 route();
-if (!steamToken) hubToMyLeague();
 mountMe();
 mountGift();
 countVisit();

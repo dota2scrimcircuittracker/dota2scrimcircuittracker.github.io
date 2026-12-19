@@ -72,18 +72,6 @@ export async function myProfileHref() {
   const account = await steamAccount().catch(() => null);
   return account == null ? null : myPage(account);
 }
-// The league home of the division whose roster has you (My team's division searched first), or
-// null when signed out or on no live roster. app.js opens it in place of the hub on arrival.
-// Only a division still playing counts: once its grand final has a winner (lib/wrapped.js
-// seasonOver, the same test that opens its Wrapped), the hub stays put.
-export async function myLeagueHome() {
-  const account = await steamAccount().catch(() => null);
-  if (account == null) return null;
-  const { seasonOver } = await import("../lib/wrapped.js");
-  const live = (k, d) => !seasonOver(d, { split: !!DIVISIONS[k].views });
-  const r = await myRoster(account, myTeam()?.div ?? null, live);
-  return r ? `${SOURCES[r.div].root}/` : null;
-}
 // My team follows your roster unless you've picked one (or None) by hand under the cog. The
 // division searched first is the one My team already points at, so a player on two rosters
 // keeps the one it had.
