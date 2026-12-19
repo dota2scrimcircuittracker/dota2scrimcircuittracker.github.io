@@ -2,11 +2,14 @@
 // at the top of the Feed, and a full-screen story viewer. Stories come from lib/app-stories.js:
 // the latest league night's series and best games, and new card designs from the Feed.
 // Styles: style.css "App home".
-import { esc, SOURCES, allLoad, gameLeague, playerHref, dur } from "../core.js";
+import { esc, SOURCES, allLoad, gameLeague, playerHref, dur, myTeam, divData } from "../core.js";
+import { matchDay, whenLabel } from "../lib/app-matchday.js";
 import { readableName, commonName } from "../lib/nicknames.js";
 import { heroImg } from "../lib/hero-meta.js";
 import { teamLogoHtml } from "../lib/team-logos.js";
-import { feedPosts } from "../lib/cosmetics.js";
+import { feedPosts, collectionState, collectionAction } from "../lib/cosmetics.js";
+import { unreadNotices } from "../lib/feed.js";
+import { title as noticeTitle } from "./feed-notice.js";
 import { APP_TABS, tabOf, latestNight, seriesStories, performanceStories, cardStories, orderBySeen } from "../lib/app-stories.js";
 
 const ICONS = {
@@ -42,7 +45,7 @@ function openSheet({ title, items, here }) {
   sheet.className = "app-sheet";
   const cur = String(here() ?? "").replace(/\?.*$/, "").replace(/\/$/, "");
   const row = (x) => x.heading ? `<li class="app-sheet-group">${esc(x.heading)}</li>`
-    : `<li><a href="${esc(x.href ?? "#/")}"${x.action ? ` data-sheet-action="${esc(x.action)}"` : ""}${x.current || (x.href && x.href.replace(/\/$/, "") === cur) ? ' aria-current="page"' : ""}><span>${esc(x.label)}</span>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</a></li>`;
+    : `<li${x.unread ? ' class="app-sheet-unread"' : ""}><a href="${esc(x.href ?? "#/")}"${x.action ? ` data-sheet-action="${esc(x.action)}"` : ""}${x.current || (x.href && x.href.replace(/\/$/, "") === cur) ? ' aria-current="page"' : ""}><span>${esc(x.label)}</span>${x.sub ? `<small>${esc(x.sub)}</small>` : ""}</a></li>`;
   sheet.innerHTML = `<div class="app-sheet-back"></div><section class="app-sheet-panel" role="dialog" aria-modal="true" aria-label="${esc(title)}">
     <span class="app-sheet-grip" aria-hidden="true"></span><h2>${esc(title)}</h2><ul>${items.map(row).join("")}</ul></section>`;
   document.body.append(sheet);
@@ -173,6 +176,136 @@ function restoreScroll(y) {
 // Double-tapping a post's card (or picture) loves it, with a heart over the spot, like the apps it
 // copies. It presses the post's own react button, so it saves the same way, and never takes a love
 // back. One tap still does whatever it did.
+// ---------- Notifications ----------
+// A heart in the header counts your unread notices: comments on your posts, replies, mentions, Fav's
+// updates and Arcana Cup news (lib/feed.js notices, the same ones as the notice cards, parts/feed-notice.js).
+// It opens them all, newest first, and marks them seen.
+const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 7.9 3.6 4.5 7.1 4.5c2 0 3.5 1.1 4.9 2.9 1.4-1.8 2.9-2.9 4.9-2.9 3.5 0 5.7 3.4 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>';
+const agoShort = (at) => {
+  const m = Math.max(0, Math.round((Date.now() - at) / 6e4));
+  return m < 60 ? `${m || 1}m` : m < 1440 ? `${Math.round(m / 60)}h` : m < 10080 ? `${Math.round(m / 1440)}d` : new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+};
+function mountAlerts() {
+  const tools = document.querySelector(".top .top-tools");
+  if (!tools || tools.querySelector(".app-alerts-btn")) return;
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "app-alerts-btn";
+  btn.innerHTML = `${HEART}<span class="app-alerts-n" hidden></span>`;
+  const badge = btn.querySelector(".app-alerts-n");
+  const settings = tools.querySelector(".settings");
+  settings ? settings.before(btn) : tools.append(btn);
+  let state = collectionState();
+  const paint = () => {
+    const n = unreadNotices(state).length;
+    badge.hidden = !n; badge.textContent = n > 9 ? "9+" : String(n);
+    btn.setAttribute("aria-label", n ? `Notifications, ${n} new` : "Notifications");
+  };
+  addEventListener("collection-change", (e) => { state = e.detail.state; paint(); });
+  paint();
+  btn.onclick = async () => {
+    if (!state) state = (await collectionAction("session").catch(() => null))?.state ?? collectionState();
+    if (!state) {
+      openSheet({ title: "Notifications", here: () => location.hash, items: [{ label: "Sign in to get notifications", sub: "Comments on your posts, replies and mentions show here. Sign in with Steam under Me." }] });
+      return;
+    }
+    const seen = state.noticesSeenAt ?? 0, list = [...(state.notices ?? [])].reverse();
+    const open = async (n) => { const { goGallery } = await import("./collection.js"); n.kind === "cup" ? goGallery("cup") : goGallery("feed", n.post); };
+    openSheet({
+      title: "Notifications", here: () => location.hash,
+      items: list.length ? list.map((n, i) => ({ label: noticeTitle(n), sub: [n.text, agoShort(n.at)].filter(Boolean).join(" · "), unread: n.at > seen, action: `alert-${i}`, run: () => open(n) }))
+        : [{ label: "Nothing yet", sub: "Comments on your posts, replies and mentions show here." }],
+    });
+    if (list.some((n) => n.at > seen)) {
+      state = { ...state, noticesSeenAt: Date.now() }; paint(); // the Worker's answer repaints it too
+      collectionAction("notices-seen").catch(() => {});
+    }
+  };
+}
+
+// ---------- Match day ----------
+// Your team's next series this week, or its result for a day after, pinned over the Feed's posts
+// (lib/app-matchday.js). Your team is the one under the settings cog, set from your Steam sign-in.
+async function mountMatchDay(host) {
+  host._appMatchDay = true;
+  const draw = async () => {
+    if (!host.isConnected) { removeEventListener("myteam", draw); return; }
+    host.parentElement?.querySelector(":scope > .app-matchday")?.remove();
+    const t = myTeam();
+    if (!t) return;
+    const d = await divData(t.div).catch(() => null);
+    const m = d && matchDay(t.id, d);
+    if (!m || !host.isConnected) return;
+    const root = SOURCES[t.div]?.root ?? "#/all";
+    const side = (x) => `<span class="amd-team">${teamLogoHtml(x, "amd-logo") || `<span class="amd-logo amd-init">${esc(initials(x.name))}</span>`}<span>${esc(x.name)}</span></span>`;
+    const card = document.createElement("a");
+    card.className = `app-matchday${m.kind === "result" ? ` amd-${m.result}` : ""}${m.live ? " amd-live" : ""}`;
+    if (m.kind === "next") {
+      card.href = `${root}/predict`;
+      card.innerHTML = `<span class="amd-kicker">${m.time - Date.now() / 1000 < 18 * 3600 ? "Match day" : "Next match"} · ${esc(whenLabel(m.time))}</span>
+        <span class="amd-row">${side(m.us)}<span class="amd-vs">vs</span>${side(m.them)}</span><span class="amd-cta">${m.live ? "Follow along" : "Call it"} ›</span>`;
+    } else {
+      card.href = root;
+      card.innerHTML = `<span class="amd-kicker">${m.result === "w" ? "Win" : m.result === "l" ? "Loss" : "Draw"} · final</span>
+        <span class="amd-row">${side(m.us)}<span class="amd-score">${m.score[0]}–${m.score[1]}</span>${side(m.them)}</span><span class="amd-cta">Standings ›</span>`;
+    }
+    host.parentElement?.querySelector(":scope > .app-matchday")?.remove();
+    host.before(card); // under the stories row, which also sits just before the Feed
+  };
+  addEventListener("myteam", draw);
+  await draw();
+}
+
+// ---------- Profile grid ----------
+// A profile's Feed opens as a 3-across grid of its card looks and photos; the list icon shows the
+// full posts. Tapping a tile opens the list at that post. The last pick is remembered.
+const GRID_KEY = "app-profile-view";
+const GRID_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><rect x="3" y="3" width="5" height="5" rx="1"/><rect x="9.5" y="3" width="5" height="5" rx="1"/><rect x="16" y="3" width="5" height="5" rx="1"/><rect x="3" y="9.5" width="5" height="5" rx="1"/><rect x="9.5" y="9.5" width="5" height="5" rx="1"/><rect x="16" y="9.5" width="5" height="5" rx="1"/><rect x="3" y="16" width="5" height="5" rx="1"/><rect x="9.5" y="16" width="5" height="5" rx="1"/><rect x="16" y="16" width="5" height="5" rx="1"/></svg>';
+const LIST_ICON = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="4" y="3.5" width="16" height="10" rx="1.5"/><path d="M4 17.5h16M4 21h10"/></svg>';
+// A card keeps its own size, so each tile shrinks its card to fit (transform leaves offsetWidth alone).
+function fitTiles(box) {
+  if (!box.isConnected) return;
+  box.querySelectorAll(".feed-pulls:not([data-n])").forEach((u) => { u.dataset.n = u.children.length > 1 ? `+${u.children.length - 1}` : ""; });
+  if (!box.classList.contains("app-grid")) return;
+  box.querySelectorAll(".feed-list > .feed-post :is(.feed-card, .feed-pulls > li:first-child > .collection-swatch)").forEach((m) => {
+    const tile = m.closest(".feed-post"), w = m.offsetWidth, h = m.offsetHeight;
+    if (!w || !h || !tile.clientWidth) return;
+    const s = Math.min(tile.clientWidth / w, tile.clientHeight / h) * (m.matches(".feed-card") ? 0.94 : 0.7);
+    m.style.transform = `translate(${(tile.clientWidth - w * s) / 2}px, ${(tile.clientHeight - h * s) / 2}px) scale(${s})`;
+  });
+}
+function dressProfileFeed(box) {
+  fitTiles(box);
+  const list = box.querySelector(".feed-list");
+  if (!list || box.querySelector(".app-grid-bar")) return;
+  const bar = document.createElement("div");
+  bar.className = "app-grid-bar"; bar.setAttribute("role", "radiogroup"); bar.setAttribute("aria-label", "Show posts as");
+  bar.innerHTML = `<button type="button" role="radio" data-app-view="grid" aria-label="Grid">${GRID_ICON}</button><button type="button" role="radio" data-app-view="list" aria-label="Full posts">${LIST_ICON}</button>`;
+  const set = (grid, keep = true) => {
+    box.classList.toggle("app-grid", grid);
+    if (grid) requestAnimationFrame(() => fitTiles(box));
+    else box.querySelectorAll(".feed-list :is(.feed-card, .collection-swatch)").forEach((m) => { m.style.transform = ""; });
+    bar.querySelectorAll("button").forEach((b) => b.setAttribute("aria-checked", String((b.dataset.appView === "grid") === grid)));
+    if (keep) try { localStorage.setItem(GRID_KEY, grid ? "grid" : "list"); } catch {}
+  };
+  bar.onclick = (e) => { const b = e.target.closest("[data-app-view]"); if (b) set(b.dataset.appView === "grid"); };
+  list.before(bar);
+  let saved = null;
+  try { saved = localStorage.getItem(GRID_KEY); } catch {}
+  set(saved !== "list", false);
+  box._appSetView = set;
+  if (box._appGridWired) return;
+  box._appGridWired = true;
+  addEventListener("resize", () => fitTiles(box));
+  // In the grid a tap opens that post in the list, before the card's own click handlers see it.
+  box.addEventListener("click", (e) => {
+    if (!box.classList.contains("app-grid")) return;
+    const post = e.target.closest(".feed-list > .feed-post");
+    if (!post) return;
+    e.preventDefault(); e.stopPropagation();
+    box._appSetView(false, false);
+    requestAnimationFrame(() => post.scrollIntoView({ block: "start" }));
+  }, true);
+}
 function wireDoubleTap(host) {
   let last = 0, lastPost = null;
   host.addEventListener("pointerup", (e) => {
@@ -528,6 +661,7 @@ export function mountAppHome({ here, go }) {
     dispatchEvent(new HashChangeEvent("hashchange"));
   }
   mountTabBar({ here, go });
+  mountAlerts();
   // The Feed is drawn by pages/gallery.js; the stories row goes on top of it whenever it appears.
   const app = document.getElementById("app");
   // The Feed's posts get round initials for a picture, and its filters fold behind a Filter button.
@@ -560,9 +694,18 @@ export function mountAppHome({ here, go }) {
     }
   };
   const check = () => {
+    const profile = app.querySelector(".profile-feed");
+    if (profile && !profile._appDressed) {
+      profile._appDressed = true;
+      wireDoubleTap(profile);
+      const mine = () => { dress(profile); dressProfileFeed(profile); };
+      mine();
+      new MutationObserver(mine).observe(profile, { childList: true, subtree: true });
+    }
     const host = app.querySelector(".collection-host");
     if (!host) return;
     if (/^#\/gallery\/feed/.test(here()) && !app.querySelector(".app-stories")) mountStories(host);
+    if (/^#\/gallery\/feed/.test(here()) && !host._appMatchDay) mountMatchDay(host);
     if (host._appDressed) return;
     host._appDressed = true;
     wireDoubleTap(host);

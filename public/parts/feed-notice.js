@@ -16,7 +16,8 @@ const SHOWN_MAX = 4; // older ones fold into "N more"
 const hidden = new Set();
 let shown = '';
 const hoursLeft = (at) => { const h = Math.round((at - Date.now()) / 36e5); return h >= 1 ? `${h} hour${h === 1 ? '' : 's'} left` : 'closing soon'; };
-const title = (n) => {
+// Also the app's Notifications sheet (parts/app-home.js mountAlerts).
+export const title = (n) => {
   if (n.opens) return `Arcana Cup · ${timeLeft(Date.now(), { votingAt: n.closesAt })}`;
   if (n.kind === 'cup') return `Arcana Cup${n.closesAt > Date.now() ? ` · ${hoursLeft(n.closesAt)}` : ''}`;
   const from = n.fromName ?? steamName(Number(n.from)) ?? 'Someone';
