@@ -48,6 +48,17 @@ function wireTierModal() {
 }
 window.addEventListener("hashchange", () => document.documentElement.classList.remove("modal-open"));
 
+// A dropdown in the header. wireMenus closes an open one on a click elsewhere or Escape.
+const menu = (cls, label, body) => `<details class="pp-menu ${cls}"><summary>${label}</summary><div class="pp-menu-box">${body}</div></details>`;
+function wireMenus(app) {
+  const row = app.querySelector(".pp-menus");
+  if (!row) return;
+  const close = (except) => row.querySelectorAll("details[open]").forEach((d) => { if (d !== except) d.open = false; });
+  const outside = (e) => { if (!row.isConnected) return document.removeEventListener("click", outside); close(e.target.closest?.(".pp-menu")); };
+  document.addEventListener("click", outside);
+  row.addEventListener("keydown", (e) => { const d = e.key === "Escape" && row.querySelector("details[open]"); if (d) { d.open = false; d.querySelector("summary").focus(); } });
+}
+
 export async function renderPlayer(src, key) {
   app.innerHTML = loading(src.kicker, "Player");
   let matches;
@@ -92,8 +103,8 @@ export async function renderPlayer(src, key) {
     teamName ? `${teamLink(src, teamName, roster?.team.id ?? null)}${!roster && home?.standin ? " · stand-in" : ""}` : "",
     roster?.captain ? "Captain" : "",
     rank ? esc(rank) : "",
-    src.ad2l ? profileLinks(key, roster?.playon_id) : "",
   ].filter(Boolean).join(" · ");
+  const links = src.ad2l ? profileLinks(key, roster?.playon_id, "") : "";
 
   const cards = [
     ["Record", `${s.wins}–${s.games - s.wins}`, `${pct(s.win_rate)} win rate · ${s.games} game${s.games === 1 ? "" : "s"}`],
@@ -159,40 +170,39 @@ export async function renderPlayer(src, key) {
       ["wrapped", src.ad2l && /^\d+$/.test(key) ? `<div class="profile-wrapped-box"></div>` : ""],
   ]));
 
-  // Which games count: All leagues (default) or this league only, shown when they've played
-  // elsewhere. All leagues names the leagues and what a mini game counts for in the tier.
-  const scopeBar = other?.leagues.length ? (() => {
+  // Which games count, in a dropdown: All leagues (default) or this league only, then every league
+  // they've played in, newest first, each opening their page there, with what its games count for
+  // in the tier. Shown when they've played elsewhere.
+  const scopeMenu = other?.leagues.length ? (() => {
     const tab = new URLSearchParams(location.search).get("tab");
     const q = (leagues) => [tab ? `tab=${tab}` : "", leagues ? `leagues=${leagues}` : ""].filter(Boolean).join("&");
-    const btn = (on, leagues, label) => `<button type="button" class="seg${on ? " on" : ""}" data-scope-href="${esc(here() + (q(leagues) ? `?${q(leagues)}` : ""))}"${on ? ' aria-pressed="true"' : ' aria-pressed="false"'}>${label}</button>`;
-    const parts = other.leagues.map((l) => `${esc(l.name)} (${l.matches.length}${l.past ? `, each counts ${l.weight.toFixed(2)} in the tier` : ""})`);
-    return `<div class="pp-scope">
-      <div class="row segs" role="group" aria-label="Which games count">${btn(combined, null, "All leagues")}${btn(!combined, "this", `${esc(src.division)} only`)}</div>
-      <small class="pp-scope-note">${combined ? `With their games in ${parts.join(", ")}. The tier list ranks ${esc(src.division)} games only.` : `Their ${esc(src.division)} games only, as on the tier list.`}</small>
-    </div>`;
-  })() : "";
-
-  // Every league they've played in, newest first, each opening their page there; this one is marked.
-  const leaguesLine = other?.leagues.length ? (() => {
+    const pick = (on, leagues, label, sub) => `<button type="button" class="pm-pick" data-scope-href="${esc(here() + (q(leagues) ? `?${q(leagues)}` : ""))}" aria-pressed="${on}"><b>${label}</b><small>${sub}</small></button>`;
     const last = (ms) => Math.max(0, ...ms.map((m) => +(m.createdAt ?? 0)));
-    const here = { name: src.division, n: home?.games ?? 0, at: last(matches.filter((m) => m.players?.some(byPlayer(key)))) };
-    const all = [...(here.n ? [here] : []), ...other.leagues.map((l) => ({ name: l.name, league: l.league, n: l.matches.length, at: last(l.matches) }))].sort((a, b) => b.at - a.at);
-    return `<p class="pp-leagues"><span class="pl-k">Leagues</span> ${all.map((l) => { const t = `${l.n} game${l.n === 1 ? "" : "s"}`;
-      return l.league ? `<a href="${playerHref(SOURCES[l.league], key)}" title="${t}">${esc(l.name)}</a>` : `<b title="${t}">${esc(l.name)}</b>`; }).join('<span class="pl-sep" aria-hidden="true">·</span>')}</p>`;
+    const home_ = { name: src.division, n: home?.games ?? 0, at: last(matches.filter((m) => m.players?.some(byPlayer(key)))) };
+    const all = [...(home_.n ? [home_] : []), ...other.leagues.map((l) => ({ name: l.name, league: l.league, n: l.matches.length, weight: l.past ? l.weight : null, at: last(l.matches) }))].sort((a, b) => b.at - a.at);
+    const row = (l) => { const t = `<span>${esc(l.name)}</span><small>${l.n} game${l.n === 1 ? "" : "s"}${l.weight != null ? ` · ×${l.weight.toFixed(2)}` : ""}</small>`;
+      return `<li>${l.league ? `<a href="${playerHref(SOURCES[l.league], key)}">${t}</a>` : `<div aria-current="page">${t}</div>`}</li>`; };
+    return menu("pp-scope", combined ? "All leagues" : `${esc(src.division)} only`, `
+      <div role="group" aria-label="Which games count">${pick(combined, null, "All leagues", "Every game below")}${pick(!combined, "this", `${esc(src.division)} only`, "As on the tier list")}</div>
+      <h4>Their leagues</h4><ul>${all.map(row).join("")}</ul>
+      <p>× is how much each older game counts in the all-leagues tier. The tier list ranks ${esc(src.division)} games only.</p>`);
   })() : "";
+  const linksMenu = links ? menu("pp-links", "Profiles", links) : "";
 
-  // One compact header: back link and league on one line, then name, tier, team line and the
-  // tabs on a single row (the tabs wrap under it on narrow screens).
+  // The header: who they are on the left (name, tier, followers; team line; free agent status),
+  // two dropdowns on the right (which games count, their pages elsewhere), then the trophy case and
+  // the tabs on their own rows. On narrow screens the dropdowns drop under the left.
   app.innerHTML = `
     <header class="page-head pp-head reveal">
       <div class="kicker" style="--i:0">${crumbs(src, ["Players", `${src.root}/players`], s.name)}</div>
-      <div class="pp-row" style="--i:1">
+      <div class="pp-row pp-player" style="--i:1">
+        <div class="pp-id">
         <h1><span class="h1-name">${esc(s.name)}</span>${tierOf ? `<button type="button" class="tier-badge t-${tierOf.tier}" id="tier-open" aria-haspopup="dialog"
           aria-label="${tierOf.tier} tier, rating ${tierOf.rating}. Open the breakdown" title="${tierOf.tier} tier · ${tierOf.rating} rating · click for the breakdown">
           <span class="tb-letter">${tierOf.tier}</span><span class="tb-pop" aria-hidden="true">↗</span></button>` : ""}</h1>
         ${sub ? `<p class="pp-sub">${sub}</p>` : ""}
-        ${leaguesLine}
-        ${scopeBar}
+        </div>
+        ${scopeMenu || linksMenu ? `<div class="pp-menus">${scopeMenu}${linksMenu}</div>` : ""}
         ${tabs.bar}
       </div>
     </header>
@@ -207,6 +217,7 @@ export async function renderPlayer(src, key) {
       <div class="tm-body">${tierBreakdown(gsrc, tierOf)}</div>
     </dialog>` : ""}`;
   wirePlayerTabs();
+  wireMenus(app);
   app.querySelectorAll("[data-scope-href]").forEach((b) => (b.onclick = () => navigate(b.dataset.scopeHref)));
   const inGameName=h.games[0]?.p.inGameName??roster?.inGameName??s.name;
   if(/^\d+$/.test(key)) mountProfileCollection(app,{account:Number(key),name:inGameName,matches,team:roster?.team?.name??s.team,tier:tierOf}).catch(()=>{});

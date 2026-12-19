@@ -55,7 +55,7 @@ export async function mountFreeAgentStatus(host, key, api = live) {
     const p = document.createElement("p");
     p.className = `pp-fa fa-s-${listing.status}`;
     p.innerHTML = `<a href="${BOARD()}">${esc(st?.label ?? "")}</a> <span>${listing.status === "stack" ? "needs " : ""}${[...listing.positions].sort().map((n) => `Pos ${n}`).join(", ")} · updated ${agoDays(listing.updatedAt)}</span>`;
-    (head.querySelector(".pp-leagues") ?? head.querySelector(".pp-sub") ?? head.querySelector("h1")).after(p);
+    (head.querySelector(".pp-sub") ?? head.querySelector("h1")).after(p);
   }
   if (!kind) return;
 

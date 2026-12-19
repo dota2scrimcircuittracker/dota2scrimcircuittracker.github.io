@@ -104,7 +104,7 @@ let stopAutoText=null;
 // its links: each bare bit gets a span first.
 function headTextPieces(head) {
   head.querySelectorAll('.pp-sub').forEach(p=>[...p.childNodes].forEach(n=>{if(n.nodeType===3&&n.textContent.trim()){const s=document.createElement('span');n.replaceWith(s);s.append(n);}}));
-  return head.querySelectorAll('.kicker li, .h1-name, .pp-sub > *, .pp-tabs button');
+  return head.querySelectorAll('.kicker li, .h1-name, .pp-sub > *, .pp-follows > span, .pp-fa > *, .pp-tabs button');
 }
 function watchAutoText(head,bg) {
   const layer=bg.place==='head'?head.querySelector(':scope > .pbg-layer'):head.parentElement.querySelector(':scope > .pbg-layer'),img=layer?.querySelector('.ft-art img');

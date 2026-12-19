@@ -2974,12 +2974,12 @@ button.ga-go:hover:not(:disabled) { background: var(--accent); color: var(--on-a
 .pbg-layer.pbg-fixed { position: fixed; z-index: -1; bottom: auto; height: 100vh; height: 100lvh; transform: translateZ(0); }
 /* The head's text in the colour picked in the background editor (--pbg-text), with a shadow so it
    reads over the art. Unpicked tabs stay a step fainter than the picked one. */
-.pp-head.pbg-text :is(.kicker, .kicker a, .crumbs li::before, .crumbs [aria-current], .h1-name, .h1-name *, .pp-sub, .pp-sub *, .pp-follows, .pp-follows *, .pp-tabs button) { color: var(--pbg-text); text-shadow: 0 1px 2px rgb(0 0 0 / .7), 0 0 10px rgb(0 0 0 / .45); }
+.pp-head.pbg-text :is(.kicker, .kicker a, .crumbs li::before, .crumbs [aria-current], .h1-name, .h1-name *, .pp-sub, .pp-sub *, .pp-follows, .pp-follows *, .pp-fa, .pp-fa *, .pp-tabs button) { color: var(--pbg-text); text-shadow: 0 1px 2px rgb(0 0 0 / .7), 0 0 10px rgb(0 0 0 / .45); }
 .pp-head.pbg-text .pp-tabs button:not([aria-selected="true"]) { opacity: .72; }
 .pp-head.pbg-text .pp-tabs button:hover { opacity: 1; }
 /* Auto text: the site's colours with a shadow, and dark ink on the pieces over bright art
    (.pbg-ink-dark, marked by parts/profile-background.js). */
-.pp-head.pbg-auto :is(.kicker li, .h1-name, .pp-sub, .pp-tabs button) { text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
+.pp-head.pbg-auto :is(.kicker li, .h1-name, .pp-sub, .pp-follows, .pp-fa, .pp-tabs button) { text-shadow: 0 1px 2px rgb(0 0 0 / .6); }
 .pp-head.pbg-auto .pbg-ink-dark, .pp-head.pbg-auto .pbg-ink-dark * { color: #17141b; text-shadow: 0 0 6px rgb(255 255 255 / .45); }
 .pp-head.pbg-auto .kicker li.pbg-ink-dark::before { color: #17141b; }
 .pbg-layer.pbg-fixed::after { background: linear-gradient(rgba(var(--ink-rgb), calc(var(--pbg-dim) * .8)), rgba(var(--ink-rgb), var(--pbg-dim)) 40%, rgba(var(--ink-rgb), min(1, calc(var(--pbg-dim) + .15)))); }
@@ -3000,15 +3000,46 @@ button.ga-go:hover:not(:disabled) { background: var(--accent); color: var(--on-a
 .pp-hero-img { width: 128px; aspect-ratio: 16 / 9; object-fit: cover; margin-bottom: 14px; border: 1px solid var(--seam-2); box-shadow: 0 18px 40px -18px #000; }
 @media (max-width: 760px) { .pp-hero-img { width: 96px; } }
 .pp-row .pp-sub { margin: 0 0 16px; color: var(--dust); max-width: none; }
-/* Player profile: All leagues / this league only (pages/player.js scopeBar). */
-/* Every league the player has games in (pages/player.js). */
-.pp-row .pp-leagues { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: -6px 0 14px; font-size: 13px; }
-.pp-leagues .pl-k { font: 600 11px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dust); }
-.pp-leagues b { color: var(--bone); font-weight: 600; }
-.pp-leagues .pl-sep { color: var(--dust); }
-.pp-row .pp-scope { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: -6px 0 16px; }
-.pp-row .pp-scope .segs { margin: 0; }
-.pp-row .pp-scope-note { color: var(--dust); font-size: 12px; max-width: 70ch; }
+/* Player profile head (pages/player.js): who they are on the left, two dropdowns on the
+   right, the trophy case and tabs on full rows under both. */
+.pp-row.pp-player { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 0 48px; }
+.pp-player > :is(.trophy-case, .pp-tabs) { grid-column: 1 / -1; }
+.pp-row.pp-player > .pp-tabs { margin-left: -18px; }
+.pp-id { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 24px; padding-bottom: 14px; }
+.pp-id > * { margin: 0; }
+.pp-row .pp-id > :is(h1, .pp-sub, .pp-follows, .pp-fa) { margin: 0; max-width: none; }
+.pp-row .pp-id > :is(.pp-sub, .pp-fa) { flex: 0 0 100%; }
+.pp-id .pp-sub .team-link { vertical-align: middle; }
+/* The header's dropdowns: which games count, and their pages on other sites. */
+.pp-menus { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 0 14px; }
+.pp-menu { position: relative; }
+.pp-menu summary { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: var(--stone-2); border: 1px solid var(--seam-2); color: var(--bone); font: 600 12px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; cursor: pointer; list-style: none; }
+.pp-menu summary::-webkit-details-marker { display: none; }
+.pp-menu summary::after { content: ""; width: 6px; height: 6px; border: solid currentColor; border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); }
+.pp-menu[open] summary::after { transform: translateY(1px) rotate(225deg); }
+.pp-menu summary:hover, .pp-menu[open] summary { border-color: var(--accent); }
+.pp-menu-box { position: absolute; z-index: 5; top: calc(100% + 6px); right: 0; min-width: 100%; max-height: 70vh; overflow-y: auto; padding: 8px; background: var(--stone); border: 1px solid var(--seam-2); box-shadow: 0 18px 40px -12px #000; font-size: 14px; }
+.pp-scope .pp-menu-box { width: 320px; }
+.pp-menu-box :is(a, .pm-pick, li > div) { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; box-sizing: border-box; width: 100%; padding: 9px 10px; color: var(--bone); text-decoration: none; white-space: nowrap; }
+.pp-menu-box .pm-pick { background: none; border: 0; border-left: 3px solid transparent; clip-path: none; font: inherit; letter-spacing: 0; text-transform: none; text-align: left; cursor: pointer; }
+.pp-menu-box .pm-pick[aria-pressed="true"] { border-left-color: var(--accent); background: rgba(var(--accent-rgb, 232, 182, 76), .12); }
+.pp-menu-box :is(a, .pm-pick):hover { background: var(--stone-2); }
+.pp-menu-box [aria-current] { font-weight: 700; }
+.pp-menu-box small { color: var(--dust); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
+.pp-menu-box h4 { margin: 10px 0 2px; padding: 10px 10px 0; border-top: 1px solid var(--seam); font: 600 11px/1.3 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--dust); }
+.pp-menu-box ul { margin: 0; padding: 0; list-style: none; }
+.pp-menu-box p { margin: 6px 0 0; padding: 8px 10px 4px; border-top: 1px solid var(--seam); max-width: none; font-size: 12px; color: var(--dust); }
+/* An open one lies over the page below; the background's own layer does the clipping. */
+.pp-head:has(.pp-menu[open]) { position: relative; z-index: 20; }
+.pp-head.has-bg:has(.pp-menus) { overflow: visible; }
+.pp-head.has-bg:has(.pp-menus) > .pbg-layer { border-radius: inherit; }
+@media (max-width: 760px) {
+  .pp-row.pp-player { grid-template-columns: minmax(0, 1fr); }
+  .pp-menu-box { right: auto; left: 0; }
+  .pp-menus { padding-top: 0; }
+  .pp-scope .pp-menu-box { width: min(320px, calc(100vw - 32px)); }
+}
+@media (max-width: 760px) { .pp-row.pp-player > .pp-tabs { margin-left: -11px; } }
 .pp-row .pp-follows { display: flex; gap: 14px; margin: 0 0 16px; color: var(--dust); font-size: 14px; }
 .pp-row .pp-follows strong { color: var(--bone); font-variant-numeric: tabular-nums; }
 .pp-row .pp-tabs { margin-left: auto; }
@@ -6736,8 +6767,8 @@ dialog.mr-dialog[open] { animation: mr-in .18s ease-out; }
 .pp-table thead th { color: var(--muted, #999); font-weight: 600; font-size: .68rem; }
 .pp-table tbody th { text-align: left; }
 .pp-table button { all: unset; box-sizing: border-box; cursor: pointer; }
-.pp-head { padding: 3px 4px; border-radius: 3px; }
-.pp-head:hover, .pp-head.on { outline: 1px solid var(--accent, #7fb2ff); }
+:where(.pp-table) .pp-head { padding: 3px 4px; border-radius: 3px; }
+:where(.pp-table) .pp-head:hover, :where(.pp-table) .pp-head.on { outline: 1px solid var(--accent, #7fb2ff); }
 .pp-cell { display: block; width: 100%; min-width: 2rem; padding: 6px 0; text-align: center; border-radius: 3px;
   background: color-mix(in srgb, var(--accent, #7fb2ff) calc(var(--heat, 0) * 55%), transparent); }
 .pp-cell:disabled { cursor: default; color: var(--muted, #666); background: none; }
@@ -7401,3 +7432,6 @@ html.app-home .card-rating-votes button small { margin: 0; }
    drops its league button, which the Leagues tab replaces, so the league's name has room. */
 html.app-home .app-tabs { margin: 0; width: auto; }
 html.app-home .top .switcher { display: none; }
+
+/* App: the back button replaces a page's breadcrumb trail. */
+html.app-home .kicker:has(> nav.crumbs:only-child) { display: none; }
