@@ -32,7 +32,7 @@ export function renderPrivacy() {
     <p>Tokens are paid for through <a href="https://stripe.com/privacy" target="_blank" rel="noopener">Stripe</a>. Your card details go to Stripe and never reach this site. The site keeps your Steam account ID, your token balance, the Stripe payment ID and what you spent tokens on, so it can credit you and handle a refund. Stripe keeps its own payment records as the law requires.</p>
 
     <h2>Visit counts</h2>
-    <p>Page views are counted with <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>: which page was opened, with no cookies and nothing that identifies you.</p>
+    <p>Page views are counted with <a href="https://www.goatcounter.com/" target="_blank" rel="noopener">GoatCounter</a>: which page was opened, with no cookies and nothing that identifies you. If you add the site to your home screen as an app, installs, app opens and taps on Download app are counted the same way.</p>
 
     <h2>Getting something removed</h2>
     <p>Want your name, a prediction, an upload, a cast or a feedback ticket taken down? Ask Fav on the

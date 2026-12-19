@@ -5,6 +5,7 @@ import { app, esc, pageHead, setTitle } from "../core.js";
 import { steamAccount, steamIdToken, steamLoginUrl } from "../lib/store.js";
 import { isAdmin } from "../lib/pack-gifts.js";
 import { hoursOf, byHourOfDay } from "../lib/visits.js";
+import { appRows } from "../lib/app-mode.js";
 
 const WORKER = "https://steam-auth.ad2lstats.workers.dev/stats";
 const RANGES = [["24h", "24 hours", 1], ["7d", "7 days", 7], ["30d", "30 days", 30], ["90d", "90 days", 90]];
@@ -38,6 +39,25 @@ function hourGrid(stats) {
   const rows = stats.map((s) => `<tr><th>${esc(s.day)}</th>${s.hourly.map(cell).join("")}<td class="sum">${fmt(s.hourly.reduce((a, b) => a + b, 0))}</td></tr>`).join("");
   const foot = `<tr class="sum"><th>All days</th>${prof.map((n) => `<td>${n || ""}</td>`).join("")}<td>${fmt(prof.reduce((a, b) => a + b, 0))}</td></tr>`;
   return `<div class="stats-grid-wrap"><table class="stats-grid">${head}${rows}${foot}</table></div>`;
+}
+
+// The installable app (lib/app-mode.js): installs, opens and Download app taps, from GoatCounter
+// events. Uninstalls can't be counted: phones don't tell the site.
+function appSection(paths) {
+  const rows = appRows(paths), n = Object.fromEntries(rows.map((r) => [r.key, r.count]));
+  return `<h2>App <small>installs and opens from the home screen</small></h2>
+    <div class="stats-totals">
+      <div><b>${fmt(n.installed)}</b><span>installs</span></div>
+      <div><b>${fmt(n.open)}</b><span>app opens</span></div>
+      <div><b>${fmt(n.tap)}</b><span>Download app taps</span></div>
+    </div>
+    <table class="stats-paths stats-app">
+      <thead><tr><th>Event</th><th class="n">Count</th><th class="n">Peak hour</th><th>Per hour</th></tr></thead>
+      <tbody>${rows.map((r) => `<tr><td>${esc(r.label)}<div class="muted"><code>${esc(r.name)}</code></div></td>
+        <td class="n">${fmt(r.count)}</td><td class="n">${fmt(r.max)}</td>
+        <td class="spark">${r.stats.length ? hourBars(r.stats, { height: 28 }) : ""}</td></tr>`).join("")}</tbody>
+    </table>
+    <p class="muted">An install counts on the app's first launch from the home screen; an open, once per launch. Each is one per browser session, like visits. Uninstalls can't be counted.</p>`;
 }
 
 function peak(stats) {
@@ -80,6 +100,7 @@ export function mountStats(box, getStats) {
         <div><b>${fmt(data.paths.filter((p) => !p.event).length)}</b><span>pages and routes</span></div>
         <div><b>${esc(peak(data.stats))}</b><span>busiest hour</span></div>
       </div>
+      ${appSection(data.paths)}
       <h2>All pages, per hour</h2>
       ${hourBars(data.stats)}
       ${hourGrid(data.stats)}

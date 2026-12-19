@@ -37,6 +37,12 @@ export function countVisit() {
   load()?.then((gc) => gc?.count?.({ path }));
 }
 
+// Something that isn't a page view (lib/app-mode.js: app installs, opens, Download app taps),
+// counted as a GoatCounter event under its name. Same rules as visits: no cookies, nothing personal.
+export function countEvent(name, title = name) {
+  load()?.then((gc) => gc?.count?.({ path: name, title, event: true }));
+}
+
 // For Fav's /stats page (pages/stats.js), from GoatCounter's per-day "hourly" arrays:
 // every hour as { day, hour, n }, and the 24-hour profile summed over all days.
 export const hoursOf = (stats) => stats.flatMap(({ day, hourly }) => hourly.map((n, hour) => ({ day, hour, n })));

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAppMode, isIos, isIosSafari, wantsInstallHint, atHome, pullOffset, previewKeyIn, installSteps } from '../public/lib/app-mode.js';
+import { isAppMode, isIos, isIosSafari, wantsInstallHint, atHome, pullOffset, previewKeyIn, installSteps, launchEvents, appRows, APP_EVENTS } from '../public/lib/app-mode.js';
 
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
 const CHROME_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';
@@ -59,4 +59,18 @@ test('preview key: read from anywhere in the address', () => {
 test('install steps: Safari\'s Share menu on iPhone, the browser menu elsewhere', () => {
   assert.match(installSteps({ ios: true }), /Share menu.*Add to Home Screen/);
   assert.match(installSteps({ ios: false }), /Install app/);
+});
+
+test('launch: install counts once ever, open once per session', () => {
+  assert.deepEqual(launchEvents({ installCounted: false, openCounted: false }), ['app-installed', 'app-open']);
+  assert.deepEqual(launchEvents({ installCounted: true, openCounted: false }), ['app-open']);
+  assert.deepEqual(launchEvents({ installCounted: true, openCounted: true }), []);
+});
+
+test('stats rows: every app event in order, zero when not counted, slash or not', () => {
+  const rows = appRows([{ path: '/app-open', count: 7, max: 2, stats: [{ day: 'd', hourly: [1] }] }, { path: 'app-installed', count: 3, max: 1, stats: [] }, { path: '/champion/', count: 99 }]);
+  assert.deepEqual(rows.map((r) => r.name), Object.values(APP_EVENTS));
+  assert.equal(rows.find((r) => r.key === 'open').count, 7);
+  assert.equal(rows.find((r) => r.key === 'installed').count, 3);
+  assert.equal(rows.find((r) => r.key === 'tap').count, 0);
 });

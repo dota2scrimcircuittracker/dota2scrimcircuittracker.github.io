@@ -5,6 +5,8 @@
 // Not installed: a Download app button (footer and settings cog) opens the browser's install
 // dialog, or says how. In iPhone Safari a one-time card also shows how, since Safari never offers it.
 
+import { countEvent } from "./visits.js";
+
 // Opened from the home screen: iPhone's own flag, or the manifest's display mode elsewhere.
 export const isAppMode = (w = globalThis) =>
   w.navigator?.standalone === true || !!w.matchMedia?.("(display-mode: standalone)").matches;
@@ -31,6 +33,40 @@ export const PULL_READY = 120;
 export const pullOffset = (dy) => Math.max(0, Math.min(dy * 0.5, 80));
 
 const HINT_KEY = "app-hint-done", VISITS_KEY = "app-hint-visits";
+
+// GoatCounter events (lib/visits.js countEvent), shown in the App section of Fav's /stats page.
+export const APP_EVENTS = {
+  installed: "app-installed", // first launch from the home screen, once per install
+  open: "app-open", // each launch from the home screen
+  tap: "app-download-tap", // Download app pressed
+  accepted: "app-download-accepted", // the browser's install dialog: Install
+  dismissed: "app-download-dismissed", // the browser's install dialog: Cancel
+};
+const INSTALL_COUNTED = "app-install-counted", OPEN_COUNTED = "app-open-counted";
+
+// An install counts on its first launch from the home screen, on every phone (iPhone never says
+// "installed"). The flag lives in the installed app's own storage. A launch counts once per
+// session: brought back from the background, it isn't a new open.
+export function launchEvents({ installCounted, openCounted }) {
+  return [!installCounted && APP_EVENTS.installed, !openCounted && APP_EVENTS.open].filter(Boolean);
+}
+// For Fav's /stats page: the app's events from GoatCounter's rows ({ path, count, stats }), in
+// APP_EVENTS order, with a zero row for any not counted yet. GoatCounter may keep an event's
+// name with or without a leading slash.
+const APP_LABELS = { installed: "Installs", open: "App opens", tap: "Download app taps", accepted: "Install dialog: installed", dismissed: "Install dialog: cancelled" };
+export function appRows(paths) {
+  const byName = new Map(paths.map((p) => [String(p.path).replace(/^\//, ""), p]));
+  return Object.entries(APP_EVENTS).map(([key, name]) => {
+    const p = byName.get(name);
+    return { key, name, label: APP_LABELS[key], count: p?.count ?? 0, max: p?.max ?? 0, stats: p?.stats ?? [] };
+  });
+}
+function countLaunch() {
+  let openCounted = true;
+  try { openCounted = !!sessionStorage.getItem(OPEN_COUNTED); sessionStorage.setItem(OPEN_COUNTED, "1"); } catch { /* storage blocked: don't count */ }
+  for (const e of launchEvents({ installCounted: !!store.get(INSTALL_COUNTED), openCounted })) countEvent(e);
+  store.set(INSTALL_COUNTED, "1");
+}
 const store = {
   get(k) { try { return localStorage.getItem(k); } catch { return null; } },
   set(k, v) { try { localStorage.setItem(k, v); } catch { /* not remembered */ } },
@@ -171,10 +207,13 @@ const GET_ICON = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="t
 // one; otherwise the how-to card.
 function mountDownload(env) {
   const get = async () => {
+    countEvent(APP_EVENTS.tap);
     if (!installPrompt) return showHowTo(env);
     const p = installPrompt;
     installPrompt = null;
     await p.prompt();
+    const { outcome } = await p.userChoice.catch(() => ({}));
+    if (outcome) countEvent(outcome === "accepted" ? APP_EVENTS.accepted : APP_EVENTS.dismissed);
   };
   const foot = document.querySelector(".foot-links");
   if (foot) {
@@ -244,6 +283,7 @@ export async function initAppMode({ here, go }) {
   if (isAppMode()) {
     document.documentElement.classList.add("app-mode");
     addInstallTags();
+    countLaunch();
     mountBack({ here, go });
     mountReloadSetting();
     mountPull();
