@@ -6991,8 +6991,8 @@ html.app-mode:not(.at-home) .app-back {
 }
 /* Phones: mobile.css puts it first in the header row. */
 /* Reload, in the settings cog (installed app only). */
-.settings-row.app-reload { width: 100%; background: none; border: 0; clip-path: none; font: 400 14px/1.5 var(--body); letter-spacing: normal; text-transform: none; text-align: left; }
-.settings-row.app-reload svg { width: 16px; height: 16px; flex: none; color: var(--dust); }
+.settings-row:is(.app-reload, .app-get) { width: 100%; background: none; border: 0; clip-path: none; font: 400 14px/1.5 var(--body); letter-spacing: normal; text-transform: none; text-align: left; }
+.settings-row:is(.app-reload, .app-get) svg { width: 16px; height: 16px; flex: none; color: var(--dust); }
 /* Pull down at the top of the page to reload: a round arrow drops in, and turns jade once letting go reloads. */
 .app-pull {
   position: fixed; left: 50%; top: calc(env(safe-area-inset-top) - 44px); z-index: 2147483500;
@@ -7012,5 +7012,13 @@ html.app-mode:not(.at-home) .app-back {
   :is(a, button, summary, label, [role="button"], [data-href]) { -webkit-tap-highlight-color: transparent; }
   :is(a, button, summary, [role="button"], [data-href]):active { opacity: .7; }
 }
-/* The add-to-home-screen card (iPhone Safari): its step stands out. */
+/* Download app (footer): the footer buttons' frame, in jade. */
+.foot button.app-get {
+  display: inline-flex; align-items: center; gap: 7px; white-space: nowrap; cursor: pointer; clip-path: none;
+  font: 600 12px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase;
+  color: var(--jade); background: none; border: 1px solid color-mix(in srgb, var(--jade) 55%, transparent); padding: 8px 11px; border-radius: 2px;
+}
+.foot button.app-get:hover { color: var(--ink); background: var(--jade); border-color: var(--jade); }
+html.light .foot button.app-get { color: var(--jade-deep); }
+/* The how-to card: its steps stand out. */
 .app-hint .app-step { font: inherit; font-weight: 700; color: var(--bone); text-transform: none; letter-spacing: 0; }

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { isAppMode, isIos, isIosSafari, wantsInstallHint, atHome, pullOffset, previewKeyIn } from '../public/lib/app-mode.js';
+import { isAppMode, isIos, isIosSafari, wantsInstallHint, atHome, pullOffset, previewKeyIn, installSteps } from '../public/lib/app-mode.js';
 
 const SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1';
 const CHROME_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1';
@@ -54,4 +54,9 @@ test('preview key: read from anywhere in the address', () => {
   assert.equal(previewKeyIn('https://x.io/?app-preview=abc'), 'abc');
   assert.equal(previewKeyIn('https://x.io/champion/?tab=1&app-preview=a%2Bb#/x'), 'a+b');
   assert.equal(previewKeyIn('https://x.io/#/champion'), null);
+});
+
+test('install steps: Safari\'s Share menu on iPhone, the browser menu elsewhere', () => {
+  assert.match(installSteps({ ios: true }), /Share menu.*Add to Home Screen/);
+  assert.match(installSteps({ ios: false }), /Install app/);
 });

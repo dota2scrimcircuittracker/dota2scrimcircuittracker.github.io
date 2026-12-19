@@ -2,8 +2,8 @@
 // no Back, no reload, no address. html.app-mode then adds what's missing: a Back button in the
 // header, pull down at the top to reload, and Reload in the settings cog. Notch, status bar and
 // home bar spacing: style.css "installed app".
-// In iPhone Safari (not installed) a one-time card shows how to add the site to the home screen,
-// since Safari never offers it by itself.
+// Not installed: a Download app button (footer and settings cog) opens the browser's install
+// dialog, or says how. In iPhone Safari a one-time card also shows how, since Safari never offers it.
 
 // Opened from the home screen: iPhone's own flag, or the manifest's display mode elsewhere.
 export const isAppMode = (w = globalThis) =>
@@ -125,30 +125,76 @@ function mountPull() {
   addEventListener("touchcancel", reset, { passive: true });
 }
 
+// How to install, by browser: iPhone Safari's Share menu, or the browser menu elsewhere.
+export const installSteps = ({ ios }) => ios
+  ? `In Safari's Share menu, tap <b class="app-step">Add to Home Screen</b>. AD2L Stats then opens from your home screen, full screen like an app.`
+  : `Open your browser's menu (<b class="app-step">⋮</b>) and tap <b class="app-step">Install app</b> or <b class="app-step">Add to Home screen</b>.`;
+
+// The how-to card. remember: "Got it" stops the automatic one from showing again.
+let card = null;
+function showHowTo(env, { remember = false } = {}) {
+  card?.remove();
+  card = document.createElement("div");
+  card.className = "tour-invite cup-notice app-hint";
+  card.setAttribute("role", "dialog");
+  card.setAttribute("aria-label", "Get the app");
+  card.innerHTML = `<b>Get the app</b>
+    <span>${installSteps({ ios: isIos(env) })}</span>
+    <div class="tour-btns"><button type="button" class="tour-btn tour-primary">Got it</button></div>`;
+  card.querySelector("button").onclick = () => { if (remember) store.set(HINT_KEY, "1"); card?.remove(); card = null; };
+  document.body.append(card);
+}
+
 // The add-to-home-screen card, once, after the first page and clear of the site's other notices.
-function mountInstallHint() {
-  let card = null;
-  const done = () => { store.set(HINT_KEY, "1"); card?.remove(); card = null; };
-  const show = () => {
-    if (card || store.get(HINT_KEY)) return;
-    card = document.createElement("div");
-    card.className = "tour-invite cup-notice app-hint";
-    card.setAttribute("role", "dialog");
-    card.setAttribute("aria-label", "Add to Home Screen");
-    card.innerHTML = `<b>Get the app</b>
-      <span>In Safari's Share menu, tap <b class="app-step">Add to Home Screen</b>. AD2L Stats then opens from your home screen, full screen like an app.</span>
-      <div class="tour-btns"><button type="button" class="tour-btn tour-primary">Got it</button></div>`;
-    card.querySelector("button").onclick = done;
-    document.body.append(card);
-  };
+function mountInstallHint(env) {
   const wait = Date.now() + 20000;
   const tick = () => {
-    if (store.get(HINT_KEY)) return;
+    if (store.get(HINT_KEY) || card) return;
     const busy = document.querySelector(".tour-invite, .notice-stack > *") || document.body.matches(".touring, .tour-pick");
     if (busy || Date.now() < wait) return void setTimeout(tick, 3000);
-    show();
+    showHowTo(env, { remember: true });
   };
   setTimeout(tick, 3000);
+}
+
+// Chrome and Edge (Android, computers) offer their own install dialog: held here until the
+// Download app button asks for it. Listening from the start, since it can come before the button.
+let installPrompt = null;
+if (typeof addEventListener === "function") {
+  addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); installPrompt = e; });
+  addEventListener("appinstalled", () => { installPrompt = null; document.querySelectorAll(".app-get").forEach((b) => b.remove()); card?.remove(); card = null; });
+}
+
+const GET_ICON = `<svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg>`;
+
+// Download app: in the footer and the settings cog. The browser's install dialog where it has
+// one; otherwise the how-to card.
+function mountDownload(env) {
+  const get = async () => {
+    if (!installPrompt) return showHowTo(env);
+    const p = installPrompt;
+    installPrompt = null;
+    await p.prompt();
+  };
+  const foot = document.querySelector(".foot-links");
+  if (foot) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "app-get";
+    b.title = "Install AD2L Stats on this device";
+    b.innerHTML = `${GET_ICON}<span>Download app</span>`;
+    b.onclick = get;
+    foot.prepend(b);
+  }
+  const pop = document.getElementById("settings-pop");
+  if (pop) {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "settings-row app-get";
+    b.innerHTML = `${GET_ICON} Download app`;
+    b.onclick = get;
+    pop.querySelector(".menu-label")?.after(b);
+  }
 }
 
 // iPhone zooms the page into a text field whose text is under 16px, and stays zoomed. A viewport
@@ -206,5 +252,6 @@ export async function initAppMode({ here, go }) {
   if (!isLocal() && !(await previewOk())) return;
   addInstallTags();
   const visits = countHintVisit();
-  if (wantsInstallHint({ iosSafari: isIosSafari(env), appMode: false, dismissed: !!store.get(HINT_KEY), visits })) mountInstallHint();
+  mountDownload(env);
+  if (wantsInstallHint({ iosSafari: isIosSafari(env), appMode: false, dismissed: !!store.get(HINT_KEY), visits })) mountInstallHint(env);
 }
