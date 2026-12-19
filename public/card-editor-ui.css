@@ -78,6 +78,8 @@
 .editor-workspace .visual-style-strip strong{white-space:normal;overflow:visible;min-height:27px;text-overflow:clip;line-height:1.3}
 .editor-workspace .visual-style-strip.editor-picker-expanded{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));overflow:visible}
 .editor-workspace .visual-style-strip.editor-picker-expanded button{width:100%}
+/* Border picker pages 5 wide (FB-5I0D77) where the editor is wide; narrow editors keep auto-fill. */
+@container editor (min-width:801px){.editor-workspace .border-choice-column .visual-style-strip:not(.editor-picker-expanded){grid-template-columns:repeat(5,minmax(0,1fr))}}
 .editor-material-tuning{margin-top:8px;display:flex;gap:10px;flex-wrap:wrap}
 .editor-material-tuning label{flex:1;min-width:110px;font-size:10px;color:#b8a9c1}
 .editor-material-tuning [hidden]{display:none}
