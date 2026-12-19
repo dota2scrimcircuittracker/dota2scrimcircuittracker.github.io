@@ -7374,3 +7374,18 @@ html.app-home.app-feed .card-rating-votes button {
 }
 html.app-home.app-feed .feed-reacts { flex-wrap: wrap; min-width: 0; }
 html.app-home.app-feed .feed-comments :is(p, li, div) { min-width: 0; overflow-wrap: anywhere; }
+
+/* A post's header can never be wider than the screen: the name shrinks (with an ellipsis) before
+   anything else moves, and the post's buttons sit behind a ⋯ menu (parts/app-home.js). The feed's
+   column is the screen's width, whatever a post holds. */
+html.app-home.app-feed .feed-list { grid-template-columns: minmax(0, 1fr); width: auto; max-width: none; }
+html.app-home.app-feed .feed-list > * { min-width: 0; max-width: 100%; }
+html.app-home.app-feed .feed-post > header { grid-template-columns: 36px minmax(0, max-content) max-content minmax(0, 1fr) 36px; }
+html.app-home.app-feed .feed-post > header > a:first-of-type { min-width: 0; }
+html.app-home.app-feed .feed-post > header > .feed-tools { display: none !important; }
+html.app-home.app-feed .feed-post > header > span:not(.feed-tools) { grid-column: 2 / 5; min-width: 0; overflow-wrap: anywhere; }
+html.app-home.app-feed .app-post-more {
+  grid-column: 5; grid-row: 1 / span 2; justify-self: end; width: 36px; height: 36px; padding: 0; display: grid; place-items: center;
+  color: var(--bone); background: none !important; border: 0 !important; clip-path: none; transform: none !important;
+}
+html.app-home.app-feed .app-post-more svg { width: 20px; height: 20px; }

@@ -452,6 +452,23 @@ export function mountAppHome({ here, go }) {
   // The Feed's posts get round initials for a picture, and its filters fold behind a Filter button.
   const dress = (host) => {
     host.querySelectorAll(".feed-post > header:not([data-av])").forEach((h) => { h.dataset.av = initials(h.querySelector("a")?.textContent); });
+    // A post's own buttons (Follow, Block, and Pin, Notify, Delete, Ban for Fav) fold into a ⋯ menu at
+    // the header's right, so they can't push the post wider than the screen. A pick presses the real one.
+    host.querySelectorAll(".feed-post > header > .feed-tools").forEach((tools) => {
+      const h = tools.parentElement;
+      if (h.querySelector(":scope > .app-post-more")) return;
+      const more = document.createElement("button");
+      more.type = "button"; more.className = "app-post-more"; more.setAttribute("aria-label", "Post options");
+      more.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="currentColor"><circle cx="5" cy="12" r="1.9"/><circle cx="12" cy="12" r="1.9"/><circle cx="19" cy="12" r="1.9"/></svg>';
+      more.onclick = () => {
+        const buttons = [...h.querySelectorAll(":scope > .feed-tools button")];
+        openSheet({
+          title: "Post", here: () => location.hash,
+          items: buttons.map((b, i) => ({ label: b.textContent.trim(), sub: b.title || null, action: `post-${i}`, run: () => b.click() })),
+        });
+      };
+      h.append(more);
+    });
     const view = host.querySelector(".feed-view:not([data-app-filter])");
     if (view) {
       view.dataset.appFilter = "";
