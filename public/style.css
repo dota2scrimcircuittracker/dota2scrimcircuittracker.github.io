@@ -7389,3 +7389,15 @@ html.app-home.app-feed .app-post-more {
   color: var(--bone); background: none !important; border: 0 !important; clip-path: none; transform: none !important;
 }
 html.app-home.app-feed .app-post-more svg { width: 20px; height: 20px; }
+
+/* App: a rating button stacks its name over its count, so "Legendary" fits a quarter of a phone
+   screen (and a card's narrow column in the Gallery) instead of being cut to "Legendar…". */
+html.app-home .card-rating-votes button {
+  min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  padding: 6px 2px; overflow: hidden; white-space: nowrap; text-overflow: clip; line-height: 1.1; letter-spacing: 0;
+}
+html.app-home .card-rating-votes button small { margin: 0; }
+/* The bottom bar is the screen's width (a shared nav rule gave it -16px margins), and the header
+   drops its league button, which the Leagues tab replaces, so the league's name has room. */
+html.app-home .app-tabs { margin: 0; width: auto; }
+html.app-home .top .switcher { display: none; }
