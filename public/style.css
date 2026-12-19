@@ -7343,3 +7343,34 @@ html.app-home.app-feed .feed-post [data-react][aria-pressed="true"] { border-col
 html.app-home.app-feed .app-filter-btn { background: var(--feed-base); border-color: var(--feed-line); }
 html.app-home.app-feed .feed-post .feed-poll { background: none; }
 html.app-home.app-feed .feed-post .feed-poll-choice { background-color: var(--feed-base); border-color: var(--feed-line); }
+
+/* Phones: nothing in a post is wider than the screen. Cards cap at about four fifths of it; the
+   comment row's box shrinks, Image becomes a picture icon and Post a small button; the rating votes
+   share the row evenly; reactions wrap. */
+html.app-home.app-feed .feed-post { min-width: 0; overflow: hidden; }
+html.app-home.app-feed .feed-card-wrap { padding: 4px 0 6px; display: grid; justify-items: center; }
+html.app-home.app-feed .feed-card-wrap .feed-card { width: min(300px, 78vw); margin: 0 auto; }
+html.app-home.app-feed .feed-reply { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; }
+html.app-home.app-feed .feed-reply-compose { flex: 1 1 auto; min-width: 0; }
+html.app-home.app-feed .feed-reply-compose input { width: 100%; min-width: 0; height: 36px; box-sizing: border-box; padding: 0 12px; border-radius: 18px; font-size: 14px; }
+html.app-home.app-feed .feed-reply-image {
+  flex: none; width: 36px; height: 36px; padding: 0; display: grid; place-items: center; border-radius: 50%;
+  font-size: 0; color: var(--dust); background: #1c1915; border: 1px solid var(--feed-line); cursor: pointer;
+}
+html.app-home.app-feed .feed-reply-image::before {
+  content: ""; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='3'/%3E%3Ccircle cx='9' cy='10' r='2'/%3E%3Cpath d='m21 16-5-5-9 9'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='16' rx='3'/%3E%3Ccircle cx='9' cy='10' r='2'/%3E%3Cpath d='m21 16-5-5-9 9'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+html.app-home.app-feed .feed-reply > button[type="submit"] {
+  flex: none; height: 36px; padding: 0 14px; border-radius: 18px; clip-path: none;
+  font: 600 13px/1 var(--body); letter-spacing: 0; text-transform: none;
+}
+html.app-home.app-feed .feed-reply-picked { flex: none; }
+html.app-home.app-feed .card-rating-votes { display: grid !important; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
+html.app-home.app-feed .card-rating-votes button {
+  min-width: 0; width: auto; padding: 7px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 10px; letter-spacing: .04em;
+}
+html.app-home.app-feed .feed-reacts { flex-wrap: wrap; min-width: 0; }
+html.app-home.app-feed .feed-comments :is(p, li, div) { min-width: 0; overflow-wrap: anywhere; }
