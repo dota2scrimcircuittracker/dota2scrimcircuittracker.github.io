@@ -12,6 +12,7 @@ import {localWave3Review} from '../lib/wave3-review.js';
 import {applyEquipment} from '../lib/cosmetics.js';
 import { GALLERY_TABS as TABS } from "../lib/pagetabs.js";
 import { CUP } from "../lib/arcana-cup.js";
+import { cardNav } from "../parts/app-gallery.js";
 
 // The page's title by section. The Arcana Cup gets its own name and an info bubble with its rules
 // (parts/arcana-cup.js fills both in), so nothing but its tabs sits above the cards.
@@ -47,9 +48,12 @@ export function renderGallery(src, segment, bare = false) {
   const open = (TABS.find(([, , s]) => s === (segment ?? "")) ?? TABS[0])[0];
   const bar = `<div class="pp-tabs" role="tablist" aria-label="Gallery sections">${TABS.map(([id, label]) => `<button type="button" role="tab" data-tab="${id}" aria-selected="${id === open}" tabindex="${id === open ? 0 : -1}">${label}</button>`).join("")}</div>`;
   app.innerHTML = `${pageHead(src.kicker, "Gallery", SUB, bar)}<div class="collection-host"></div>`;
+  const selectSection = document.documentElement.classList.contains("app-mode") ? cardNav(app, TABS) : null;
   const setHead = (tab) => {
+    selectSection?.(tab);
     const [title, sub] = headFor(tab), h1 = app.querySelector(".page-head h1"), p = app.querySelector(".page-head .pp-sub");
     h1.innerHTML = title; p.textContent = sub; p.hidden = !sub;
+    if (selectSection && tab !== "cup") h1.textContent = TABS.find(([id]) => id === tab)[1];
     app.querySelectorAll("[data-cup-lanes], [data-cup-when]").forEach((el) => el.remove());
     if (tab === "cup") { // the Artistic / Funny switch, and the round and its clock at the top right
       h1.insertAdjacentHTML("afterend", '<div class="cup-lanes" data-cup-lanes></div>');
@@ -69,6 +73,19 @@ export function renderGallery(src, segment, bare = false) {
     ...(shopTest??review),
     slot: slot >= 1 ? slot - 1 : null,
     page: app.querySelector(".collection-host"), tabBar, tab: open,
-    onTab: (t) => { setHead(t); const s = TABS.find(([id]) => id === t)[2]; const url=new URL(addressOf(`${bare ? "#" : src.root}/gallery${s ? `/${s}` : ""}`),location.href);if(review)url.searchParams.set('reviewCosmetics',review.all?'all':'1');if(shopTest)url.searchParams.set('testShop','1');if(new URLSearchParams(location.search).has('cupPractice'))url.searchParams.set('cupPractice','1');history.replaceState(history.state, "", url.pathname+url.search+url.hash); setRoutedAt(location.href); requestAnimationFrame(() => revealTab()); },
+    onTab: (t) => {
+      setHead(t);
+      const s = TABS.find(([id]) => id === t)[2];
+      const url = new URL(addressOf(`${bare || selectSection ? "#" : src.root}/gallery${s ? `/${s}` : ""}`), location.href);
+      if (review) url.searchParams.set("reviewCosmetics", review.all ? "all" : "1");
+      if (shopTest) url.searchParams.set("testShop", "1");
+      if (new URLSearchParams(location.search).has("cupPractice")) url.searchParams.set("cupPractice", "1");
+      history.replaceState(history.state, "", url.pathname + url.search + url.hash);
+      setRoutedAt(location.href);
+      // The collection redraws in place. Sync the app's active tab and editor
+      // without routing a second time and losing the current pack or card.
+      if (selectSection) window.dispatchEvent(new HashChangeEvent("hashchange"));
+      requestAnimationFrame(() => revealTab());
+    },
   });
 }

@@ -1100,7 +1100,9 @@ export function initTour({ go, here }) {
   const on = (id, fn) => document.getElementById(id)?.addEventListener("click", (e) => { e.preventDefault(); fn(); });
   on("tour-open", () => startTour({ resume: !!pausedSpot() }));
   syncTopBar();
-  if (localGet(SEEN_KEY)) return;
+  // The site tour covers the app's card controls. Keep it available from the
+  // footer without auto-opening it or changing the browser's dismissal state.
+  if (document.documentElement.classList.contains("app-mode") || localGet(SEEN_KEY)) return;
   // Wait for the first page to render, then a moment more.
   const wait = Date.now() + 8000;
   const tick = () => {

@@ -22,6 +22,7 @@ import './pack-gifts.js'; // the "Fav sent you packs" notice
 import './feed-notice.js'; // the "new comments on your posts" notice
 import { drawFeed } from './feed.js';
 import { mountRating } from './card-rating.js';
+import { phoneGallery, collectionPanel } from './app-gallery.js';
 import { drawCup } from './arcana-cup.js';
 import { liftPerf } from '../lib/perf-mode.js';
 import { ARCANA_COLOR, upgradeTileHtml, upgradeStatus, playArcanaReveal, doubleArt } from './arcana.js';
@@ -37,6 +38,7 @@ import {createEditorDrafts,positionAtPointer} from '../lib/card-editor-workspace
 import {mountCardEditorUI} from './card-editor-ui.js';
 import {mountPackCards} from './pack-cards.js';
 import {mountPlayerPacks} from './player-packs.js';
+import {appPacks, arrangePacks, mountPackDeck} from './app-packs.js';
 import {refillPlayerPacks} from '../lib/player-packs.js';
 import {NEXT_MINI} from '../lib/minis.js';
 import {arcanaPlaceText} from '../lib/pack-card-view.js';
@@ -233,12 +235,13 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
       return;
     }
     const offers=editable?availablePackOffers(state):[];
-    const done=completedPackOffers(state),steps=[['feedback','Send Feedback','Use the Feedback button in the top bar.'],['tour','Take the New here? tour','Finish the basic site tour.'],['discord','Join the Discord','Use the Discord link in the footer.']].filter(([s])=>!done.has(s));
+    const done=completedPackOffers(state),steps=[['feedback','Send Feedback',appPacks(body)?'Tap Feedback at the bottom of the page.':'Use the Feedback button in the top bar.'],['tour','Take the New here? tour','Finish the basic site tour.'],['discord','Join the Discord','Use the Discord link in the footer.']].filter(([s])=>!done.has(s));
     const offerGuide=steps.length?`<aside class="pack-offer-guide"><strong>Earn ${steps.length===1?'1 more bonus pack':`up to ${steps.length} bonus packs`}</strong><span>Complete each action once. Every one gives you an extra pack.</span><div class="pack-offer-steps" style="--steps:${steps.length}">${steps.map(([,t,d],i)=>`<div><b>${i+1}</b><strong>${t}</strong><small>${d}</small></div>`).join('')}</div></aside>`:'';
     const offerLabel=offers.map(s=>s==='feedback'?'feedback':s==='tour'?'the basic site tour':'joining Discord').join(' · ');
     body.innerHTML=`<div class="pack-intro"><div class="gift-hero">${gift}</div><h3>${editable?`${packs.length} packs ready`:'Collect your first cards'}</h3><p>Three cards in every pack. Any mix of borders, finishes, signature styles and legendary name rendering. Plus two loading screens you don't have yet, to use as card art, and a 4% chance of a legendary background. Loading screen packs have the same chance.</p><p class="pack-odds">69% Common · 17% Rare · 10% Epic · 4% Legendary · <b style="color:${ARCANA_COLOR}">0.25% Arcana</b> <small>Odds per card in a normal pack. Any card in any pack can be arcana, up to 7.5% in a legendary pack.</small></p><details class="pack-odds-all"><summary>Odds for every pack</summary><table><thead><tr><th>Pack</th><th>Each item is</th></tr></thead><tbody>${ODDS_ROWS.map(([p,n,what])=>`<tr><td>${n}<small>${what}</small></td><td>${oddsText(p)}</td></tr>`).join('')}</tbody></table><small>A pack's rarity is its minimum. Where a kind has no items at a rarity, those rolls move up to the next one it has.</small></details><p>Three welcome packs when you first connect Steam. Earn one normal pack every eight hours, stored up to three. Upgrade packs are stored separately.</p>${offerLabel?`<aside class="pack-offer" role="status"><strong>Bonus pack unlocked</strong><span>You completed ${offerLabel}. Claim your one-time extra pack.</span><button type="button" data-claim-bonus>Claim bonus pack</button></aside>`:''}</div>${editable?`<div class="pack-list">${state?.arcanaSealed?`<button type="button" data-open-arcana class="pack-box available arcana-sealed" style="--rarity:${ARCANA_COLOR}"><span class="arcana-seal" aria-hidden="true"><i></i></span><strong>Arcana upgrade</strong><small>Sealed · open to unlock double finishes</small></button>`:''}${packs.map((min,i)=>`<button type="button" data-open="${i}" class="pack-box available" style="--rarity:${min==='screens'?SCREEN_PACK_COLOR:colors[parsePack(min).tier??min]}">${gift}<strong>${min==='screens'?'Loading screen pack':isThemedPack(min)?themedLabel(min):min==='common'?'Normal / welcome pack':`${min} upgrade pack`}</strong><small>${min==='screens'?'5 new loading screens + 4% legendary background':isThemedPack(min)?'3 '+parsePack(min).kind+' items':'3 cards + 2 screens'}</small>${min==='screens'?'':`<small class="pack-box-odds">${oddsText(min)}</small>`}</button>`).join('')}${normal<3?`<div class="pack-box charging" style="--rarity:${colors.common}">${gift}<strong>Next pack</strong><b data-pack-timer>--:--:--</b><small>${normal} / 3 normal packs stored</small></div>`:''}</div>`:'<button type="button" data-signin>Connect Steam</button>'}${editable?'<p class="pack-countdown" data-pack-countdown></p>':''}<div class="pack-results" aria-live="polite"></div>`;
     body.querySelector('.pack-intro')?.insertAdjacentHTML('beforeend',offerGuide);
     if(playerPacksOn){body.insertAdjacentHTML('afterbegin',packSwitch());wirePackSwitch();}
+    arrangePacks(body,packs);
     body.querySelector('[data-signin]')?.addEventListener('click',signIn);
     body.querySelector('[data-claim-bonus]')?.addEventListener('click',async()=>{const source=offers[0],data=await run('claim-bonus',{source});if(data){try{localStorage.removeItem(`ad2l-pack-offer:${source}`);}catch{}markPackOfferClaimed(source);drawPacks();say(data.alreadyClaimed?'This bonus was already claimed. Your collection is up to date.':'Bonus pack added to your collection.');}});
     body.querySelector('[data-open-arcana]')?.addEventListener('click',async()=>{
@@ -259,7 +262,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
       }
       const data=await run('open',{packIndex:Number(b.dataset.open)});if(!data)return;
       rewards=data.rewards;rewardScreens=data.screens??[];rewardRevealed=[];
-      drawPacks();body.querySelector('.pack-results').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:'nearest'});
+      drawPacks();body.querySelector('.pack-results')?.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth',block:appPacks(body)?'start':'nearest'});
     });
     updateCountdown();
     if(rewards.length||rewardScreens.length)showRewards();
@@ -302,7 +305,16 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
     const screenHtml=(sc,j)=>faceDown(rewards.length+j,sc.legendary?colors.legendary:colors[sc.rarity]??'#eac47e',`${sc.label}, loading screen for ${sc.hero??'any hero'}`,`<img src="${esc(sc.src)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer"><small>${sc.legendary?'Legendary background':`Loading screen · ${esc(sc.hero??'Any hero')}`}</small><strong>${esc(sc.label)}</strong><span>New</span>`,`reward-screen-card${sc.legendary?' reward-legendary':''}`);
     const heading=()=>done()?'Pack opened':`Revealed ${rewardRevealed.filter(Boolean).length} of ${total}`;
     const extras=()=>rewards[0]?.upgrade?'<button type="button" data-view-customize>Try it in Customize</button>':`${shown.length?'<p class="muted">Use loading screens as your card background in Customize, on the hero shown.</p>':''}<button type="button" data-view-dex>View collection</button>`;
-    const wireExtras=()=>{host.querySelector('[data-view-dex]')?.addEventListener('click',()=>{tab='collection';if(!rewards.length)filter='screen';draw();});host.querySelector('[data-view-customize]')?.addEventListener('click',()=>{rewards=[];goCustomize();});};
+    const wireExtras=()=>{
+      host.querySelector('[data-view-dex]')?.addEventListener('click',()=>{
+        tab='collection';if(!rewards.length)filter='screen';
+        const app=appPacks(body);
+        if(app)onTab?.(tab);
+        draw();
+        if(app)window.scrollTo({top:0,behavior:'instant'});
+      });
+      host.querySelector('[data-view-customize]')?.addEventListener('click',()=>{rewards=[];goCustomize();});
+    };
     host.innerHTML=`<h3 data-reward-heading>${heading()}</h3><div class="reward-row" style="--cards:${total}">${rewards.map(cardHtml).join('')}${shown.map(screenHtml).join('')}</div><p class="reward-instruction" data-reveal-prompt>${done()?'':'Click each card to reveal it.'}</p><div data-reward-extras>${done()?extras():''}</div>`;
     wireExtras();
     host.querySelectorAll('[data-reveal]').forEach(card=>card.onclick=()=>{
@@ -314,6 +326,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
       host.querySelector('[data-reveal-prompt]').textContent='';
       dialog._revealTimer=setTimeout(()=>{const slot=host.querySelector('[data-reward-extras]');if(!slot?.isConnected)return;slot.innerHTML=extras();wireExtras();},matchMedia('(prefers-reduced-motion: reduce)').matches?0:760);
     });
+    mountPackDeck(host);
   }
   // Each design's tile shows it on your card, so its animation plays as it would for real. A tile
   // draws its card when it scrolls into view: the whole collection at once would be hundreds of cards.
@@ -336,6 +349,9 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
   }
   const dexPills=(key,label,options,current)=>`<div class="dex-chips" role="group" aria-label="${label}">${options.map(([v,text,color])=>`<button type="button" data-dex-pill="${key}" data-value="${v}" aria-pressed="${v===current}"${color?` style="--rarity:${color}"`:''}>${esc(text)}</button>`).join('')}</div>`;
   function drawDex() {
+    const appDex=!!body.closest('.app-mode .collection-page');
+    const editing=!!body.querySelector('.app-design-panel[open]');
+    if(appDex&&!editable&&status==='owned'&&!body.querySelector('.app-design-panel'))status='all';
     const reviewCatalog=adapter?.expansionReview?CATALOG.filter(i=>i.expansion):CATALOG;
     const count=reviewCatalog.filter(i=>inventory[i.key]>0).length;
     const total=adapter?.expansionReview?reviewCatalog.length:COLLECTION_TOTAL;
@@ -350,6 +366,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
     body.innerHTML=`${cardSlotsHtml()}<div class="dex-progress"><strong>${count+owned.size} / ${total} collected</strong><progress max="${total}" value="${count+owned.size}" aria-label="Collection completion"></progress></div><div class="dex-layout"><div><div class="dex-filters">${dexPills('type','Type',[['all','All'],...(adapter?.expansionReview?['border','finish','autograph']:['border','living','finish','autograph','translation','tool','screen']).map(t=>[t,t==='screen'?'Loading screens':typeLabel(t)])],filter)}${filter==='screen'?`<label>Hero <select data-screen-hero><option value="all">all</option><option value="any">any hero (events, teams)</option>${SCREEN_HEROES.map(h=>`<option value="${esc(h)}">${esc(h)}</option>`).join('')}</select></label>`:dexPills('rarity','Rarity',[['all','All'],...TIERS.map(t=>[t,t,colors[t]]),['arcana','arcana',ARCANA_COLOR]],rarity)}${dexPills('status','Show',[['all','All'],['owned','Collected'],['missing','Not collected']],status)}</div><div class="dex-grid">${showUpgrade?upgradeTileHtml(state):''}${filter==='screen'?screenDexHtml(owned,status,screenHero,previewScreen):dexHtml(inventory,filter,status,name,savedEquipment,editable,rarity,!!adapter?.expansionReview)+(!adapter?.expansionReview&&filter==='all'&&rarity==='all'?screenDexHtml(owned,status,'all',previewScreen,''):'')}</div></div><aside class="dex-card-preview"><h3>${previewItem||screen?'Card preview':editable?'Your equipped card':'Equipped card'}</h3>${previewItem||screen?`<p class="dex-preview-note">Previewing ${esc(previewItem?.name??screen.label)}${(previewItem?inventory[previewItem.key]>0:owned.has(screen.id))?'':' - Not collected'}. Your saved card is unchanged.</p><button type="button" data-clear-preview>Show equipped card</button>`:''}<div data-dex-card>${cardHtml}</div><dl>${['border','finish','autograph','translation'].map(type=>`<dt>${type==='autograph'?'Signature':type==='translation'?'Name rendering':type}</dt><dd>${esc(itemByKey(`${type}:${previewEquipment[type]}`)?.name??({border:'Default grey',finish:'No finish',autograph:'No signature',translation:'Original name'}[type]))}</dd>`).join('')}</dl>${editable?'<button type="button" data-customize-card>Edit card design</button><p>Equip an item to save and update your card immediately.</p>':''}</aside></div>`;
     wireCardSlots();
     const preview=body.querySelector('[data-dex-card] .ft-card');preview.dataset.designSlot=selectedSlot;preview.classList.remove('flipped');preview.querySelectorAll('button').forEach(b=>b.remove());applyEquipment(preview,previewEquipment,shownName());
+    if(appDex)collectionPanel(body,{label:cardSlotName(designs(),selectedSlot),preview:!!(previewItem||screen),editing,editable,signIn});
     body.querySelectorAll('[data-preview]').forEach(b=>{b.setAttribute('aria-pressed',String(previewItem?.key===b.dataset.preview));b.onclick=()=>{previewItem=itemByKey(b.dataset.preview);previewScreen=null;drawDex();};});
     body.querySelectorAll('[data-preview-screen]').forEach(b=>b.onclick=()=>{previewScreen=b.dataset.previewScreen;previewItem=null;drawDex();});
     body.querySelector('[data-clear-preview]')?.addEventListener('click',()=>{previewItem=null;previewScreen=null;drawDex();});
@@ -361,7 +378,7 @@ export async function openCollection({tab='packs',viewAccount=null,cardHtml=null
     drawDexThumbs(grid,savedEquipment);
     const refilter=()=>{if(dexPage>0)dexPage=0;drawDex();};
     if(sh){sh.value=screenHero;sh.onchange=()=>{screenHero=sh.value;refilter();};}
-    body.querySelector('[data-arcana-upgrade]')?.addEventListener('click',e=>{const st=e.currentTarget.dataset.arcanaUpgrade;if(st==='sealed'){tab='packs';draw();}else if(st==='owned'){equipment={...savedEquipment};initialEquipment=JSON.stringify(equipment);goCustomize();}else{rarity='arcana';refilter();}});
+    body.querySelector('[data-arcana-upgrade]')?.addEventListener('click',e=>{const st=e.currentTarget.dataset.arcanaUpgrade;if(st==='sealed'){tab='packs';if(appDex)onTab?.(tab);draw();}else if(st==='owned'){equipment={...savedEquipment};initialEquipment=JSON.stringify(equipment);goCustomize();}else{rarity='arcana';refilter();}});
     body.querySelectorAll('[data-dex-pill]').forEach(b=>b.onclick=()=>{const v=b.dataset.value;if(b.dataset.dexPill==='type')filter=v;else if(b.dataset.dexPill==='rarity')rarity=v;else status=v;refilter();});
     body.querySelectorAll('[data-equip]').forEach(b=>{b.onclick=async()=>{
       const item=itemByKey(b.dataset.equip),next={...savedEquipment,[item.type]:item.id};
@@ -1244,13 +1261,21 @@ const arcanaRarityHtml=a=>`<div class="card-rating card-arcana-rarity"><p class=
 // page's cards are built.
 const PICK_RANK={legendary:4,epic:3,rare:2,common:1};
 async function drawGallery(body,{viewer,signIn}) {
+  const run=body._galleryRun={}, phone=!!body.closest('.app-mode .collection-page');
+  const current=()=>body.isConnected&&body._galleryRun===run&&body.dataset.collectionView==='gallery';
   body.innerHTML='<p>Loading gallery…</p>';
   let cards,votes,data,overrides,strangers;
   try {
     [cards,votes,data,overrides,strangers]=await Promise.all([galleryCards(),viewer==null?{}:myCardVotes().catch(()=>({})),
       cardData().catch(()=>NO_CARD_DATA),listCards().catch(()=>new Map()),knownNames().catch(()=>new Map())]);
-  } catch(e) {body.innerHTML=`<p>${esc(e.message)}</p>`;return;}
-  if(!body.isConnected)return;
+  } catch(e) {
+    if(!current())return;
+    if(!phone){body.innerHTML=`<p>${esc(e.message)}</p>`;return;}
+    body.innerHTML='<div class="ag-empty"><p role="alert">Couldn’t load the gallery.</p><button type="button">Try again</button></div>';
+    body.querySelector('button').onclick=()=>drawGallery(body,{viewer,signIn});
+    return;
+  }
+  if(!current())return;
   const roster=new Map(data.teams.flatMap(t=>t.players.map(p=>[String(p.account_id),{name:p.name,team:t.name,league:t.league}])));
   const renderer=createPlayerCards([],{cards:overrides,data,teams:data.teams,tiers:data.tiers});
   // Players on no roster go by their Steam name (lib/scout.js): the ones the Worker knows now, the rest below.
@@ -1270,9 +1295,11 @@ async function drawGallery(body,{viewer,signIn}) {
     if(grid._size&&grid._size!==size&&page>=0)page=Math.floor(page*grid._size/size);
     grid._size=size;pageList(grid,{size,page,slack:1,onChange:p=>{page=p;fill();}});fill();
   };
-  let resizeTimer,width=body.clientWidth;const run=body._galleryRun={};
-  const watch=new ResizeObserver(()=>{if(!body.isConnected||body._galleryRun!==run||body.dataset.collectionView!=='gallery'){watch.disconnect();return;}if(body.clientWidth===width)return;width=body.clientWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(paginate,150);});
-  watch.observe(body);
+  if(!phone){
+    let resizeTimer,width=body.clientWidth;
+    const watch=new ResizeObserver(()=>{if(!current()){watch.disconnect();return;}if(body.clientWidth===width)return;width=body.clientWidth;clearTimeout(resizeTimer);resizeTimer=setTimeout(paginate,150);});
+    watch.observe(body);
+  }
   // Each card is built only when its page is shown: the grid holds an empty figure per card so
   // the pager can count them, and fill() draws the ones on the open page (or all, after Show all).
   let drawn=[];
@@ -1281,6 +1308,10 @@ async function drawGallery(body,{viewer,signIn}) {
     for(const fig of grid.querySelectorAll('figure[data-gallery-i]:not(.pg-off):not([data-filled])')){
       const c=drawn[Number(fig.dataset.galleryI)];if(!c)continue;
       fig.dataset.filled='';
+      paint(fig,c);
+    }
+  };
+  const paint=(fig,c)=>{
       const r=roster.get(c.account),player={account:Number(c.account),name:nameOf(c),team:r?.team??'AD2L'};
       const link=`${SOURCES[r?.league]?.root??'#/all'}/player/${c.account}`; // every Steam player has a profile (parts/scouted.js)
       fig.innerHTML=`${renderer.card(player,null,{own:true,equipmentOverride:c.design}).replace('data-pick=',`data-design-slot="${c.slot}" data-pick=`)}<figcaption>${isNew(c)?'<span class="gallery-new-tag">New</span> ':''}${link?`<a href="${link}">${esc(player.name)}</a>`:esc(player.name)} · ${esc(c.name??`Card ${c.slot+1}`)}${c.primary?' · Primary':''}</figcaption>`;
@@ -1288,14 +1319,14 @@ async function drawGallery(body,{viewer,signIn}) {
       fitDesignCards(fig);
       // A vote updates that card's numbers in place; the order holds until the sort or filter changes.
       mountRating(fig,c.account,c,{viewer,votes,onVote:next=>Object.assign(c,next)});
-    }
   };
-  const draw=()=>{
-    const shown=cards.filter(c=>!unrated||(String(c.account)!==String(viewer)&&votes[`${c.account}:${c.key}`]==null)).sort((a,b)=>
+  const select=(sort,unrated)=>cards.filter(c=>!unrated||(String(c.account)!==String(viewer)&&votes[`${c.account}:${c.key}`]==null)).sort((a,b)=>
       (sort==='rarity'?(PICK_RANK[b.pick]??0)-(PICK_RANK[a.pick]??0)||share(b)-share(a)||b.total-a.total
       :sort==='votes'?b.total-a.total||(PICK_RANK[b.pick]??0)-(PICK_RANK[a.pick]??0)
       :sort==='newest'?(b.at??0)-(a.at??0)
       :0)||nameOf(a).localeCompare(nameOf(b))||a.slot-b.slot);
+  const draw=()=>{
+    const shown=select(sort,unrated);
     const fresh=shown.filter(isNew).length;
     body.innerHTML=`<div class="gallery-bar"><label>Sort <select data-gallery-sort><option value="newest">Newest</option><option value="rarity">Rarity (voted)</option><option value="votes">Most votes</option><option value="name">Player name</option></select></label>
       ${viewer!=null?`<label class="gallery-unrated"><input type="checkbox" data-gallery-unrated${unrated?' checked':''}> Not rated by me</label>`:'<button type="button" class="linkish" data-signin>Sign in with Steam to rate cards</button>'}
@@ -1308,7 +1339,9 @@ async function drawGallery(body,{viewer,signIn}) {
     body.querySelector('[data-signin]')?.addEventListener('click',signIn);
     const grid=body.querySelector('.gallery-grid');wirePlayerCards(grid);paginate();
   };
-  draw();
+  const refreshPhone=phone&&phoneGallery(body,{viewer,signIn,sort,select,nameOf,teamOf:c=>roster.get(String(c.account))?.team,
+    isNew,paint,wire:wirePlayerCards,filter:PAINT_FILTER});
+  if(!phone)draw();
   // Names the Worker doesn't have come from OpenDota, which can be slow: the cards show first, and the
   // ones whose name turns up are drawn again.
   const unnamed=[...new Set(cards.map(c=>String(c.account)).filter(a=>!roster.has(a)&&!strangers.has(a)))];
@@ -1319,6 +1352,7 @@ async function drawGallery(body,{viewer,signIn}) {
   for(const [a,n] of late)strangers.set(a,n);
   const renamed=new Set(cards.filter(c=>nameOf(c)!==before.get(c)));
   if(!renamed.size)return;
+  if(phone){refreshPhone();return;}
   if(sort==='name'){draw();return;}
   body.querySelectorAll('figure[data-filled]').forEach(f=>{if(renamed.has(drawn[Number(f.dataset.galleryI)]))delete f.dataset.filled;});
   fill();

@@ -22,6 +22,7 @@ import { isAdmin } from '../lib/pack-gifts.js';
 import { createPlayerCards, PAINT_FILTER, wirePlayerCards, fitDesignCards } from './player-card.js';
 import { steamName } from './me.js';
 import { mentionParts, mentionDirectory } from '../lib/mentions.js';
+import { activeFeedFilters, compactComposer, feedCommentPreview, mountFeedFilters } from '../lib/app-feed.js';
 import { wireMentions, mentionsOf, forgetMentions } from './feed-mentions.js';
 import { strangerNames, knownNames } from '../lib/scout.js';
 
@@ -70,6 +71,8 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
   // "legendary border", or just "arcana" for an arcana tool, whose type label is its rarity.
   const kindOf = (i) => (typeLabel(i.type) === i.rarity ? i.rarity : `${i.rarity} ${typeLabel(i.type)}`);
   const token = {}; body._feedToken = token;
+  const appFeed = account == null && document.documentElement.classList.contains('app-mode') && !!body.closest('.collection-page');
+  const loadError = (e, retry) => `<p role="alert">${esc(e.message)}${appFeed ? ` <button type="button" data-feed-retry="${retry}">Try again</button>` : ''}</p>`;
   body.innerHTML = '<p>Loading feed…</p>';
   let first, focused = null, data, overrides, strangers;
   // Who you follow and block lives on your collection (lib/feed.js setFollow, setBlock).
@@ -85,7 +88,14 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
   try {
     [first, focused, data, overrides, strangers] = await Promise.all([feedPosts(feedArgs()), focus ? feedPosts({ post: focus }).catch(() => null) : null,
       cardData().catch(() => NO_CARD_DATA), listCards().catch(() => new Map()), knownNames().catch(() => new Map())]);
-  } catch (e) { body.innerHTML = `<p>${esc(e.message)}</p>`; return; }
+  } catch (e) {
+    if (!body.isConnected || body._feedToken !== token) return;
+    // A visible feed-more also dismisses the app's startup splash on a failed first request.
+    body.innerHTML = appFeed ? `<div class="feed-more">${loadError(e, 'initial')}</div>` : loadError(e);
+    const retry = body.querySelector('[data-feed-retry]');
+    if (retry) retry.onclick = () => drawFeed(body, { viewer, signIn, action, swatch, colors, typeLabel, ago, focus, account });
+    return;
+  }
   if (!body.isConnected || body._feedToken !== token || body.dataset.collectionView !== 'feed') return;
   const me = viewer == null ? null : String(viewer), admin = isAdmin(viewer);
   const teams = data.teams, directory = mentionDirectory(teams);
@@ -205,11 +215,19 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
     return live.length >= 3 ? `${html}<button type="button" class="feed-load-more" data-collapse-comments>Show fewer comments</button>` : html;
   };
   const replyFormHtml = (reply = null) => `<form class="feed-reply${reply ? ' feed-reply-thread' : ''}"${reply ? ` data-reply="${esc(reply.id)}"` : ''}><div class="feed-reply-compose"><input name="text" maxlength="${MAX_COMMENT}" placeholder="${reply ? `Reply to ${esc(nameOf(reply.account))}` : 'Add a comment'} · @ to mention, : for emoticons" aria-label="${reply ? 'Write a reply' : 'Add a comment'}" aria-autocomplete="list" aria-expanded="false" autocomplete="off"><div class="feed-emote-suggest" role="listbox" aria-label="Dota emoticon suggestions" hidden></div></div><label class="feed-reply-image" title="Add an image or GIF"><input type="file" name="image" accept="image/png,image/jpeg,image/webp,image/gif" hidden>Image</label><button type="submit">${reply ? 'Reply' : 'Post'}</button><span class="feed-reply-picked" hidden><img alt=""><button type="button" data-unpick-reply aria-label="Remove image">×</button></span></form>`;
+  const commentSummary = (p) => {
+    const top = topComment(p);
+    const { label, text } = feedCommentPreview(shownComments(p), top);
+    return `<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M21 11.5a9 9 0 0 1-9 9 10 10 0 0 1-4-.9L3 21l1.4-5A9 9 0 1 1 21 11.5Z"/></svg>
+      <span>${label}</span>
+      ${text ? `<small><b>${esc(nameOf(top.account))}</b> ${esc(text)}</small>` : ''}`;
+  };
   const commentsHtml = (p) => {
-    const n = shownComments(p).filter((c) => !c.removed).length;
-    return `<h4 class="feed-comments-head">Comments${n ? ` <span>${n}</span>` : ''}</h4>
-    <div class="feed-threads">${threadsHtml(p)}</div>
+    const thread = `<div class="feed-threads">${threadsHtml(p)}</div>
     ${me == null ? '<p class="feed-signin"><button type="button" class="linkish" data-signin>Sign in with Steam</button> to react and comment.</p>' : replyFormHtml()}`;
+    if (appFeed) return `<details class="app-feed-thread"${focus === p.id ? ' open' : ''}><summary>${commentSummary(p)}</summary>${thread}</details>`;
+    const n = shownComments(p).filter((c) => !c.removed).length;
+    return `<h4 class="feed-comments-head">Comments${n ? ` <span>${n}</span>` : ''}</h4>${thread}`;
   };
   const badgesHtml = (list) => list.map((a) => `<span class="feed-badge feed-badge-${a.tier}" title="${esc(a.tip)}">${esc(a.label)}</span>`).join('');
   // Highlighted games need every division's games, a big download, so they load when the first such post
@@ -335,7 +353,11 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
       const p = posts.get(el.dataset.post);
       if (!p || ![p.account, ...(p.comments ?? []).map((c) => c.account)].some((a) => late.has(String(a)))) continue;
       if (el.contains(document.activeElement) || [...el.querySelectorAll('.feed-reply input')].some((i) => i.value)) continue;
-      el.outerHTML = postHtml(p, el.classList.contains('feed-pinned'));
+      const thread = el.querySelector('.app-feed-thread');
+      const replacement = document.createElement('template');
+      replacement.innerHTML = postHtml(p, el.classList.contains('feed-pinned'));
+      if (thread) replacement.content.querySelector('.app-feed-thread').open = thread.open;
+      el.replaceWith(replacement.content);
     }
     mountPosts();
   }
@@ -370,7 +392,9 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
 
   const mine = account != null && account === me;
   // The post box and the filters share the sticky right-hand column (.feed-side).
-  const composeHtml = account != null ? '' : me == null ? '<p class="feed-compose-signin"><button type="button" class="linkish" data-signin>Sign in with Steam</button> to post screenshots, clips and your best games.</p>' : composerHtml();
+  const composeHtml = account != null ? '' : me != null ? composerHtml()
+    : appFeed ? '<button type="button" class="app-feed-compose" data-signin>Sign in with Steam to post</button>'
+      : '<p class="feed-compose-signin"><button type="button" class="linkish" data-signin>Sign in with Steam</button> to post screenshots, clips and your best games.</p>';
   body.innerHTML = `${account == null ? ''
     : `<div class="feed-head"><h3>${mine ? 'Your feed' : `${esc(nameOf(account))}'s feed`}</h3><p>${mine ? 'Your posts, card designs and pack pulls. Delete any of them here.' : `Posts, card designs and pack pulls by ${esc(nameOf(account))}.`} <a href="${SOURCES[roster.get(account)?.league]?.root ?? '#/all'}/cards">${mine ? 'Write a post in Cards › Feed' : 'The whole league in Cards › Feed'}</a></p>${me != null && !mine ? `<p class="feed-profile-actions">${followBtn(account)} ${blockBtn(account)}</p>` : ''}</div>
     ${mine ? autoFormHtml(feedAutoOf(collectionState())) : ''}`}
@@ -405,9 +429,11 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
     if (!(me in nicknames)) nicknames[me] = shownNickname(state);
     posts.set(p.id, p);
     list.insertAdjacentHTML('afterbegin', postHtml(p));
+    foldComposer?.();
     mountPosts();
     moreBox.querySelector('p:only-child')?.remove();
   } });
+  const foldComposer = appFeed && composer ? compactComposer(composer) : null;
   // oldest pages Newest by time; served pages Top and Trending by how many posts came so far.
   let oldest = Infinity, served = 0, more = false, loading = false, viewToken = 0;
   // The players you blocked, each with an Unblock button to bring them back.
@@ -474,7 +500,13 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
     fitAllReacts();
     watchGames();
   }
-  const drawMore = () => { moreBox.innerHTML = more ? '<button type="button" data-more>Load more</button>' : !posts.size && view.scope === 'following' && scoped ? `<p>${following.size ? 'No posts from the players you follow yet.' : 'You are not following anyone yet.'} Follow players from their posts, comments or profile, or switch to Everyone.</p>` : posts.size ? `<p>${view.sort === 'new' ? 'You reached the start of the feed.' : 'That is every post.'}</p>` : view.type !== 'all' ? `<p>No ${esc(FEED_TYPES[view.type].label.toLowerCase())} yet.</p>` : account != null ? '<p>No posts yet.</p>' : '<p>Nothing here yet. Write the first post, save a card design or open a pack.</p>'; };
+  const drawMore = () => {
+    if (more) moreBox.innerHTML = '<button type="button" data-more>Load more</button>';
+    else if (posts.size) moreBox.innerHTML = `<p>${view.sort === 'new' ? 'You reached the start of the feed.' : 'That is every post.'}</p>`;
+    else if (activeFeedFilters(view).length) moreBox.innerHTML = `<p>No posts match these filters.${appFeed ? ' <button type="button" data-feed-clear>Clear filters</button>' : ''}</p>`;
+    else if (view.scope === 'following' && scoped) moreBox.innerHTML = `<p>${following.size ? 'No posts from the players you follow yet.' : 'You are not following anyone yet.'} Follow players from their posts, comments or profile, or switch to Everyone.</p>`;
+    else moreBox.innerHTML = account != null ? '<p>No posts yet.</p>' : '<p>Nothing here yet. Write the first post, save a card design or open a pack.</p>';
+  };
   async function loadMore() {
     if (loading || !more) return;
     loading = true; moreBox.innerHTML = '<p>Loading…</p>';
@@ -484,7 +516,7 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
       if (mark !== viewToken) return;
       Object.assign(nicknames, page.nicknames); more = page.more; add(page.posts);
     }
-    catch (e) { if (mark === viewToken) { moreBox.innerHTML = `<p>${esc(e.message)}</p>`; loading = false; } return; }
+    catch (e) { if (mark === viewToken) { moreBox.innerHTML = loadError(e, 'more'); loading = false; } return; }
     loading = false; drawMore();
   }
   // A new filter or sort starts the list again from its first page.
@@ -493,19 +525,23 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
     body.querySelectorAll('[data-feed-scope]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.feedScope === view.scope)));
     body.querySelectorAll('[data-feed-sort]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.feedSort === view.sort)));
     body.querySelector('.feed-view-range').hidden = view.sort !== 'top';
+    syncFilters?.();
     list.innerHTML = ''; posts.clear(); oldest = Infinity; served = 0; more = false; loading = true;
     moreBox.innerHTML = '<p>Loading…</p>';
     try {
       const page = await feedPosts(feedArgs());
       if (mark !== viewToken || !body.isConnected) return;
       Object.assign(nicknames, page.nicknames); more = page.more; add(page.posts);
-    } catch (e) { if (mark === viewToken) { moreBox.innerHTML = `<p>${esc(e.message)}</p>`; loading = false; } return; }
+    } catch (e) { if (mark === viewToken) { moreBox.innerHTML = loadError(e, 'view'); loading = false; } return; }
     loading = false; drawMore();
   }
-  body.querySelectorAll('.feed-view [data-feed-pick]').forEach((box) => {
-    box.onchange = () => { view[box.dataset.feedPick] = [...box.querySelectorAll('input:checked')].map((i) => i.value); changeView(); };
-  });
-  body.querySelector('.feed-view select[name=range]').onchange = (e) => { view.range = e.target.value; changeView(); };
+  const syncFilters = appFeed ? mountFeedFilters(body, view, changeView) : null;
+  if (!appFeed) {
+    body.querySelectorAll('.feed-view [data-feed-pick]').forEach((box) => {
+      box.onchange = () => { view[box.dataset.feedPick] = [...box.querySelectorAll('input:checked')].map((i) => i.value); changeView(); };
+    });
+    body.querySelector('.feed-view select[name=range]').onchange = (e) => { view.range = e.target.value; changeView(); };
+  }
   // Your own feed's Pack history: every pack you've opened, duplicates too, in place of the posts
   // (lib/feed.js packHistory). Only you can see it; pressing it again brings the posts back.
   const packHistoryHtml = (packs) => `<p class="feed-pack-count">${packs.length} pack${packs.length === 1 ? '' : 's'} opened</p>${packs.map((p) => {
@@ -613,8 +649,10 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
       const box = article.querySelector('.feed-reacts');
       box.innerHTML = reactsHtml(p); fitReacts(box);
       article.querySelector('.feed-react-control:not(.feed-comment-react)').outerHTML = reactionControlHtml(p);
-    } else if (part === 'comments') article.querySelector('.feed-threads').innerHTML = threadsHtml(p);
-    else {
+    } else if (part === 'comments') {
+      article.querySelector('.feed-threads').innerHTML = threadsHtml(p);
+      if (appFeed) article.querySelector('.app-feed-thread summary').innerHTML = commentSummary(p);
+    } else {
       // One comment's reaction button, so drafts in the reply boxes stay put.
       const c = p.comments.find((x) => x.id === part);
       const line = c && article.querySelector(`[data-comment="${CSS.escape(part)}"] > .feed-comment > .feed-comment-react`);
@@ -692,7 +730,12 @@ export async function drawFeed(body, { viewer, signIn, action, swatch, colors, t
     if (!e.target.closest('.feed-reply-compose')) closeSuggestions();
     if (!e.target.closest('.feed-react-control')) closePickers();
     if (!e.target.closest('.feed-comment-more')) body.querySelectorAll('.feed-more-menu:not([hidden])').forEach((m) => { m.hidden = true; m.previousElementSibling.setAttribute('aria-expanded', 'false'); });
-    if (e.target.closest('[data-more]')) return loadMore();
+    if (e.target.closest('[data-more], [data-feed-retry="more"]')) return loadMore();
+    if (e.target.closest('[data-feed-retry="view"]')) return changeView();
+    if (e.target.closest('[data-feed-clear]')) {
+      Object.assign(view, { type: [], exclude: [], range: 'all' });
+      return changeView();
+    }
     const scopeBtn = e.target.closest('[data-feed-scope]');
     if (scopeBtn) { if (view.scope !== scopeBtn.dataset.feedScope) { view.scope = scopeBtn.dataset.feedScope; changeView(); } return; }
     const sortBtn = e.target.closest('[data-feed-sort]');

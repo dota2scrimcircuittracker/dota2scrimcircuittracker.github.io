@@ -17,6 +17,7 @@ import { PLAYER_PACK_CAP, PLAYER_PACK_ODDS } from "../lib/player-packs.js";
 import { METRICS } from "../lib/tiers.js";
 import { pctText, SUB_COUNT } from "../lib/card-bonus.js";
 import { playerProfile, bestFound, subPick, PLAYER_BUILDS_OPEN } from "../lib/player-collection.js";
+import { appPacks, arrangePacks, mountPackDeck } from "./app-packs.js";
 
 export const RARITY_COLOR = { common: "#b0b8c4", rare: "#4b8bff", epic: "#a15cff", legendary: "#ffb02e", arcana: "#ff5fa8" };
 const RANK = ["common", "rare", "epic", "legendary", "arcana"];
@@ -206,16 +207,18 @@ export async function mountPlayerPacks(host, { getState = () => null, run, accou
           <div class="wp-front"><p class="wp-rarity">${label(c.rarity)} · Pos ${c.pos}</p>${shown(c.account, c.rarity, c.pos, c.entry, c)}<p class="wp-hint">Turn the card over for its bonuses.</p></div></div>`).join("")}</div>
           <button type="button" class="wp-reveal-all" data-wp-reveal-all>Reveal all</button></div>` : ""}
       ${fantasyHref ? `<p class="wc-help wp-fantasy-link">Your players and the cards you build from them are on <a href="${esc(fantasyHref)}">the Winter Mini's Fantasy tab</a>.</p>` : ""}`;
+    arrangePacks(host);
     paintCards(host, designs, v.nameOf);
     const heading = host.querySelector("[data-wp-heading]"), all = host.querySelector("[data-wp-reveal-all]");
     const say = () => {
       const k = revealed.filter(Boolean).length;
-      if (heading) heading.textContent = k === 5 ? "Pack opened" : k ? `${k} of 5 revealed` : "Click a card to reveal it";
+      if (heading) heading.textContent = k === 5 ? "Pack opened" : k ? `${k} of 5 revealed` : appPacks(host) ? "Tap a card to reveal it" : "Click a card to reveal it";
       if (all) all.hidden = k === 5;
     };
     say();
     host.querySelectorAll("[data-wp-flip]").forEach((b) => (b.onclick = () => { const i = Number(b.dataset.wpFlip); revealed[i] = true; b.closest(".wp-pull").classList.add("revealed"); say(); }));
     if (all) all.onclick = () => host.querySelectorAll(".wp-pull:not(.revealed) [data-wp-flip]").forEach((b, i) => setTimeout(() => b.click(), reduced() ? 0 : i * 120));
+    if (pulls) mountPackDeck(host.querySelector(".wp-results"));
     host.querySelectorAll("[data-wp-pos]").forEach((b) => (b.onclick = () => { ownedPos = b.dataset.wpPos; draw(); }));
     wireCollection();
     host.querySelectorAll("[data-wp-open]").forEach((b) => (b.onclick = async () => {

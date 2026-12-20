@@ -25,8 +25,8 @@ export const closesText = (cup = CUP) => `${new Date(cup.votingAt).toLocaleStrin
 function seen() { try { return !!localStorage.getItem(SEEN_KEY); } catch { return false; } }
 function markSeen() { try { localStorage.setItem(SEEN_KEY, "1"); } catch { /* not remembered */ } }
 
-let card = null;
-function close() { markSeen(); card?.remove(); card = null; }
+let card = null, watch = null;
+function close() { markSeen(); watch?.disconnect(); watch = null; card?.remove(); card = null; }
 export const dropCupNotice = (id) => { if (id === CUP.id) close(); };
 
 function show(go) {
@@ -41,7 +41,29 @@ function show(go) {
     <div class="tour-btns"><button type="button" class="tour-btn cup-later">Later</button><button type="button" class="tour-btn tour-primary cup-go">Enter the Cup</button></div>`;
   card.querySelector(".cup-later").onclick = close;
   card.querySelector(".cup-go").onclick = () => { close(); go("#/gallery/cup"); };
-  document.body.append(card);
+  // In the app the floating notice covers the card votes and pack controls.
+  // Keep the Cup and its deadline above the Feed, in the page's scroll flow.
+  const app = document.querySelector(".app-mode #app");
+  if (app) {
+    card.classList.add("app-cup-banner");
+    card.setAttribute("role", "region");
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.append(card.querySelector("b"), card.querySelector("em"));
+    details.append(summary, card.querySelector("span"));
+    card.prepend(details);
+    const later = card.querySelector(".cup-later");
+    later.setAttribute("aria-label", "Dismiss Cup notice");
+    later.textContent = "×";
+    const place = () => {
+      const host = app.querySelector(".app-card-nav:not([hidden]) ~ .collection-host");
+      if (!host) card.remove();
+      else if (card.parentNode !== app) host.before(card);
+    };
+    watch = new MutationObserver(place);
+    watch.observe(app, { childList: true });
+    place();
+  } else document.body.append(card);
 }
 
 // here() is the current "#/..." route; go(href) navigates in-app.
