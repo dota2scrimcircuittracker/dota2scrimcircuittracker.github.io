@@ -2,7 +2,7 @@
  "season": "S48 Explorer League - Amateur Dota 2 League",
  "playon_season_id": 670,
  "league_id": 20077,
- "updated": "2026-12-20T13:05:24.076Z",
+ "updated": "2026-12-20T22:09:49.324Z",
  "teams": [
   {
    "id": 13288,
@@ -41558,6 +41558,20 @@
    1
   ],
   "154390881": [
+   1797782546,
+   "Warlock",
+   0,
+   5,
+   16,
+   28,
+   1,
+   1797779392,
+   "Lion",
+   1,
+   6,
+   16,
+   20,
+   1,
    1797721588,
    "Sven",
    0,
