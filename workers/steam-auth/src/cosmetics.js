@@ -14,7 +14,8 @@ import { refillPlayerPacks, spendPlayerPack, openPlayerPack, applyPlayerPackGran
 import { makeBuild, fantasyCards, PLAYER_BUILDS_OPEN } from '../../../public/lib/player-collection.js';
 import { miniNights, checkLineup } from '../../../public/lib/mini-fantasy.js';
 import { cleanSubscription, pushEndpointOk, sendPush, noticePush } from './webpush.js';
-import { isPostId, postOwner, toggleReaction, reactionTally, addComment, deleteComment, dropCommenter, reactToComment, pushNotice, markNoticesSeen, cardPostId, FEED_PAGE, COMMENT_GAP, POST_GAP, MAX_IMAGES, MAX_IMAGE_BYTES, userPostId, buildUserPost, canRemovePost, feedAutoOf, setFeedAuto, pullPost, dedupePulls, mergePull, mergePulls, PULL_MERGE_MS, packHistory, setFollow, setBlock, setBan, isBanned, feedTypesOf, feedExcludesOf, feedShows, feedSortOf, feedRangeOf, FEED_RANGES, FEED_TYPES, postScore, sortFeed, castPollVote, pollTally } from '../../../public/lib/feed.js';
+import { isPostId, postOwner, toggleReaction, reactionTally, addComment, deleteComment, dropCommenter, reactToComment, pushNotice, isBlocked, cardPostId, FEED_PAGE, COMMENT_GAP, POST_GAP, MAX_IMAGES, MAX_IMAGE_BYTES, userPostId, buildUserPost, canRemovePost, feedAutoOf, dedupePulls, mergePull, mergePulls, PULL_MERGE_MS, packHistory, setFollow, setBlock, setBan, isBanned, feedTypesOf, feedExcludesOf, feedShows, feedSortOf, feedRangeOf, FEED_RANGES, FEED_TYPES, postScore, sortFeed, castPollVote, pollTally } from '../../../public/lib/feed.js';
+import { saveSharing, sharedPull, readNotices } from './feed-settings.js';
 import { pingTargets, plainMentions } from '../../../public/lib/mentions.js';
 import { CUP, CUPS, ARCANA_CUP_ID, PRIZES, CATEGORIES, MAX_STRIKES, categoryOf, entryId, seedBracket, buildBracket, dueMatches, forfeits, isVotable, decideMatch, placings, podium, arcanaCards, phaseAt, threadAccess, cardsOf, matchReady, cleanPick, countVotes, pickLateSeat, lateSeats, lateOpen, roundLength, tieStep, TIE_EXTRA } from '../../../public/lib/arcana-cup.js';
 import { buyItem, creditTokens, tokensForPayment, bundleFor, reverseTokens, giftItem, buySlot, orderCommission, refundCommission, refundable, REFUND_WINDOW_MS } from '../../../public/lib/shop.js';
@@ -62,7 +63,7 @@ export function restoreScreenPacks(state, receipts, now=Date.now()) {
 const LOGGED=['epic','legendary'];
 const pullRow=(account,openedAt,packType,rewards)=>{const items=(rewards??[]).map(r=>r.key).filter(k=>LOGGED.includes(itemByKey(k)?.rarity));return items.length?{account,at:openedAt,packType,items}:null;};
 // A pack opened now posts what the player's auto-post settings let through (lib/feed.js pullPost).
-const autoPullRow=(state,account,openedAt,packType,result)=>{const post=pullPost(result.rewards,result.screens,feedAutoOf(state),k=>itemByKey(k)?.rarity);return post&&{account,at:openedAt,packType,...post};};
+const autoPullRow=(state,account,openedAt,packType,result)=>{const post=sharedPull(state,result.rewards,result.screens,k=>itemByKey(k)?.rarity);return post&&{account,at:openedAt,packType,...post};};
 const pullKey=(at,account,requestId)=>`pull:${String(at).padStart(15,'0')}:${account}:${requestId}`;
 
 // One serialized vault for this league. Inventory, receipts, daily grants and appearance
@@ -475,10 +476,15 @@ export class CosmeticsVault {
     if(id.startsWith('c:')||id.startsWith('u:')){const p=await storage.get(`post:${id}`);return p&&{id,...p};}
     const p=await storage.get(`pull:${id.slice(2)}`);return p&&{id,kind:'pull',...p};
   }
+  // Leave the website inbox alone for accounts with no installed-app settings or phone.
+  async skipAppNotice(txn,to,state,notice) {
+    if(!isBlocked(state,notice.from))return false;
+    return typeof state.feedAuto?.arcana==='boolean'||!!(await txn.get(`push:${to}`))?.length;
+  }
   // A Feed notice (lib/feed.js pushNotice) for a player who has a collection; others never signed in.
   async notify(txn,to,notice) {
     const toState=await txn.get(`user:${to}`);
-    if(toState){await txn.put(`user:${to}`,pushNotice(toState,notice));await this.queuePush(txn,to,notice);}
+    if(toState&&!await this.skipAppNotice(txn,to,toState,notice)){await txn.put(`user:${to}`,pushNotice(toState,notice));await this.queuePush(txn,to,notice);}
   }
   // Push notifications (src/webpush.js): a notice for a player whose phone signed up is queued in the
   // same transaction as the notice, and the alarm sends the queue a few at a time (a request may make
@@ -494,6 +500,9 @@ export class CosmeticsVault {
     const subject=this.env?.VAPID_SUBJECT||'https://dota2scrimcircuittracker.github.io';
     let sends=0;
     for(const [k,{to,notice}] of rows) {
+      // A player may have blocked the sender after this delivery was queued.
+      const recipient=await storage.get(`user:${to}`);
+      if(!recipient||isBlocked(recipient,notice.from)){await storage.delete(k);continue;}
       const subs=await storage.get(`push:${to}`)??[],gone=new Set();
       if(sends&&sends+subs.length>PUSH_SENDS)break; // the rest wait for the next alarm
       // Without the key, or a day late, the notice still waits in the heart; only the push is dropped.
@@ -1003,7 +1012,7 @@ export class CosmeticsVault {
             if(image)await txn.put(`cmedia:${post}:${comment.id}`,{type:comment.image.type,bytes:image});
             // The oldest comments fall off the end of the list; their pictures go with them.
             for(const gone of (before??[]).filter(c=>c.image&&!comments.some(x=>x.id===c.id)))await txn.delete(`cmedia:${post}:${gone.id}`);
-            const notify=(to,kind)=>this.notify(txn,to,{kind,post,from:account,fromName:shownNickname(saved),text:plainMentions(comment.text).slice(0,120),at:now});
+            const notify=(to,kind)=>this.notify(txn,to,{kind,post,comment:comment.id,from:account,fromName:shownNickname(saved),text:plainMentions(comment.text).slice(0,120),at:now});
             if(parent&&parent.account!==account)await notify(parent.account,'reply');
             if(owner!==account&&owner!==parent?.account)await notify(owner,'comment');
             // @mentions (lib/mentions.js): anyone not already told above.
@@ -1089,7 +1098,7 @@ export class CosmeticsVault {
           const notice={kind:'announce',post,from:account,fromName:'Fav',text,at:now};
           let sent=0;
           for(const [k,state] of await txn.list({prefix:'user:',limit:5000})) {
-            if(k.slice(5)===account)continue;
+            if(k.slice(5)===account||await this.skipAppNotice(txn,k.slice(5),state,notice))continue;
             const kept={...state,notices:(state.notices??[]).filter(n=>!(n.kind==='announce'&&n.post===post))};
             await txn.put(k,pushNotice(kept,notice));sent++;
             await this.queuePush(txn,k.slice(5),notice);
@@ -1109,8 +1118,8 @@ export class CosmeticsVault {
         }
         else if(body.action==='follow')result={state:setFollow(saved,account,body.target,body.follow!==false)};
         else if(body.action==='block')result={state:setBlock(saved,account,body.target,body.block!==false)};
-        else if(body.action==='feed-auto')result={state:setFeedAuto(saved,body)};
-        else if(body.action==='notices-seen')result={state:markNoticesSeen(saved,Date.now())};
+        else if(body.action==='feed-auto')result={state:saveSharing(saved,body)};
+        else if(body.action==='notices-seen')result={state:readNotices(saved,Date.now(),body.ids)};
         else if(body.action==='rate') {
           // One vote per voter per design, never your own; the design is read here, not sent.
           const target=String(body.target??'');

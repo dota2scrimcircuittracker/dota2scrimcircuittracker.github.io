@@ -1,0 +1,362 @@
+/* Home feed only. The same posts on profile pages keep their grid/list controls. */
+/* Poll choices, screens and embedded clips have an intrinsic width. Let the
+   post's grid tracks shrink to the viewport instead of clipping its controls. */
+html.app-mode .collection-host .feed-body :is(.feed-post, .feed-user-body, .feed-poll) {
+  min-width: 0; grid-template-columns: minmax(0, 1fr);
+}
+html.app-mode .collection-host .feed-body .feed-post > * { min-width: 0; }
+@media (max-width: 900px) {
+  html.app-mode .collection-host .feed-body > .feed-side {
+    justify-self: stretch; max-width: none; grid-template-columns: minmax(0, 1fr);
+  }
+}
+html.app-mode .collection-dialog .feed-side .app-feed-compose {
+  display: flex; align-items: center; gap: 10px; width: 100%; min-height: 46px;
+  margin: 0 0 10px; padding: 0 14px; border-radius: 14px; clip-path: none; box-shadow: none;
+  font: 500 15px/1 var(--body); text-transform: none; letter-spacing: 0; color: var(--bone);
+}
+.app-feed-compose svg { color: var(--jade); }
+.app-feed-compose[data-signin] { justify-content: center; }
+html.app-mode .feed-side .app-feed-compose + .feed-compose[hidden] { display: none; }
+html.app-mode .feed-side .app-feed-compose + .feed-compose :is(textarea, input, select) { min-width: 0; font-size: 16px; }
+html.app-mode .feed-side .app-feed-compose + .feed-compose :is(.feed-compose-tool, .feed-compose-post) { min-height: 42px; }
+html.app-mode .feed-side .feed-view[data-app-filter="sheet"] {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+  padding: 0; border: 0; background: none;
+}
+html.app-mode .feed-view[data-app-filter="sheet"] .feed-view-scope { flex: 1 0 100%; }
+html.app-mode .feed-view[data-app-filter="sheet"] .feed-view-sort { flex: 1 1 auto; }
+html.app-mode .feed-view[data-app-filter="sheet"] :is(.feed-view-scope, .feed-view-sort) button {
+  flex: 1 1 auto; min-height: 38px; padding: 0 6px; font: 600 14px/1 var(--body);
+}
+html.app-mode .collection-dialog .feed-view .app-feed-filter,
+html.app-mode .collection-dialog .app-feed-active button,
+html.app-mode .collection-dialog .feed-more :is([data-feed-retry], [data-feed-clear]) {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+  min-height: 44px; padding: 0 14px; border: 1px solid var(--seam); border-radius: 99px;
+  color: var(--bone); font: 600 14px/1 var(--body); letter-spacing: 0; text-transform: none;
+  background: var(--stone); box-shadow: none; clip-path: none;
+}
+html.app-mode .collection-dialog .feed-view .app-feed-filter.filtered { color: var(--jade); border-color: var(--jade); }
+html.app-mode .app-feed-active {
+  display: flex; flex: 1 0 100%; min-width: 0; gap: 6px; overflow-x: auto; scrollbar-width: none;
+}
+html.app-mode .app-feed-active:empty { display: none; }
+html.app-mode .collection-dialog .app-feed-active button {
+  flex: none; min-height: 38px; padding: 0 12px; font-size: 13px; white-space: nowrap;
+}
+.app-feed-active button::after { content: "×"; color: var(--dust); font-size: 18px; }
+@media (max-width: 360px) {
+  html.app-mode .collection-dialog .feed-view .app-feed-filter { padding: 0 9px; }
+  html.app-mode .feed-view[data-app-filter="sheet"] .feed-view-sort button { font-size: 13px; }
+  html.app-mode .app-feed-filter svg { display: none; }
+}
+
+/* The native dialog keeps focus and the keyboard's Back/Escape dismissal local to the sheet. */
+html:has(.app-feed-sheet[open]) { overflow: hidden; }
+html.app-mode dialog.app-feed-sheet {
+  position: fixed; inset: auto 0 0; margin: auto auto 0; padding: 0; overflow: hidden;
+  width: min(100%, 520px); max-width: none; max-height: none; box-sizing: border-box;
+  border: 0; border-top: 1px solid var(--seam); border-radius: 22px 22px 0 0;
+  color: var(--bone); background: var(--feed-panel, var(--stone));
+}
+.app-feed-sheet::backdrop { background: rgb(0 0 0 / 65%); }
+.app-feed-sheet form { display: flex; flex-direction: column; max-height: 90vh; max-height: 90dvh; }
+.app-feed-sheet header, .app-feed-sheet footer {
+  flex: none; display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 12px 18px; margin: 0;
+}
+.app-feed-sheet header { border-bottom: 1px solid var(--seam); }
+.app-feed-sheet header strong { font: 700 22px/1.1 var(--display); letter-spacing: .01em; }
+.app-feed-sheet footer {
+  padding-bottom: max(16px, env(safe-area-inset-bottom)); border-top: 1px solid var(--seam);
+}
+html.app-mode dialog.app-feed-sheet button {
+  min-height: 44px; padding: 0 16px; border: 1px solid var(--seam); border-radius: 99px;
+  background: var(--stone); color: var(--bone); clip-path: none; box-shadow: none;
+  font: 600 15px/1 var(--body); text-transform: none; letter-spacing: 0;
+}
+html.app-mode dialog.app-feed-sheet [data-cancel] { width: 44px; padding: 0; font-size: 23px; }
+html.app-mode dialog.app-feed-sheet button[type="submit"] {
+  flex: 1; background: var(--jade); border-color: var(--jade); color: var(--ink);
+}
+.app-feed-options { padding: 16px 18px 18px; overflow-y: auto; overscroll-behavior: contain; }
+.app-feed-options .feed-view-range[hidden] { display: none; }
+.app-feed-options .feed-view-range:not([hidden]) { margin-bottom: 14px; }
+.app-feed-options .feed-view-range select { min-height: 44px; flex: 1; font-size: 16px; }
+.app-feed-options fieldset { display: flex; flex-wrap: wrap; gap: 7px; }
+.app-feed-options fieldset + fieldset { margin-top: 20px; }
+.app-feed-options fieldset legend {
+  padding: 0 0 9px; color: var(--bone); font: 600 15px/1.3 var(--body); letter-spacing: 0; text-transform: none;
+}
+html.app-mode dialog.app-feed-sheet .app-feed-options fieldset label {
+  display: flex; flex-direction: row; align-items: center; gap: 7px; cursor: pointer; min-height: 44px;
+  padding: 0 12px; border: 1px solid var(--seam); border-radius: 12px; color: var(--bone);
+  background: var(--stone); font: 500 14px/1.2 var(--body); text-transform: none; letter-spacing: 0;
+}
+html.app-mode dialog.app-feed-sheet .app-feed-options fieldset label:has(input:checked) {
+  border-color: var(--jade); background: rgba(var(--jade-rgb), .1);
+}
+.app-feed-options fieldset input { flex: none; width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; accent-color: var(--jade); }
+.app-feed-options fieldset small { flex-basis: 100%; color: var(--dust); }
+
+/* Keep the best visible comment in the stream without a reply form under every post. */
+html.app-mode .collection-dialog .feed-post .feed-comments:has(.app-feed-thread) {
+  padding: 0 14px; margin: 6px 0 0; border-top: 1px solid var(--feed-line);
+}
+.app-feed-thread summary {
+  display: flex; gap: 8px; min-height: 44px; align-items: center; cursor: pointer;
+  list-style: none; color: var(--bone); font: 600 14px/1.35 var(--body);
+}
+.app-feed-thread summary::-webkit-details-marker { display: none; }
+.app-feed-thread summary :is(svg, span) { flex: none; }
+.app-feed-thread summary small {
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 13px; color: var(--dust); font-weight: 400;
+}
+.app-feed-thread summary::after, .app-feed-compose[aria-expanded]::after {
+  content: ""; flex: none; width: 7px; height: 7px; margin: 0 4px 3px auto;
+  border: solid var(--dust); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.app-feed-thread[open] summary::after, .app-feed-compose[aria-expanded=true]::after { transform: rotate(225deg); margin-bottom: -3px; }
+.app-feed-thread[open] summary small { display: none; }
+html.app-mode .collection-dialog .app-feed-thread .feed-reply-compose input { height: 42px; font-size: 16px; }
+html.app-mode .collection-dialog .app-feed-thread .feed-reply :is(.feed-reply-image, button[type="submit"]) { min-height: 42px; }
+html.app-mode .collection-dialog .app-feed-thread .feed-reply-image { min-width: 42px; }
+html.app-mode .collection-dialog .feed-more p:has(button) {
+  display: grid; justify-items: center; gap: 12px; text-align: center;
+}
+
+/* Keep controls and conversations on the same surfaces as the app shell. */
+html.app-home .feed-body :is(.feed-side, .feed-view, .feed-fresh, .app-feed-compose, .feed-draft-tools button)[hidden],
+html.app-mode .social-sheet [hidden] { display: none !important; }
+html.app-home.app-feed .feed-body .feed-side {
+  display: flex; flex-direction: column; align-items: stretch; padding-block: 10px;
+  gap: 8px; color: var(--bone); max-width: none;
+}
+html.app-home.app-feed .feed-body .feed-side > :is(.app-feed-compose, .feed-compose) { margin: 0; }
+html.app-home.app-feed .feed-body .feed-side .feed-view { order: -1; }
+html.app-home.app-feed .feed-body .feed-side:has(.app-feed-compose[aria-expanded=true]) .feed-view { display: none; }
+html.app-home .feed-body .feed-view[data-app-filter] :is(.feed-view-scope, .feed-view-sort) {
+  padding: 0; gap: 4px; background: none; border: 0; color: var(--bone); min-width: 0; flex-wrap: wrap;
+}
+html.app-home .feed-body .feed-view[data-app-filter] :is(.feed-view-scope, .feed-view-sort) button {
+  min-height: 44px; font: 500 14px/1.2 var(--body); color: var(--dust); background: transparent;
+  border: 0; box-shadow: none; clip-path: none; letter-spacing: 0; text-transform: none;
+}
+html.app-home .feed-body .feed-view[data-app-filter] .feed-view-scope button {
+  padding: 0 8px; font-weight: 600; font-size: 16px;
+  border-radius: 0; border-bottom: 2px solid var(--app-line);
+}
+html.app-home .feed-body .feed-view[data-app-filter] .feed-view-scope button[aria-checked=true] {
+  color: var(--bone); border-color: var(--jade);
+}
+html.app-home .feed-body .feed-view[data-app-filter] .feed-view-sort button[aria-checked=true] {
+  color: var(--bone); background: color-mix(in srgb, var(--bone) 12%, var(--app-panel)); font-weight: 650;
+}
+html.app-home .feed-body .feed-side :is(.app-feed-compose, button.app-feed-filter) {
+  color: var(--bone); background: var(--app-base); border: 1px solid var(--app-line);
+}
+html.app-home .feed-body .feed-side .feed-compose {
+  display: grid; min-width: 0; padding: 0 12px 12px; grid-template-columns: minmax(0,1fr);
+}
+html.app-home .feed-body .feed-compose :is(textarea,input,select) { color: var(--bone); background: var(--app-panel); }
+html.app-home .feed-body .feed-compose :is(textarea,input)::placeholder { color: var(--dust); }
+html.app-home .feed-body .feed-compose .feed-compose-bar { gap: 8px; }
+html.app-home .feed-body .feed-compose .feed-compose-bar .feed-compose-count:empty { display: none; }
+/* Let Tab and touch reach the native image picker while keeping the visible label. */
+html.app-home :is(label.feed-compose-tool,.feed-reply-image) { position: relative; }
+html.app-home :is(label.feed-compose-tool,.feed-reply-image) input[type=file] {
+  display: block; position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0; opacity: 0; cursor: pointer;
+}
+html.app-home :is(label.feed-compose-tool,.feed-reply-image):has(:focus-visible) { outline: 2px solid var(--jade); outline-offset: 2px; }
+html.app-home .feed-body .feed-compose .feed-compose-bar :is(.feed-compose-tool,.feed-compose-post) {
+  min-height: 44px; margin: 0; padding: 0 12px; font: 500 14px/1.2 var(--body); color: var(--bone);
+  text-transform: none; letter-spacing: 0; border-radius: 22px; background: var(--app-panel);
+  border: 1px solid var(--app-line); box-shadow: none; clip-path: none;
+}
+html.app-home .feed-body .feed-compose .feed-compose-bar .feed-compose-tool[aria-pressed=true] { border-color: var(--jade); }
+html.app-home .feed-body .feed-compose .feed-compose-bar .feed-compose-post {
+  background: var(--bone); color: var(--app-base); margin-inline-start: auto; min-width: 78px; font-weight: 650;
+}
+.feed-draft-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; min-height: 44px; }
+.feed-draft-tools small { margin-right: auto; }
+html.app-home .feed-body .feed-draft-tools button {
+  min-height: 44px; padding: 0 8px; color: var(--bone); background: transparent; border: none;
+  font: 500 14px/1.2 var(--body); text-transform: none; letter-spacing: 0;
+}
+html.app-home .feed-body .feed-return { display: inline-flex; align-items: center; min-height: 44px; color: var(--bone); }
+html.app-home .feed-body .feed-fresh {
+  position: sticky; top: 68px; z-index: 3; display: block; margin: 0 auto 8px;
+  min-height: 44px; border-radius: 24px; background: var(--bone); color: var(--app-base);
+}
+html.app-home .feed-body .feed-post :is(.feed-permalink, .feed-permalink time, header > span:not(.feed-tools)) {
+  color: var(--dust); font: 400 13px/1.25 var(--body);
+}
+html.app-home.app-feed .feed-body .feed-permalink { grid-column: 3; white-space: nowrap; text-decoration: none; }
+html.app-home .feed-body .feed-post .feed-user-foot {
+  display: flex; justify-content: flex-start; gap: 8px; padding-block: 4px;
+}
+html.app-home .feed-body .feed-post .feed-user-foot .feed-reacts { padding: 0; flex: 1; }
+html.app-home .feed-body .feed-post .feed-user-foot :is(.feed-react-main, .feed-share) {
+  display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 6px;
+  min-width: 44px; min-height: 44px; padding: 0 8px; color: var(--bone); background: var(--app-panel);
+  border: none; box-shadow: none; font: 500 14px/1 var(--body); text-transform: none; letter-spacing: 0;
+}
+html.app-home .feed-body .feed-post .feed-user-foot .feed-share { margin-inline-start: auto; }
+html.app-home .feed-body .feed-post .feed-threads .feed-target {
+  background: color-mix(in srgb, var(--jade) 14%, var(--app-panel)); border-radius: 10px;
+  padding: 8px; scroll-margin-block: 86px;
+}
+html.app-home .feed-body .feed-post .feed-threads .feed-target > .feed-comment::before {
+  content: 'Selected reply'; display: block; color: var(--bone); font: 600 12px/1.5 var(--body);
+}
+html.app-home .feed-body .feed-post :is(.feed-more-menu, .feed-reply input, .feed-post-text, .feed-comments, .feed-user-body, .feed-comment, .feed-poll-choice) { color: var(--bone); }
+html.app-home .feed-body .feed-post :is(.feed-more-menu, .feed-reply input, .feed-reply-image, .feed-reacts button, .feed-comment .feed-react-main) {
+  background-color: var(--app-panel); color: var(--bone); border-color: var(--app-line);
+}
+html.app-home .feed-body .feed-post .feed-reply input::placeholder { color: var(--dust); }
+html.app-home .feed-body .feed-post .feed-reply input { min-height: 44px; font-size: 16px; }
+html.app-home .feed-body .feed-post .feed-comment .feed-more-menu button { min-height: 44px; color: var(--bone); }
+html.app-home .feed-body .feed-post .feed-comment .feed-more-menu button:hover { background: var(--app-base); }
+html.app-home .feed-body .feed-post .feed-comments { font-size: 15px; }
+html.app-home .feed-body .feed-post .feed-error:not(:empty) { color: var(--bone); }
+html.app-home .profile-feed .feed-tools:has(+ .app-post-more) { display: none; }
+html.app-home .profile-feed .app-post-more { min-width: 44px; min-height: 44px; }
+html.app-home .profile-feed .app-post-more svg { height: 20px; width: 20px; }
+html.app-home .feed-body .feed-list { scroll-margin-top: 68px; }
+html.app-home .feed-body .feed-more { color: var(--dust); }
+html.app-home .feed-body .feed-more a { color: var(--bone); }
+html.app-home .feed-body :is(.feed-auto, .feed-auto label, .feed-auto legend, .feed-auto fieldset, .feed-auto-note) {
+  color: var(--bone); background: var(--app-panel); border-color: var(--app-line);
+}
+@media(max-width: 360px) {
+  html.app-home .feed-body .feed-view[data-app-filter] .feed-view-sort button { font-size: 13px; padding-inline: 5px; }
+  html.app-home .feed-body .feed-side .app-feed-filter { padding-inline: 10px; }
+}
+
+/* Account controls and public-post reporting also serve the Me and Cards pages. */
+html:has(dialog.social-sheet[open]) { overflow: hidden; }
+dialog.social-sheet {
+  position: fixed; inset: auto 0 0; margin: auto auto 0; width: min(100%, 480px);
+  max-height: 90dvh; max-width: none; overflow-y: auto; overscroll-behavior: contain;
+  border: 1px solid var(--app-line); background: var(--app-panel); color: var(--bone);
+  border-radius: 20px 20px 0 0; padding: 0 18px max(18px,env(safe-area-inset-bottom)); box-sizing: border-box;
+  font: 400 15px/1.4 var(--body);
+}
+dialog.social-sheet::backdrop { background: rgb(0 0 0 / 58%); }
+.social-sheet header { position: sticky; top: 0; background: var(--app-panel); display: flex; align-items: center; padding-block: 10px; justify-content: space-between; }
+.social-sheet :is(h2,h3,legend) { color: var(--bone); font: 600 16px/1.3 var(--body); text-transform: none; letter-spacing: 0; margin: 0; }
+.social-sheet h2 { font-size: 20px; }
+.social-sheet :is(form, .social-loading > section, .social-actions) { padding-block: 14px; border-top: 1px solid var(--app-line); }
+.social-sheet fieldset { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 0 0 12px; padding: 0; border: none; }
+.social-sheet label { display: flex; gap: 8px; min-height: 44px; align-items: center; color: var(--bone); font: inherit; letter-spacing: 0; text-transform: none; }
+.social-sheet label:has(textarea) { display: block; margin-bottom: 12px; }
+.social-sheet input[type=checkbox] { accent-color: var(--jade); width: 19px; height: 19px; margin: 0; }
+.social-sheet .social-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.social-sheet :is(button, a) {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+  background: var(--app-base); color: var(--bone); border: 1px solid var(--app-line); border-radius: 14px;
+  padding: 0 14px; font: 500 14px/1.2 var(--body); text-transform: none; text-decoration: none;
+  box-shadow: none; clip-path: none; letter-spacing: 0;
+}
+.social-sheet button[type=submit] { background: var(--bone); color: var(--app-base); }
+.social-sheet p { color: var(--dust); margin: 6px 0 12px; }
+.social-sheet [role=status]:empty { display: none; }
+.social-sheet textarea { margin-top: 8px; width: 100%; background: var(--app-base); color: var(--bone); font: 400 16px/1.4 var(--body); }
+.social-sheet textarea { border-radius: 10px; border: 1px solid var(--app-line); padding: 10px; }
+.social-sheet textarea::placeholder { color: var(--dust); }
+html.app-home.app-feed .feed-body .feed-side.feed-creation {
+  position: static; width: auto; max-height: none; max-width: 600px;
+  margin: 0 auto; padding: 16px; border-radius: 16px; gap: 14px;
+}
+html.app-home.app-feed .feed-creation h2 { font: 650 21px/1.2 var(--body); color: var(--bone); margin: 0; text-transform: none; letter-spacing: 0; }
+html.app-home.app-feed .feed-creation p { margin: 0; color: var(--dust); font: 400 15px/1.45 var(--body); }
+html.app-home.app-feed .feed-creation button[data-signin] { background: var(--bone); color: var(--app-base); font-weight: 650; }
+html.app-home.app-feed .feed-creation > [data-compose-cancel] { min-height: 44px; color: var(--bone); background: none; }
+html.app-home.app-feed .feed-creation .feed-compose textarea { font-size: 16px; min-height: 96px; }
+html.app-home.app-feed .feed-creation .feed-compose input { font-size: 16px; }
+html.app-home.app-feed .feed-creation .feed-compose :is(.feed-compose-bar, .feed-compose-extra) { min-width: 0; }
+html.app-home.app-feed .feed-creation .feed-compose .feed-compose-error { color: var(--bone); }
+
+/* The card editor owns a dark palette in Light. Resolve the app colors before
+   entering the collection so card styling doesn't recolor the public Feed. */
+html.app-home {
+  --social-ink: var(--bone); --social-sub: var(--dust); --social-accent: var(--jade);
+}
+html.app-home.light #app .collection-page .feed-body :is(
+  button, input, select, textarea, .feed-post, .feed-compose, .feed-view, .feed-game,
+  .feed-auto fieldset, .feed-emote-suggest, .feed-mention-suggest, .feed-more-menu
+):not(.ft-card *) {
+  --bone: var(--social-ink); --dust: var(--social-sub); --dim: var(--social-sub);
+  --jade: var(--social-accent); --stone: var(--app-panel); --ink: var(--app-base);
+  --cu-ink: var(--bone); --cu-soft: var(--dust); --cu-link: var(--jade);
+  --seam: var(--app-line); color-scheme: light;
+}
+html.app-home.app-feed .feed-body .feed-post > header {
+  grid-template-columns: 36px minmax(0, max-content) max-content minmax(0, 1fr) 44px;
+  align-items: center; padding-block: 8px;
+}
+html.app-home.app-feed .feed-body .feed-post > header:not(:has(> span:not(.feed-tools))) {
+  grid-template-rows: auto;
+}
+html.app-home.app-feed .feed-body .feed-post > header:not(:has(> span:not(.feed-tools)))::before,
+html.app-home.app-feed .feed-body .feed-post > header:not(:has(> span:not(.feed-tools))) .app-post-more {
+  grid-row: 1;
+}
+html.app-home.app-feed .feed-body .app-post-more { width: 44px; height: 44px; }
+html.app-home.app-feed .feed-body .feed-post .feed-user-foot {
+  display: flex; flex-wrap: wrap; align-items: center;
+  margin: 8px 14px 0; padding: 0; border-top: 1px solid var(--feed-line); gap: 0;
+}
+/* Keep all three actions in one row until enlarged text needs another line. */
+html.app-home.app-feed .feed-body .feed-post .feed-user-foot > :is(.feed-react-control,.feed-share,.feed-comment-link) {
+  width: auto; flex: 1 0 max-content;
+}
+html.app-home.app-feed .feed-body .feed-user-foot > .feed-react-control { position: relative; inset: auto; margin: 0; }
+html.app-home.app-feed .feed-body .feed-user-foot :is(.feed-react-main, .feed-share, .feed-comment-link) {
+  display: inline-flex; width: 100%; min-width: 0; height: 44px; padding: 0; gap: 6px;
+  color: var(--bone); background: none; box-shadow: none; border: none; clip-path: none;
+  justify-content: center; align-items: center; font: 500 14px/1 var(--body);
+  letter-spacing: 0; text-transform: none;
+}
+html.app-home.app-feed .feed-body .feed-user-foot :is(.feed-react-main img,svg) { width: 18px; height: 18px; }
+html.app-home.app-feed .feed-body .feed-post .feed-reacts:empty,
+html.app-home.app-feed .feed-body .app-feed-thread summary:not(:has(small)),
+html.app-home.app-feed .feed-body .feed-comments:not(:has(.app-feed-thread[open], .app-feed-thread summary small)) { display: none; }
+html.app-home .feed-body .feed-post .feed-post-text {
+  color: var(--bone) !important; font: 400 16px/1.42 var(--body);
+}
+html.app-home .feed-body .feed-post .feed-comment :is(time,.feed-more-btn,.feed-reply-btn),
+html.app-home .feed-body .feed-compose .feed-poll-setup label { color: var(--dust); }
+html.app-home .feed-body .feed-post :is(.feed-comment a,.feed-signin button,.feed-comment .feed-mention,.feed-post-text a) {
+  color: var(--jade); font-weight: 600;
+}
+html.app-home.app-feed .feed-body .feed-post .feed-signin button {
+  min-height: 44px; padding: 0; color: var(--jade); background: transparent; box-shadow: none;
+  border: 0; letter-spacing: 0; text-transform: none; font: 600 15px/1.3 var(--body);
+}
+html.app-home.app-feed:has(.feed-creation) .foot { display: none; }
+html.app-home.app-feed .feed-body .feed-creation { margin-bottom: 110px; }
+/* On short screens the dock follows the form so it cannot cover the focused text or Post. */
+@media (max-height: 440px) {
+  html.app-home.app-feed:has(.feed-creation) .app-tabs { position: static; padding-inline: 0; }
+  html.app-home.app-feed:has(.feed-creation) :is(body,#app) { padding-bottom: 0; }
+  html.app-home.app-feed .feed-body:has(.feed-creation) { min-height: 0; }
+  html.app-home.app-feed .feed-body .feed-side.feed-creation { margin-bottom: 8px; padding-block: 8px; gap: 6px; }
+}
+html.app-home .feed-body .feed-post .feed-comments :is(.feed-comment-react .feed-react-main,.feed-more-btn,.feed-reply-btn) {
+  min-height: 38px; min-width: 36px; justify-content: center; color: var(--dust);
+}
+html.app-home .feed-body .feed-post .feed-threads .feed-load-more,
+html.app-home .feed-body .feed-compose .feed-poll-setup button { color: var(--bone); background: var(--app-base); padding: 4px 12px; min-height: 44px; border-radius: 18px; }
+html.app-home .feed-body .feed-post .feed-comments .feed-more-menu:not([hidden]) {
+  display: flex; flex-wrap: wrap; gap: 4px; position: static; max-width: 100%; box-shadow: none;
+}
+html.app-home .feed-body .feed-post .feed-comment-more:has(.feed-more-menu:not([hidden])) { display: block; }
+html.app-home .feed-body .feed-threads .feed-comment .feed-more-menu button { border: 1px solid var(--app-line); }
+html.app-home .feed-body .feed-post .feed-error:not(:empty) { margin-inline: 16px; }
+@media(max-width: 350px) {
+  html.app-home.app-feed .feed-body .feed-user-foot :is(.feed-react-main, .feed-share, .feed-comment-link) {
+    font-size: 13px; gap: 4px;
+  }
+}

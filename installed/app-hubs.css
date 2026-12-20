@@ -1,0 +1,24 @@
+/* Account and league shortcuts are also reachable from shared links on the website. */
+.app-hub { max-width: 620px; margin: 8px auto 32px; font-family: var(--body); }
+.app-hub .hub-lead { border: 1px solid var(--seam-2); border-radius: 18px; padding: 22px;
+  background: radial-gradient(ellipse at right top, rgba(var(--jade-rgb),.17),transparent 68%), var(--stone); }
+.app-hub .hub-lead > span, .app-hub h2 { font: 650 12px/1.4 var(--body); letter-spacing: .05em; color: var(--dust); }
+.app-hub .hub-lead > span { color: var(--jade); }
+.app-hub h1 { margin: 7px 0 15px; font: 750 clamp(26px,7vw,34px)/1.12 var(--body); letter-spacing: -.035em; text-transform: none; overflow-wrap: anywhere; }
+.app-hub .hub-lead img { float: right; border-radius: 50%; margin-left: 10px; }
+.app-hub .hub-lead p { color: var(--dust); margin: 0 0 14px; font: 400 15px/1.5 var(--body); }
+.app-hub .hub-lead label { display: grid; gap: 6px; color: var(--dust); font: 500 13px/1.3 var(--body); }
+.app-hub .hub-lead select { width: 100%; min-width: 0; max-width: 100%; min-height: 46px; padding: 8px 12px;
+  background: var(--ink); border: 1px solid var(--seam-2); border-radius: 10px; color: var(--bone); font: 550 16px var(--body); }
+.app-hub .hub-lead :is(a, button) { display: inline-flex; align-items: center; gap: 6px; padding: 0 16px; min-height: 44px; border-radius: 12px;
+  color: var(--ink); background: var(--jade); font: 650 14px var(--body); text-decoration: none; border: 0; }
+.app-hub h2 { margin: 22px 4px 9px; text-transform: uppercase; }
+.app-hub h2::before, .app-hub h2::after { content: none; }
+.app-hub .hub-rows { border: 1px solid var(--seam); border-radius: 15px; background: var(--stone); overflow: hidden; }
+.app-hub .hub-row { box-sizing: border-box; width: 100%; display: flex; align-items: center; justify-content: space-between;
+  min-height: 52px; text-align: start; gap: 8px; margin: 0; padding: 14px 16px; color: var(--bone); font: 600 16px/1.3 var(--body);
+  text-decoration: none; border: 0; border-radius: 0; background: transparent; cursor: pointer; }
+.app-hub .hub-row + .hub-row { border-top: 1px solid var(--seam); }
+.app-hub .hub-row:is(:focus-visible,:active,:hover) { background: var(--stone-2); outline-offset: -3px; }
+.app-hub .hub-row small { display: block; margin-top: 4px; font: 400 13px/1.4 var(--body); color: var(--dust); }
+.app-hub .hub-row svg { flex: none; color: var(--dust); }

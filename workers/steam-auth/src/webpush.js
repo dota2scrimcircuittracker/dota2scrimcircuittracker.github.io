@@ -69,5 +69,6 @@ export async function sendPush(sub, data, { jwk, subject, ttl = 86400, fetcher =
 export function noticePush(n) {
   const from = n.fromName || 'Someone';
   const title = { reply: `${from} replied to your comment`, mention: `${from} mentioned you`, comment: `${from} commented on your post`, announce: 'Fav posted an update' }[n.kind] ?? 'AD2L';
-  return { title, body: String(n.text ?? '').slice(0, 120), url: n.post ? `/#/gallery/feed?post=${encodeURIComponent(n.post)}` : '/#/gallery/feed', tag: n.post ? `post-${n.post}` : 'ad2l' };
+  const target = n.post ? `?post=${encodeURIComponent(n.post)}${n.comment ? `&comment=${encodeURIComponent(n.comment)}` : ''}` : '';
+  return { title, body: String(n.text ?? '').slice(0, 120), url: '/#/gallery/feed' + target, tag: n.post ? `post-${n.post}` : 'ad2l' };
 }

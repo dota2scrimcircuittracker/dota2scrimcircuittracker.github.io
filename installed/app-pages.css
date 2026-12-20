@@ -1,0 +1,35 @@
+/* Phone layouts for pages in the installed app (loaded by lib/app-mode.js only in app mode). Owner: Claude.
+   Content (pages/week.js): a row of jumps to the page's sections, and Earlier / Later round buttons
+   over the playoff bracket. */
+.app-jumps {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  margin: 4px calc(-1 * var(--gutter, 14px)) 14px; padding: 2px var(--gutter, 14px) 4px;
+}
+.app-jumps::-webkit-scrollbar { display: none; }
+html.app-home .app-jumps button {
+  flex: none; min-height: var(--app-tap, 44px); margin: 0; padding: 0 16px; border-radius: 999px; clip-path: none; transform: none !important;
+  font: 600 14px/1 var(--body); letter-spacing: 0; text-transform: none; white-space: nowrap;
+  color: var(--bone); background: var(--stone) !important; border: 1px solid var(--seam-2) !important;
+}
+html.app-home .app-jumps button:active { opacity: .75; }
+
+.app-rounds { display: flex; align-items: center; gap: 10px; margin: 0 0 10px; }
+.app-rounds span { flex: 1; text-align: center; font: 600 13px/1.2 var(--body); color: var(--bone); }
+html.app-home .app-rounds button {
+  flex: none; width: var(--app-tap, 44px); height: var(--app-tap, 44px); margin: 0; padding: 0; border-radius: 50%; clip-path: none; transform: none !important;
+  font: 700 22px/1 var(--body); color: var(--bone); background: var(--stone) !important; border: 1px solid var(--seam-2) !important;
+}
+html.app-home .app-rounds button:disabled { opacity: .35; }
+
+/* Content's week picker: one sideways row instead of a grid (pages/week.js weekRow keeps the open
+   week in view). Each week stays a link, so Tab and the arrow keys reach it. */
+html.app-home .week-pick { max-width: none; margin: 0 calc(-1 * var(--gutter, 14px)); }
+html.app-home .week-pick-label { padding: 0 var(--gutter, 14px); text-align: left; }
+html.app-home .week-chips {
+  display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; scroll-padding: 0 var(--gutter, 14px);
+  padding: 2px var(--gutter, 14px) 6px;
+}
+html.app-home .week-chips::-webkit-scrollbar { display: none; }
+html.app-home .week-chip { flex: none; min-width: 64px; min-height: var(--app-tap, 44px); scroll-snap-align: start; }
+html.app-home .week-chip:hover { transform: none; }
+html.app-home .week-chip:focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }

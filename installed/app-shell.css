@@ -1,0 +1,120 @@
+/* Shared chrome for the installed app. Surface, text and borders follow the same theme. */
+html.app-home:is(.light,.grey) {
+  --app-base: var(--ink);
+  --app-panel: var(--stone);
+  --app-line: var(--seam);
+}
+html.app-home header.top { min-height: 54px; row-gap: 0; }
+html.app-home header.top .top-tools { gap: 4px; }
+html.app-home header.top :is(.app-alerts-btn,.app-back,.settings-btn) { min-height: 44px; min-width: 44px; }
+html.app-home header.top #collection-gift, html.app-home.app-feed header.top .settings { display: none !important; }
+html.app-home.app-feed header.top :is(.brand,.app-alerts-btn) { color: var(--bone); }
+html.app-home .app-alerts-btn svg { width: 24px; height: 24px; }
+html.app-home .app-tabs { min-height: 60px; padding-top: 2px; background: var(--app-panel); border-color: var(--seam); overflow-x: auto; scrollbar-width: none; }
+html.app-home .app-tabs [data-app-tab] {
+  display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; min-width: auto;
+  position: relative; font: 550 11px/1.1 var(--body); text-decoration: none; color: var(--dust);
+  padding: 0 2px; height: 58px; border: 0; border-radius: 0; background: transparent; cursor: pointer;
+}
+/* Keep the five labels separate at large text sizes, reserving a full tap target for Me. */
+html.app-home .app-tabs [data-app-tab] span { min-width: 40px; text-align: center; letter-spacing: clamp(-.07em, 6vw - 1em, 0px); }
+html.app-home .app-tabs [aria-current=page] { color: var(--jade); }
+html.app-home .app-tabs [aria-current=page]::after { content: ""; position: absolute; top: -2px; height: 3px; width: 26px; border-radius: 0 0 4px 4px; background: var(--jade); }
+html.app-home .app-tabs svg, html.app-home .app-tabs .app-tab-av { height: 23px; width: 23px; }
+html.app-home .app-tabs [data-app-tab=create] svg { background: var(--jade); color: var(--ink); border-radius: 10px; width: 38px; height: 25px; margin-top: -2px; stroke-width: 2.2; }
+html.app-home .app-tabs [data-app-tab=create] rect { display: none; }
+html.app-home .app-tabs [data-packs]::before { content: ""; position: absolute; top: 7px; left: calc(50% + 8px); width: 8px; height: 8px; border-radius: 50%; background: var(--gold); border: 2px solid var(--app-panel); }
+html.app-home .foot { padding-bottom: calc(88px + env(safe-area-inset-bottom)); }
+html.app-home .foot-links { min-width: 0; max-width: 100%; }
+html.app-home .foot-links :is(.discord-join,.kofi-join,.shop-join) { white-space: normal; min-width: 0; max-width: 100%; overflow-wrap: anywhere; }
+html.app-home { scroll-padding-bottom: calc(70px + env(safe-area-inset-bottom)); }
+html.app-home :focus-visible { outline: 2px solid var(--jade); outline-offset: 2px; }
+html.app-home:has(dialog[open]) { overflow: hidden; }
+html.app-home dialog:is(.app-sheet,.story-view) { position: fixed; inset: 0; width: 100%; height: 100dvh; max-height: none; max-width: none; margin: 0; border: none; padding: 0; color: var(--bone); }
+html.app-home dialog.app-sheet { background: transparent; overflow: hidden; }
+html.app-home dialog.app-sheet::backdrop { background: transparent; }
+html.app-home .app-sheet-panel {
+  left: env(safe-area-inset-left); right: env(safe-area-inset-right);
+  max-width: 540px; margin-inline: auto; padding-top: 12px;
+}
+html.app-home .app-sheet h2 { padding: 4px 36px 8px 0; font: 700 21px/1.25 var(--body); text-transform: none; letter-spacing: -.02em; }
+html.app-home .sheet-close { position: absolute; right: 8px; top: 10px; display: grid; place-items: center; width: 44px; height: 44px; background: none; border: 0; color: var(--bone); font: 400 27px var(--body); }
+html.app-home .app-sheet li [data-row] { display: grid; align-content: center; gap: 4px; min-height: 50px; text-align: left; width: 100%; box-sizing: border-box;
+  padding: 13px 22px; color: var(--bone); background: transparent; border: 0; border-top: 1px solid var(--seam); border-radius: 0;
+  font: 600 16px/1.3 var(--body); white-space: normal; overflow-wrap: anywhere; text-decoration: none; outline-offset: -3px; }
+html.app-home .app-sheet li [data-row] small { color: var(--dust); font: 400 14px/1.4 var(--body); }
+html.app-home .app-sheet li [data-row]:is(:active,:focus-visible,[aria-current=page]), html.app-home .app-sheet .app-sheet-unread [data-row] {
+  background: rgba(var(--jade-rgb),.09); box-shadow: inset 3px 0 var(--jade); }
+html.app-home .app-sheet li [aria-current=page] span { color: var(--jade); }
+html.app-home .app-stories .story-ring { display: grid; justify-items: center; height: auto; gap: 3px; min-width: 78px; }
+html.app-home .app-stories .story-ring b { color: var(--bone); margin: 0; }
+html.app-home .story-ring small { max-width: 80px; text-overflow: ellipsis; overflow: hidden; white-space: nowrap; color: var(--dust); font: 500 10px/1.35 var(--body); }
+html.app-home .search-hit, html.app-home .search-all { min-height: 44px; }
+html.app-home .sh-hero { color: var(--gold); }
+html.app-home .app-tabs [hidden], html.app-home header.top [hidden] { display: none !important; }
+html.app-home .app-post-more, html.app-home .app-editor-close { min-width: 44px; min-height: 44px; }
+html.app-home .status-offline { padding: 10px 16px; font: 550 14px/1.4 var(--body); color: var(--bone); background: var(--stone-2); }
+@media (max-height: 510px) {
+  html.app-home.app-editor [data-card-editor] { position: static; }
+  html.app-home.app-editor .editor-design-header { position: static; }
+  html.app-home.app-editor [data-card-editor] .ft-card { max-height: 40vh; }
+  html.app-home .app-sheet-panel { max-height: 92dvh; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html.app-home *, html.app-home *::before, html.app-home *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+html.app-home .app-tabs [data-app-tab] { text-transform: none; letter-spacing: normal; font-family: var(--body); }
+html.app-home .app-tabs [data-app-tab][aria-current="page"] { color: var(--jade); }
+html.app-home :is(.story-view,.app-sheet) .fb-dialog-btn { display: none; }
+html.app-home .app-stories .story-ring { text-transform: none; }
+html.app-home .app-stories-row { padding-inline: 12px; gap: 9px; }
+html.app-home .app-stories .story-ring b { max-width: 78px; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+html.app-home .app-stories .story-ring small { font: 500 11px/1.25 var(--body); letter-spacing: 0; }
+html.app-home .top .brand-word { font: 800 18px/1 var(--body); letter-spacing: -.04em; }
+html.app-home .top .brand-word b { font: 600 14px/1 var(--body); text-transform: none; letter-spacing: -.02em; }
+html.app-home .top .brand { min-height: 44px; }
+html.app-home.app-feed .top .brand-word b { display: none; }
+html.app-home .top .brand-word .bw-long { font-size: inherit; }
+html.app-home .top #search:not(:focus-within) input { min-height: 44px; min-width: 44px; }
+@media(max-width:760px){
+  html.app-home .top #search:not(:focus-within) input { width: 44px; height: 44px; background-position: center; border: 0; }
+  html.app-home .top #search:focus-within input { min-height: 44px; }
+  html.app-home .top .settings-btn { border-color: transparent; }
+  html.app-home .top .app-back { background: transparent; border: 0; margin-inline: -8px 0; }
+  html.app-home .top .brand-word { display: inline-flex; align-items: center; gap: 6px; }
+}
+@media(max-width:400px){
+  html.app-home:not(.app-feed) header.top .brand-mark { display: none; }
+  html.app-home:not(.app-feed) header.top .brand-word { font-size: 0; gap: 0; }
+  html.app-home .top .brand-word b { font-size: 15px; }
+  html.app-home .top .brand { min-width: 0; }
+}
+
+html.app-home.app-editor .app-editor-access { position: relative; margin: clamp(12px,12vh,110px) auto; padding: 22px; max-width: 490px; background: var(--app-panel); border: 1px solid var(--seam); border-radius: 18px; }
+html.app-home.app-editor .app-editor-access .app-editor-close { position: absolute; right: 10px; top: 10px; }
+html.app-home.app-editor .app-editor-access h2 { font: 700 22px/1.25 var(--body); margin: 0 32px 14px 0; text-transform: none; letter-spacing: -.03em; }
+html.app-home.app-editor .app-editor-access h2::after { display: none; }
+html.app-home.app-editor .app-editor-access :is([data-login],a) { display: inline-flex; align-items: center; justify-content: center; min-height: 46px; font: 600 15px/1.2 var(--body); padding: 0 12px; border-radius: 12px; margin-top: 5px; }
+html.app-home.app-editor .app-editor-access [data-login] { background: var(--jade); color: var(--ink); }
+
+html.app-home .app-stories-row { scroll-padding-left: 12px; }
+html.app-home .settings-row:has(#rail-mode) { display: none; }
+html.app-home .top :is(#search-in,.app-alerts-btn):focus-visible { outline: 2px solid var(--jade); }
+@media (max-width: 760px) {
+  html.app-home.app-mode header.top,
+  html.app-home.app-mode:not(.at-home) header.top {
+    display: grid; grid-template-areas: "back brand search alerts cog";
+    grid-template-columns: auto minmax(0,1fr) auto auto auto; align-items: center;
+    gap: 2px; padding: 5px 12px; position: sticky; top: env(safe-area-inset-top);
+    z-index: 910;
+  }
+  html.app-home .top .app-alerts-btn { grid-area: alerts; }
+  html.app-home .top #search input { font-size: 16px; }
+  html.app-home .top #search:focus-within input { padding-block: 10px; }
+  html.app-home .top .brand-word:has(b:empty) { font-size: 18px; }
+  html.app-home .app-hub { margin-top: 0; }
+}
+@media(max-height: 440px) {
+  html.app-home.app-mode header.top, html.app-home.app-mode:not(.at-home) header.top { position: relative; top: auto; }
+}

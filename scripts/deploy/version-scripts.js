@@ -11,11 +11,11 @@ import { readdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const SKIP = new Set(["data", "img", "fonts", "_dev", "_review"]);
+const SKIP = new Set(["data", "img", "fonts", "_dev", "_review", "installed"]);
 const scripts = async (dir, at = "") => (await Promise.all((await readdir(path.join(dir, at), { withFileTypes: true })).map((e) => {
   const file = at ? `${at}/${e.name}` : e.name;
   if (e.isDirectory()) return !at && SKIP.has(e.name) ? [] : scripts(dir, file);
-  return e.name.endsWith(".js") ? [file] : [];
+  return e.name.endsWith(".js") && file !== "app-sw.js" ? [file] : [];
 }))).flat();
 
 // index.html with the addresses in its import map and on its own <script src>.
@@ -44,6 +44,9 @@ export async function versionScripts(dir) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const versions = await versionScripts(process.argv[2] ?? "_site");
+  const dir = process.argv[2] ?? "_site";
+  const versions = await versionScripts(dir);
   console.log(`versioned ${Object.keys(versions).length} scripts`);
+  const { buildInstalled } = await import("./installed.js");
+  console.log("Standalone app", await buildInstalled(dir));
 }

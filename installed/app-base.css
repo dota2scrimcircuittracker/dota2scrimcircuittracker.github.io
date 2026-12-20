@@ -1,0 +1,18 @@
+/* Shared values for the installed app (loaded by lib/app-mode.js only in app mode). Owner: Claude.
+   Surfaces: a page opts into the app background with html.app-home.app-surface. The Feed's own
+   names point at these, so the Feed looks the same. */
+html.app-home {
+  --app-base: #070706;
+  --app-panel: #141210;
+  --app-line: #23201b;
+  --app-tap: 44px;
+}
+html.app-home.app-feed { --feed-base: var(--app-base); --feed-panel: var(--app-panel); --feed-line: var(--app-line); }
+html.app-home.app-surface body { background: var(--app-base); }
+
+/* Tap floor: standalone controls at least --app-tap tall. Links inside text, card art, small icons
+   (the "i" glossary buttons) and the Players and Drafter pages' own controls are left alone. */
+html.app-home #app :is(button.seg, button.fa-filter, button.fa-contact, button.cp-step, button.cp-page, select) { min-height: var(--app-tap); }
+html.app-home #app :is(a.week-btn, a.fa-profile) { display: inline-flex; align-items: center; min-height: var(--app-tap); }
+html.app-home #app .app-tab-dd { min-height: var(--app-tap); }
+html.app-home #app :is(.how, .ft-entry, .ft-saved-week) > summary { min-height: var(--app-tap); box-sizing: border-box; padding-block: 10px; }

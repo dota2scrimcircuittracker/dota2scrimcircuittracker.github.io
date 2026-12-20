@@ -74,6 +74,7 @@ test('sendPush posts the encrypted body with the push headers', async () => {
 test('noticePush: the lock-screen line and the post it opens', () => {
   assert.deepEqual(noticePush({ kind: 'reply', fromName: 'Tkhi', text: 'gg', post: 'u:1:2' }), { title: 'Tkhi replied to your comment', body: 'gg', url: '/#/gallery/feed?post=u%3A1%3A2', tag: 'post-u:1:2' });
   assert.equal(noticePush({ kind: 'announce', post: 'u:1' }).title, 'Fav posted an update');
+  assert.equal(noticePush({kind:'reply',post:'u:302:1',comment:'r-20'}).url,'/#/gallery/feed?post=u%3A302%3A1&comment=r-20');
 });
 
 test('vault: a phone signs up, a reply to its player is pushed by the alarm, a gone phone is dropped', async () => {
@@ -104,6 +105,17 @@ test('vault: a phone signs up, a reply to its player is pushed by the alarm, a g
   assert.equal(JSON.parse(await decrypt(a, sent.find((s) => !s.url.includes('gone')).init.body)).title, 'B replied to your comment');
   assert.equal([...rows.keys()].filter((k) => k.startsWith('pushq:')).length, 0);
   assert.deepEqual((await storage.get('push:301')).map((s) => s.endpoint), [a.sub.endpoint]);
+  const notice = { kind: 'comment', post: 'u:301:1', from: '302', text: 'Hello', at: Date.now() };
+  await vault.notify(storage, '301', notice);
+  assert.equal((await storage.list({prefix:'pushq:'})).size, 1);
+  const previous = (await storage.get('user:301')).notices;
+  assert.equal((await as(301,{action:'block',target:'302',block:true})).status,200);
+  await vault.alarm();
+  assert.equal(sent.length, 2);
+  assert.equal((await storage.list({prefix:'pushq:'})).size, 0);
+  await vault.notify(storage, '301', notice);
+  assert.deepEqual((await storage.get('user:301')).notices, previous);
+  assert.equal((await storage.list({prefix:'pushq:'})).size, 0);
   // Signing out of push on the last phone removes the row.
   assert.equal((await (await as(301, { action: 'push-unsubscribe', endpoint: a.sub.endpoint })).json()).push, 0);
   assert.equal(rows.has('push:301'), false);
