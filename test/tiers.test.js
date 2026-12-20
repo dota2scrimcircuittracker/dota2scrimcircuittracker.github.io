@@ -13,8 +13,6 @@ const game = (id = 1) => {
 };
 // n copies of the fixture as separate games; `edit(game, i)` changes one.
 const games = (n, edit = () => {}) => [...Array(n)].map((_, i) => { const g = game(i); edit(g, i); return g; });
-const MULT = VERSIONS.pre.mult;
-const preList = (matches, options = {}) => tierList(matches, { model: tierModel(matches, { version: "pre" }), ...options });
 const byName = (list) => Object.fromEntries(list.tiers.flatMap((t) => t.players).map((p) => [p.name, p]));
 
 test("players need MIN_GAMES games to be ranked", () => {
@@ -51,38 +49,6 @@ test("replay positions override net worth", () => {
   // Player 1 is the poorest on team A but listed as position 1.
   assert.equal(p["Player 1"].role, "core");
   assert.equal(p["Player 5"].role, "support");
-});
-
-test("pre-playoff: every stat and the stat points sit on 0–100; the best season average scores 100", () => {
-  // Player 1 (a support by net worth) out-damages everyone in every game, so they have the
-  // league's best support damage average and get all of damage's points. Their position's other
-  // games are split between Player 10 and Player 11, whose averages (padded over fewer games) sit
-  // closer to average than Player 1's, so 0 sits as far below average as Player 1 is above it
-  // and neither drops to 0.
-  const list = preList(games(8, (g, i) => {
-    g.players[0].hero_damage += 20000; g.players[i % 5].kills += 4 * i;
-    if (i >= 4) Object.assign(g.players[9], { name: "Player 11", player_key: "player 11" });
-  }));
-  const all = list.tiers.flatMap((t) => t.players);
-  for (const p of all) {
-    assert.ok(p.stat_points >= 0 && p.stat_points <= 100);
-    for (const r of p.roles) for (const st of r.stats) assert.ok(st.score >= 0 && st.score <= 100, `${p.name} ${st.metric} ${st.score}`);
-  }
-  const dmg = (p) => p.roles.find((r) => r.role === "support").stats.find((s) => s.metric === "dmg").score;
-  const supports = all.filter((p) => p.role === "support");
-  const best = dmg(supports.find((p) => p.name === "Player 1"));
-  assert.equal(best, Math.max(...supports.map(dmg)));
-  assert.ok(Math.abs(best - 100) < 1e-9);
-  for (const name of ["Player 10", "Player 11"]) assert.ok(dmg(supports.find((p) => p.name === name)) > 0, `${name}: a little below average isn't a flat 0`);
-});
-
-test("pre-playoff: series average to the season: stat points and score, weighted by games", () => {
-  const list = preList(games(6, (g, i) => { g.series_id = Math.floor(i / 2) + (i === 5 ? 1 : 0); g.players[i % 10].kills += 4 * i; g.players[(i + 2) % 10].hero_damage += 4000 * i; if (i === 4) g.winner = "b"; }));
-  for (const p of list.tiers.flatMap((t) => t.players)) {
-    const ss = p.series.filter((x) => x.points != null), G = ss.reduce((t, x) => t + x.games, 0);
-    assert.ok(Math.abs(ss.reduce((t, x) => t + x.games * x.points, 0) / G - p.stat_points) < 1e-9, `${p.name} points`);
-    assert.ok(Math.abs(ss.reduce((t, x) => t + x.games * x.score, 0) / G - p.score) < 1e-9, `${p.name} score`);
-  }
 });
 
 test("games in the same series average before scaling", () => {
@@ -137,41 +103,6 @@ test("the default rating curve keeps 50 at 50 and stretches the ends", () => {
   assert.ok(ratingOf(100) < 100 && ratingOf(0) > 0);
 });
 
-test("pre-playoff: the score is the stat points times the four multipliers, and the stat rows add up to the stat points", () => {
-  const list = preList(games(4, (g, i) => { g.players[i].kills += 3 * i; g.players[5 + i].deaths += i; }));
-  for (const p of list.tiers.flatMap((t) => t.players)) {
-    const stats = p.roles.flatMap((r) => r.stats);
-    assert.ok(Math.abs(stats.reduce((t, st) => t + st.points, 0) - p.stat_points) < 1e-9, p.name);
-    assert.ok(Math.abs(stats.reduce((t, st) => t + st.max, 0) - 100) < 1e-9, p.name);
-    for (const st of stats) assert.ok(st.points >= 0 && st.points <= st.max + 1e-9);
-    const m = p.mult;
-    assert.ok(Math.abs(p.stat_points * m.survival * m.consistency * m.opponents * m.winning - p.score) < 1e-9, p.name);
-    for (const k of Object.keys(MULT)) assert.ok(m[k] >= MULT[k][0] - 1e-9 && m[k] <= MULT[k][1] + 1e-9, `${p.name} ${k} ${m[k]}`);
-  }
-});
-
-test("pre-playoff: winning: a better record and faster wins mean a bigger multiplier", () => {
-  const p = byName(preList(games(4, (g, i) => { if (i === 0) g.winner = "b"; }))); // A 3–1
-  assert.ok(p["Player 1"].mult.winning > 1 && p["Player 6"].mult.winning < 1);
-  // 60% adjusted -> 70/100 win rate; winning = (2 × 70 + speed) / 3.
-  assert.ok(Math.abs(p["Player 1"].winning - (2 * 70 + p["Player 1"].speed) / 3) < 1e-9);
-});
-
-test("pre-playoff: opponent strength: games against a team that wins elsewhere count up, a team that loses elsewhere down", () => {
-  const vs = (a, b, winner, i) => { const g = game(i); g.team_a = a; g.team_b = b; g.winner = winner; g.players.forEach((p) => { p.player_key = `${p.team === "a" ? a : b}-${p.name}`; }); return g; };
-  const pool = [
-    ...[0, 1, 2, 3].map((i) => vs("Strong", "Weak", "a", i)), // Strong 4–0 over Weak
-    ...[4, 5, 6].map((i) => vs("X", "Strong", "a", i)),
-    ...[7, 8, 9].map((i) => vs("Y", "Weak", "a", i)),
-  ];
-  const p = Object.fromEntries(preList(pool).tiers.flatMap((t) => t.players).map((x) => [x.key, x]));
-  // Strong outside games against X: 4–0 -> (4 + 3) / (4 + 6) = 70%; Weak outside Y: 0–4 -> 30%.
-  assert.ok(Math.abs(p["X-Player 1"].opp_rate - 0.7) < 1e-9);
-  assert.ok(Math.abs(p["Y-Player 1"].opp_rate - 0.3) < 1e-9);
-  assert.ok(Math.abs(p["X-Player 1"].mult.opponents - 1.08) < 1e-9);
-  assert.ok(Math.abs(p["Y-Player 1"].mult.opponents - 0.92) < 1e-9);
-});
-
 test("lane result: supports only, as a lane pair against the enemy pair (cores have laning)", () => {
   const g = game(1);
   g.players.forEach((p, i) => { p.position = (i % 5) + 1; p.gold_t = Array(11).fill(0); p.gold_t[10] = 3000 + 100 * i; p.xp10 = 2000 + 10 * i; });
@@ -200,20 +131,6 @@ test("kills and assists are scored separately and add up to kill participation",
   assert.ok(Math.abs(stats.assists.value - 19 / 29) < 1e-9);
   assert.equal(stats.kills.raw, 4);
   assert.equal(stats.assists.raw, 19);
-});
-
-test("pre-playoff: GPM and net worth are judged against the position's line for that game length", () => {
-  // Pool: the same game at 30 and 60 min, where every player has 100 more GPM and 10k more net
-  // worth in the long one. Everyone sits the same distance from the line in both, so each
-  // player's score is the same in either length.
-  const pool = [...games(3, (g) => { g.duration_sec = 1800; }), ...games(3, (g) => { g.duration_sec = 3600; g.players.forEach((p) => { p.gpm += 100; p.net_worth += 10000; }); })];
-  const model = tierModel(pool, { version: "pre" });
-  const short = byName(preList(pool.slice(0, 3), { model })), long = byName(preList(pool.slice(3), { model }));
-  for (const n of ["Player 2", "Player 7"]) {
-    const s = (x) => Object.fromEntries(x[n].roles[0].stats.map((st) => [st.metric, st]));
-    assert.ok(Math.abs(s(short).gpm.score - s(long).gpm.score) < 1e-6, `${n} gpm`);
-    assert.ok(Math.abs(s(short).nw.score - s(long).nw.score) < 1e-6, `${n} nw`);
-  }
 });
 
 test("the fitted curve puts the pool's median player at 50", () => {
@@ -275,19 +192,16 @@ test("a swapper is listed once, by their main position, and every game counts; o
 });
 
 
-test("playoff is the default and the pre-playoff model remains selectable", () => {
+test("playoff is the only model and the default", () => {
   const pool = games(6, (g, i) => { g.series_id = Math.floor(i / 2); g.players[0].kills += 5 * i; });
   assert.equal(LIVE, "playoff");
+  assert.deepEqual(Object.keys(VERSIONS), ["playoff"]);
   const current = tierList(pool);
   assert.equal(current.model.version, "playoff");
   assert.deepEqual(current, tierList(pool, { model: tierModel(pool, { version: "playoff" }) }));
-  const previous = preList(pool);
-  assert.equal(previous.model.version, "pre");
-  assert.equal(previous.eligible, current.eligible);
   for (const p of current.tiers.flatMap((t) => t.players)) {
     assert.ok(Math.abs(p.score - (p.stat_points * p.mult.survival * p.mult.consistency * p.mult.opponents + p.win_points + p.podium.points)) < 1e-9);
   }
-  assert.notDeepEqual(byName(current), byName(previous));
 });
 
 // ---------- weighted games (a profile's All leagues rating: past minis count for less) ----------

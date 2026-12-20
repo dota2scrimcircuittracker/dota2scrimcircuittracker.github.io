@@ -49,10 +49,11 @@ export const MIN_GAMES = 3;
 const Z_CAP = 2.5;
 
 // Scoring versions: every number that tunes the scoring. LIVE is the one the whole site uses.
-// The tier list keeps every version available for comparison, with LIVE selected by default.
+// The tier list's Model selector appears only when there is more than one version.
 // A model carries its version (`model.v`).
+// PRE is the base the live version is tweaked from; it is not offered on the site.
 const PRE = {
-  label: "Pre-playoff",
+  label: "Base",
   // metric -> the points it's worth, out of 100 stat points per role (core/support) or per
   // position (1–5: see weightsOf). Negative = lower is
   // better. A player missing a stat (screenshot uploads have no wards) has the rest scaled up
@@ -76,7 +77,6 @@ const PRE = {
 // A version that differs from `base` only in the fields given (each replaces that field whole).
 const tweak = (base, changes) => ({ ...structuredClone(base), ...changes });
 export const VERSIONS = {
-  pre: PRE,
   playoff: tweak(PRE, {
     label: "Playoff",
     // Consistency rewards as well as costs, and counts 1.5× as much (a 0.15 spread, was 0.10):

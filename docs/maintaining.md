@@ -60,9 +60,10 @@ visitor counts `visits.js`; trimmed files `lite.js`. The player page's Compare t
 
 Tier scoring versions (`lib/tiers.js`, `VERSIONS`): every tunable number (points, multiplier
 ranges, padding, curve width) lives in a version. `LIVE` is what the whole site uses and the
-tier list selects by default (currently `playoff`). The Model selector also offers `pre`, the
-previous pre-playoff model, with its own (i) bubbles and "How it's scored". Add experimental
-models as separate versions; switching the default means setting `LIVE` to that version.
+tier list selects by default (currently `playoff`, the only version: the pre-playoff model was
+removed 2026-12-19). The Model selector shows only when there are two or more versions, each with
+its own (i) bubbles and "How it's scored". Add experimental models as separate versions;
+switching the default means setting `LIVE` to that version.
 
 Page text: no explainer prose on the pages. Explanations go in the (i) bubbles
 (`lib/glossary.js`). One rule in `style.css` hides `.table-note`, `.wm-intro`, `.wm-note`,
