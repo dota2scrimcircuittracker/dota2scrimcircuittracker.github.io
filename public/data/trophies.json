@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-18T06:21:27.346Z",
+  "updated": "2026-12-20T18:25:36.539Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -324,6 +324,71 @@
       {"place":1,"label":"Champions","team":"Edge Unit","players":["51402834","111901976","125205615","133088414","1074402995"]},
       {"place":2,"label":"Runners-up","team":"IMAGINE GETTING VAC BANNED KEKW","players":["30373538","63789984","65293806","97474983","187012620","362604635"]},
       {"place":3,"label":"3rd","team":"GRIN Hive","players":["12652012","33454116","165148083","288775780","359449557","1209829962"]}
+    ]},
+    {"id":"s39conqueror","season":"S39","name":"Conqueror","at":1703210400,"podium":[
+      {"place":1,"label":"Champions","team":"Go Play Offlane","players":["101387028","105289993","114338342","156115328","161885622","210193519"]},
+      {"place":2,"label":"Runners-up","team":"I am > I was","players":["112850732","135952396","185162208","189671530","204457212","207661840","411352249"]},
+      {"place":3,"label":"3rd","team":"DinoMight","players":["91095810","154235971","182969268","186325693","362604635"]}
+    ]},
+    {"id":"s39heroic","season":"S39","name":"Heroic","at":1703210400,"podium":[
+      {"place":1,"label":"Champions","team":"Emotional Autotroph","players":["88279069","105721163","177658823","210778825","329188451"]},
+      {"place":2,"label":"Runners-up","team":"Toxic Tacos","players":["62681700","99623012","107944284","126042590","173836647"]},
+      {"place":3,"label":"3rd","team":"#Packwatch","players":["55197649","93771421","127139604","186775996","338100783","402070445"]}
+    ]},
+    {"id":"s39voyager","season":"S39","name":"Voyager","at":1703210400,"podium":[
+      {"place":1,"label":"Champions","team":"Slugcats","players":["36241893","341676433","879578908","1023223200","1197509660"]},
+      {"place":2,"label":"Runners-up","team":"Blink Squad","players":["4655218","79199660","85398356","159597939","360242856"]},
+      {"place":3,"label":"3rd","team":"Pizzadog Academy","players":["17653711","81928322","147665746","174426474","262007292","844624056","1036468280"]}
+    ]},
+    {"id":"s39warrior","season":"S39","name":"Warrior","at":1703210400,"podium":[
+      {"place":1,"label":"Champions","team":"PSGS","players":["30320927","51402834","66653545","107551713","121010465","168164813","239724237","1209829962"]},
+      {"place":2,"label":"Runners-up","team":"Rats and Bunnies","players":["79281442","100059453","121747768","128681662","132856298"]},
+      {"place":3,"label":"3rd","team":"ABSTINENCE","players":["7135504","53919186","124130900","125205615","125919344"]}
+    ]},
+    {"id":"s39challenger","season":"S39","name":"Challenger","at":1702605600,"podium":[
+      {"place":1,"label":"Champions","team":"J","players":["50397057","94282956","137712704","144822821","181567803","221828374"]},
+      {"place":2,"label":"Runners-up","team":"BREAKING UP THE CHALLENGER UNCONTESTED MONOPOLIES (a daddy's dictatorship tale pt.2)","players":["30373538","34929061","65293806","78715942","187012620","192372866"]},
+      {"place":3,"label":"3rd","team":"BigDingos","players":["38411013","80382621","137879510","156291461","325279855"]}
+    ]},
+    {"id":"s39champion","season":"S39","name":"Champion","at":1702605600,"podium":[
+      {"place":1,"label":"Champions","team":"Whimsical Frasians","players":["98580597","108449604","140711072","206706852","298941156","364579488"]},
+      {"place":2,"label":"Runners-up","team":"1-800-QQ","players":["80143632","109963901","160015825","172828357","205607314","930087419"]},
+      {"place":3,"label":"3rd","team":"Soy Sauce Revolution","players":["80875284","87485908","95023636","121233387","304924522"]}
+    ]},
+    {"id":"s39explorer","season":"S39","name":"Explorer","at":1702605600,"podium":[
+      {"place":1,"label":"Champions","team":"The Mittenses","players":["24341746","32970347","64720983","93447474","137374988","150430704"]},
+      {"place":2,"label":"Runners-up","team":"Deleted team","players":["59161836","155648124","425170118","905744030","1231013847"]},
+      {"place":3,"label":"3rd","team":"dXo-Explorer","players":["74661093","92558937","122972953","127644401","158285835","321054213"]}
+    ]},
+    {"id":"s38challenger","season":"S38","name":"Challenger","at":1692320400,"podium":[
+      {"place":1,"label":"Champions","team":"Island In the Sun","players":["51594318","89517926","98063040","99167531","317818473","328597510"]},
+      {"place":2,"label":"Runners-up","team":"Savage Sabres","players":["19034185","86717881","192465118","199403025","322244012","373518571"]},
+      {"place":3,"label":"3rd","team":"BigDingos","players":["38411013","44662758","80382621","137879510","156291461","325279855"]}
+    ]},
+    {"id":"s38conqueror","season":"S38","name":"Conqueror","at":1692320400,"podium":[
+      {"place":1,"label":"Champions","team":"Mochi","players":["40910197","122002400","124169575","125467075","171998081"]},
+      {"place":2,"label":"Runners-up","team":"Bri'ish I’m a dog, woof grr","players":["87841541","98580597","101387028","156115328","298941156"]},
+      {"place":3,"label":"3rd","team":"Pure Damage","players":["80518956","86493830","139555918","207661840","272264716"]}
+    ]},
+    {"id":"s38heroic","season":"S38","name":"Heroic","at":1692320400,"podium":[
+      {"place":1,"label":"Champions","team":"Spice Boys","players":["91102314","160527310","161324082","202993487","449593708"]},
+      {"place":2,"label":"Runners-up","team":"made in chYna","players":["88279069","90802844","105919622","119373284","177205524","889189038"]},
+      {"place":3,"label":"3rd","team":"Toxic Tacos","players":["62681700","99623012","107944284","173836647","179788562"]}
+    ]},
+    {"id":"s38voyager","season":"S38","name":"Voyager","at":1692320400,"podium":[
+      {"place":1,"label":"Champions","team":"Brain Damage","players":["40431379","50397057","108978171","137712704","156404497","1126207904"]},
+      {"place":2,"label":"Runners-up","team":"Slugcats","players":["341676433","420088832","879578908","1023223200","1197509660"]},
+      {"place":3,"label":"3rd","team":"Bathtub Club","players":["50726859","56849230","108376117","204584150","422047340"]}
+    ]},
+    {"id":"s38warrior","season":"S38","name":"Warrior","at":1692320400,"podium":[
+      {"place":1,"label":"Champions","team":"Helmets On","players":["33429859","34077312","52558152","52719223","128999026"]},
+      {"place":2,"label":"Runners-up","team":"BREAKING UP THE CHALLENGER UNCONTESTED MONOPOLIES (a daddy's dictatorship tale pt.2)","players":["30373538","65293806","170080880","187012620","362604635","422805357"]},
+      {"place":3,"label":"3rd","team":"NG: Bonk the Nexus","players":["78715942","97474983","101375328","121747768","192372866"]}
+    ]},
+    {"id":"s38champion","season":"S38","name":"Champion","at":1691110800,"podium":[
+      {"place":1,"label":"Champions","team":"Soy Sauce Revolution","players":["80875284","87485908","95023636","121233387","304924522"]},
+      {"place":2,"label":"Runners-up","team":"Scion and the 4 plebs","players":["105289993","127139604","135662764","210193519","492401757"]},
+      {"place":3,"label":"3rd","team":"Sound Club","players":["65444229","90143300","111700540","207661840","441920324","901993806"]}
     ]}
   ]
 }

@@ -163,7 +163,7 @@ and change it: [maintaining.md](maintaining.md).
     pubs and officials, and recent pubs (`data/mini-pubs.json` from `scripts/minis/mini-pubs.js`, one
     OpenDota call per sign-up, last 60 days: games, win rate, positions guessed from lane and farm,
     top heroes, last 10 games). Position cells leave off positions a player rates 1 or 2.
-- **Past seasons** (`/s47explorer/` … `/s47aegis/`, back to `/s43voyager/` … `/s43heroic/`; a group per season, Heroic and Aegis
+- **Past seasons** (`/s47explorer/` … `/s47aegis/`, back to `/s38voyager/` … `/s38heroic/`; a group per season, Heroic and Aegis
   apart in S47 and S46) — each season's divisions, read-only like the minis. Teams and group-stage results are PlayOn's;
   each roster is who played for the team that season (learned from its games, most games first).
   A finished league: Content opens on the grand final's week, and the Bracket (Teams and Content)

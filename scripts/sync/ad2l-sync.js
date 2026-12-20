@@ -582,10 +582,11 @@ for (const id of season.series) {
     [s.home_score, s.away_score] = isBye(s.home) ? [0, 1] : [1, 0];
     console.log(`  series ${id}: bye with no score on PlayOn, counted 1–0`);
   }
-  // A made-up bye score (S45 Warrior's playoff bye is 69–0 on PlayOn) counts 1–0 too.
-  if (PAST && isBye(s.home) !== isBye(s.away) && Math.max(s.home_score ?? 0, s.away_score ?? 0) > 3) {
-    console.log(`  series ${id}: bye entered ${s.home_score}–${s.away_score} on PlayOn, counted 1–0`);
-    [s.home_score, s.away_score] = isBye(s.home) ? [0, 1] : [1, 0];
+  // A made-up bye score (S45 Warrior's playoff bye is 69–0 on PlayOn) counts 1–0 too, and so does a made-up
+  // forfeit between two teams (S39 Voyager's upper final is 5–2, with no games): 1–0 to the side PlayOn has ahead.
+  if (PAST && Math.max(s.home_score ?? 0, s.away_score ?? 0) > 3 && (isBye(s.home) !== isBye(s.away) || s.home_score !== s.away_score)) {
+    console.log(`  series ${id}: ${isBye(s.home) !== isBye(s.away) ? "bye" : "forfeit"} entered ${s.home_score}–${s.away_score} on PlayOn, counted 1–0`);
+    [s.home_score, s.away_score] = isBye(s.home) !== isBye(s.away) ? (isBye(s.home) ? [0, 1] : [1, 0]) : s.home_score > s.away_score ? [1, 0] : [0, 1];
   }
   series.push(s);
 }
@@ -594,6 +595,8 @@ series.sort((a, b) => (a.time ?? 0) - (b.time ?? 0));
 // reads it before SEASON's dates). Its best-of is set below, once scores are filled in.
 const regularEnd = PAST ? Math.max(...series.filter((s) => groupIds.has(s.id)).map((s) => s.time ?? 0)) + 86400 : null;
 if (PAST) for (const s of series) s.post = !groupIds.has(s.id);
+// Playoff series PlayOn lost with a deleted team (the table's `made`), read off the games and the bracket.
+if (PAST) for (const x of PAST.made ?? []) series.push({ ...x, best_of: 3, post: true });
 if (PAST) {
   await pastRosters(teams);
   owner.clear();
