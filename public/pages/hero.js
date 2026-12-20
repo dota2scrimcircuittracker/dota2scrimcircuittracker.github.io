@@ -13,7 +13,7 @@ import { info } from "../lib/glossary.js";
 import { itemIcon, itemName } from "../lib/items.js";
 import { skillGrid, heroPairs, heroNeutrals } from "../lib/combat.js";
 import { skillGridHtml } from "../lib/combat-charts.js";
-import { app, esc, pageHead, crumbs, pct, fmt, teamLink, portrait, playerTabs, goldCurveSection, mapCard, wardView, wirePlayerTabs, wireMapCards, sortableTable, playerLink, when, heroLink } from "../core.js";
+import { app, esc, pageHead, crumbs, pct, fmt, teamLink, portrait, playerTabs, goldCurveSection, mapCard, wardView, wirePlayerTabs, wireMapCards, sortableTable, playerLink, playerHref, when, heroLink } from "../core.js";
 import { pageTabs, HERO_TABS } from "../lib/pagetabs.js";
 import { gameAnalysisHtml, wireGameAnalysis } from "../parts/analysis.js";
 import { combatTabHtml, detailsFor, loadAbilities, fbOf, fbCell, fbRole } from "../parts/combat.js";
@@ -46,7 +46,14 @@ export async function renderHero(src, slug) {
   const sub = `${S.picks ? `Picked ${S.picks} time${S.picks === 1 ? "" : "s"} by ${h.teams.filter((t) => t.picks).length} team${h.teams.filter((t) => t.picks).length === 1 ? "" : "s"}` : "Not picked yet"}${S.drafted ? ` · banned in ${S.bans} of ${S.drafted} drafted games` : ""}`;
   // Same compact header as the player page: back link and league, then art, name, the pick line
   // and the tabs on one row.
-  const header = (bar = "") => `<header class="page-head pp-head reveal">
+  // In the app, the header becomes a profile (parts/app-profile.js): the hero, three counts, the
+  // players who play it most as rings, and buttons for two of the tabs.
+  const appProfile = { kind: "hero", hero,
+    stats: [[String(S.picks), S.picks === 1 ? "Pick" : "Picks"], [S.win_rate == null ? "—" : pct(S.win_rate), "Win rate"], [S.ban_rate == null ? "—" : pct(S.ban_rate), "Ban rate"]],
+    ringsLabel: "Played most by",
+    rings: [...h.players].sort((a, b) => b.games - a.games || b.wins - a.wins).slice(0, 12).map((p) => ({ account: p.account_id == null ? null : String(p.account_id), label: p.name, sub: `${p.wins}–${p.games - p.wins}`, href: playerHref(src, p.key) })),
+    actions: [["players", "Players"], ["matchups", "Matchups"]] };
+  const header = (bar = "") => `<header class="page-head pp-head reveal" data-app="${esc(JSON.stringify(appProfile))}">
       <div class="kicker" style="--i:0">${crumbs(src, ["Heroes", `${src.root}/heroes`], hero)}</div>
       <div class="pp-row" style="--i:1">
         ${img ? `<img class="pp-hero-img" src="${img}" alt="">` : ""}

@@ -20,7 +20,7 @@ import { isBye } from "../lib/playoffs.js";
 import { SEASON, groupStage } from "../lib/divisions.js";
 import { NEXT_MINI } from "../lib/minis.js";
 import { miniGroupStage, teamGroupHtml, wireTeamGroup } from "../parts/mini-schedule.js";
-import { SOURCES, divCache, app, pageHead, esc, portrait, floorOf, playerLink, teamLink, seriesDraftsHtml, dur, when, heroHref, shortDate, heroLink, playerTabs, teamMapHtml, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, pct, fmt, scrollToSection, pubStart, pubStartLabel, PUB_DAYS } from "../core.js";
+import { SOURCES, divCache, app, pageHead, esc, portrait, floorOf, playerLink, playerHref, teamLink, seriesDraftsHtml, dur, when, heroHref, shortDate, heroLink, playerTabs, teamMapHtml, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, pct, fmt, scrollToSection, pubStart, pubStartLabel, PUB_DAYS } from "../core.js";
 import { pageTabs, TEAM_TABS } from "../lib/pagetabs.js";
 import { loading, errorBox, laneCutsOf, teamLanesHtml } from "../parts/lanes.js";
 import { tierRef } from "../parts/tiers.js";
@@ -499,8 +499,17 @@ export async function renderTeams(src, slug) {
 
   // Same compact header as the player and hero pages: back link, league and team picker,
   // then name, the record line and the tabs.
+  // In the app, the header becomes a profile (parts/app-profile.js): the logo, three counts, the
+  // roster as rings, and buttons for two of the tabs.
+  const ringOf = (p, sub) => ({ account: p.account_id == null ? null : String(p.account_id), hero: (p.g ?? p).heroes?.[0]?.hero ?? null, label: p.name, sub, href: playerHref(src, p.key) });
+  const appProfile = { kind: "team",
+    stats: [[`${rec.w}–${rec.l}`, "Record"], [`#${teams.indexOf(team) + 1}`, `of ${teams.length}`], [String(members.length || h.players.length), "Players"]],
+    ringsLabel: members.length ? "Roster" : "Players",
+    rings: members.length ? members.map((m) => ringOf(m, m.captain ? "Captain" : m.g?.position ? `Pos ${m.g.position}` : m.g ? `${m.g.games} games` : "No games"))
+      : h.players.slice(0, 12).map((p) => ringOf(p, `${p.games} games`)),
+    actions: [["roster", "Roster"], ["games", "Series"]] };
   app.innerHTML = `
-    <header class="page-head pp-head reveal">
+    <header class="page-head pp-head reveal" data-app="${esc(JSON.stringify(appProfile))}">
       <div class="kicker" style="--i:0">${crumbs(src, ["Teams", base], team.name)}
         <label class="team-picker"><span class="sr-only">Team</span>
           <select id="team-select" aria-label="Team">${teams.map((t) => `<option value="${t.slug}" ${t.slug === slug ? "selected" : ""}>${esc(t.name)} (${t.wins}–${t.losses})</option>`).join("")}</select></label></div>

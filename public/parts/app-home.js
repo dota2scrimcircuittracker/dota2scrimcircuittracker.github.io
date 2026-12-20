@@ -753,7 +753,13 @@ export function mountAppHome({ here, go }) {
     new MutationObserver(both).observe(host, { childList: true, subtree: true });
   };
   new MutationObserver(() => { drawn++; check(); }).observe(app, { childList: true });
-  const tabsLater = () => dressPageTabs(document, here);
+  // Player, hero and team pages become profiles (parts/app-profile.js), loaded the first time one shows.
+  let profiles = null;
+  const profilesLater = () => {
+    if (!app.querySelector("header.pp-head[data-app]:not([data-app-prof])")) return;
+    (profiles ??= import("./app-profile.js")).then((m) => m.dressProfiles(app, { openSheet, here, toast })).catch((e) => console.warn("app profile", e));
+  };
+  const tabsLater = () => { dressPageTabs(document, here); profilesLater(); };
   new MutationObserver(tabsLater).observe(app, { childList: true, subtree: true });
   tabsLater();
   addEventListener("popstate", () => setTimeout(check));

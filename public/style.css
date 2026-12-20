@@ -7537,3 +7537,82 @@ html.app-boot body::after {
 }
 @keyframes app-boot-pulse { from { background-size: 88px; } to { background-size: 96px; } }
 @media (prefers-reduced-motion: reduce) { html.app-boot body::after { animation: none; } }
+
+/* App profiles (parts/app-profile.js): player, hero and team pages laid out like a social profile.
+   A cover (a hero's render, a team's logo blurred; a player keeps their profile background), a round
+   picture with three counts, the name and bio, a row of buttons, then rings. */
+html.app-home .ap-head { position: relative; padding-bottom: 0; }
+html.app-home .ap-head > .kicker { position: relative; z-index: 1; margin-bottom: 0; font-size: 11px; }
+html.app-home .ap-head .team-picker, html.app-home .ap-head .pp-menus { display: none !important; }
+html.app-home .ap-cover {
+  position: absolute; z-index: 0; top: 0; left: calc(-1 * var(--gutter, 14px)); right: calc(-1 * var(--gutter, 14px)); height: 168px;
+  background: var(--ap-cover) center 30% / cover no-repeat, var(--stone); pointer-events: none;
+  -webkit-mask-image: linear-gradient(#000 45%, transparent); mask-image: linear-gradient(#000 45%, transparent);
+}
+html.app-home .ap-cover.ap-blur { background-size: 70%; background-position: center 40%; filter: blur(22px) saturate(1.3); opacity: .55; transform: scale(1.15); }
+html.app-home .ap-hero .ap-cover { background-size: 105%; background-position: 70% 10%; opacity: .45; }
+html.app-home .ap-head .pp-row {
+  position: relative; z-index: 1; display: flex; flex-flow: column nowrap; align-items: stretch; gap: 0; margin-top: 10px; border-bottom: 0;
+}
+html.app-home .ap-head.ap-has-cover .pp-row { margin-top: 70px; }
+html.app-home .ap-head .pp-id { display: contents; }
+html.app-home .ap-head .pp-row > *, html.app-home .ap-head .pp-id > * { order: 5; }
+html.app-home .ap-head .pp-row .ap-top { order: 0; }
+html.app-home .ap-head .pp-row h1 { order: 1; display: flex; align-items: center; gap: 8px; margin: 12px 0 2px; font-size: 26px; line-height: 1.05; }
+html.app-home .ap-head :is(.team-page-logo, .pp-hero-img) { display: none; }
+html.app-home .ap-head .pp-row .pp-sub { order: 2; margin: 2px 0 0; color: var(--bone); font-size: 14px; line-height: 1.4; opacity: .88; }
+html.app-home .ap-head .pp-row .pp-follows { order: 3; margin: 6px 0 0; gap: 14px; font-size: 14px; }
+html.app-home .ap-head .pp-follow-note:empty { display: none; }
+html.app-home .ap-head .pp-row .pp-fa { order: 4; margin: 6px 0 0; font-size: 13px; }
+html.app-home .ap-head .pp-row .ap-actions { order: 6; }
+html.app-home .ap-head .pp-row .ap-rings { order: 7; }
+html.app-home .ap-head .pp-row .trophy-case { order: 8; margin-top: 10px; }
+html.app-home .ap-head .pp-row .app-tab-dd { order: 9; display: flex; justify-content: space-between; align-self: stretch; margin: 12px 0 8px; }
+
+.ap-main { display: flex; align-items: center; gap: 16px; }
+.ap-pic {
+  position: relative; flex: none; width: 90px; height: 90px; padding: 3px; border-radius: 50%; box-sizing: border-box;
+  background: conic-gradient(from 210deg, var(--gold), var(--ember), #c34bff, var(--gold));
+}
+.ap-pic-hero { background: conic-gradient(from 210deg, var(--ember), var(--gold), var(--ember)); }
+.ap-pic-team { background: conic-gradient(from 210deg, var(--jade), var(--gold), var(--jade)); }
+.ap-pic > span, .ap-ring i > span {
+  display: grid; place-items: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; box-sizing: border-box;
+  border: 3px solid var(--ink); background: var(--stone); color: var(--bone); font: 700 22px/1 var(--body);
+}
+.ap-pic img, .ap-ring img { width: 100%; height: 100%; object-fit: cover; }
+.ap-pic-team > span img { object-fit: contain; padding: 10px; box-sizing: border-box; }
+.ap-pic .tier-badge { position: absolute; right: -8px; bottom: -2px; margin: 0; font-size: 30px; transform: none !important; }
+.ap-pic .tier-badge .tb-pop { display: none; }
+.ap-stats { flex: 1; display: flex; justify-content: space-around; gap: 4px; min-width: 0; margin: 0; padding: 0; list-style: none; }
+.ap-stats li { display: grid; justify-items: center; gap: 2px; min-width: 0; text-align: center; }
+.ap-stats b { font: 700 19px/1.1 var(--body); color: var(--bone); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.ap-stats span { font: 400 12px/1.2 var(--body); color: var(--dust); white-space: nowrap; }
+
+.ap-actions { display: flex; gap: 8px; margin: 14px 0 2px; }
+html.app-home .ap-btn {
+  flex: 1 1 0; min-width: 0; height: 36px; margin: 0; padding: 0 10px; border-radius: 10px; clip-path: none; transform: none !important;
+  font: 600 14px/1 var(--body); letter-spacing: 0; text-transform: none; white-space: nowrap;
+  color: var(--bone); background: var(--stone) !important; border: 1px solid var(--seam-2) !important; box-shadow: none;
+}
+html.app-home .ap-btn[aria-pressed="true"] { color: var(--gold); border-color: rgba(232, 182, 76, .55) !important; }
+html.app-home .ap-btn.ap-primary { color: #15110a; background: var(--gold) !important; border-color: transparent !important; }
+html.app-home .ap-btn.ap-primary[aria-pressed="true"] { color: var(--bone); background: var(--stone) !important; border-color: var(--seam-2) !important; }
+html.app-home .ap-btn.ap-icon { flex: none; width: 42px; padding: 0; display: grid; place-items: center; }
+.ap-btn.ap-icon svg { width: 18px; height: 18px; }
+html.app-home .ap-btn:active { opacity: .75; }
+
+.ap-rings { margin: 14px calc(-1 * var(--gutter, 14px)) 0; }
+html.app-home .ap-rings h2 { margin: 0 var(--gutter, 14px) 4px; font: 600 13px/1.2 var(--body); letter-spacing: 0; text-transform: none; color: var(--dust); }
+html.app-home .ap-rings h2::before, html.app-home .ap-rings h2::after { content: none; display: none; }
+.ap-rings-row { display: flex; gap: 12px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; padding: 4px var(--gutter, 14px) 8px; }
+.ap-rings-row::-webkit-scrollbar { display: none; }
+.ap-ring { flex: none; display: grid; justify-items: center; gap: 2px; width: 68px; scroll-snap-align: start; color: var(--bone); text-decoration: none; }
+.ap-ring i { display: block; width: 64px; height: 64px; margin-bottom: 3px; padding: 2px; border-radius: 50%; box-sizing: border-box; background: var(--seam-2); }
+.ap-hero .ap-ring i, .ap-team .ap-ring i { background: linear-gradient(135deg, var(--gold), var(--ember)); }
+.ap-player .ap-ring i { background: linear-gradient(135deg, var(--ember), #c34bff); }
+.ap-ring i > span { border-width: 2px; font-size: 18px; }
+.ap-ring span:not(i span), .ap-ring > span { max-width: 68px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 500 12px/1.2 var(--body); }
+.ap-ring small { font: 400 11px/1.2 var(--body); color: var(--dust); }
+.ap-ring:active i { transform: scale(.94); }
+.ap-stats b, .ap-stats span, html.app-home .ap-head .pp-row h1 { text-shadow: 0 1px 8px rgba(0, 0, 0, .8); }

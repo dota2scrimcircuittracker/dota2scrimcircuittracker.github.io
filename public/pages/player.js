@@ -8,7 +8,7 @@ import { collectWards, wireWardMaps } from "../lib/wardmap.js";
 import { playerDeathsHtml, wireDeathMaps } from "../lib/deathmap.js";
 import { towerSummaryHtml, wireTowerMaps } from "../lib/towermap.js";
 import { info } from "../lib/glossary.js";
-import { app, pageHead, floorOf, teamLink, profileLinks, esc, pct, fmt, dec, portrait, playerTabs, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, when, heroLink, playerHref, SOURCES, here, navigate } from "../core.js";
+import { app, pageHead, floorOf, teamLink, profileLinks, esc, pct, fmt, dec, portrait, playerTabs, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, when, heroLink, heroHref, playerHref, SOURCES, here, navigate } from "../core.js";
 import { pageTabs, PLAYER_TABS } from "../lib/pagetabs.js";
 import { gameAnalysisHtml, wireGameAnalysis } from "../parts/analysis.js";
 import { combatTabHtml, fbCell, fbRole } from "../parts/combat.js";
@@ -192,8 +192,15 @@ export async function renderPlayer(src, key) {
   // The header: who they are on the left (name, tier, followers; team line; free agent status),
   // two dropdowns on the right (which games count, their pages elsewhere), then the trophy case and
   // the tabs on their own rows. On narrow screens the dropdowns drop under the left.
+  // In the app, the header becomes a profile (parts/app-profile.js): their picture, three counts,
+  // their most played heroes as rings, and buttons for two of the tabs.
+  const appProfile = { kind: "player", account: /^\d+$/.test(key) ? key : null, hero: h.heroes[0]?.hero ?? null,
+    stats: [[String(s.games), s.games === 1 ? "Game" : "Games"], [pct(s.win_rate), "Win rate"], [s.kda.toFixed(2), "KDA"]],
+    ringsLabel: "Most played heroes",
+    rings: h.heroes.slice(0, 12).map((x) => ({ hero: x.hero, label: x.hero, sub: `${x.wins}–${x.games - x.wins}`, href: heroHref(src, x.hero) })),
+    actions: [["stats", "Stats"], ["compare", "Compare"]] };
   app.innerHTML = `
-    <header class="page-head pp-head reveal">
+    <header class="page-head pp-head reveal" data-app="${esc(JSON.stringify(appProfile))}">
       <div class="kicker" style="--i:0">${crumbs(src, ["Players", `${src.root}/players`], s.name)}</div>
       <div class="pp-row pp-player" style="--i:1">
         <div class="pp-id">
