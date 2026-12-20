@@ -286,6 +286,9 @@ export async function initAppMode({ here, go }) {
   if (isLocal() && /[?&]app-mode=1/.test(location.search)) sessionStorage.setItem("app-mode-test", "1");
   if (isAppMode() || (isLocal() && sessionStorage.getItem("app-mode-test"))) {
     document.documentElement.classList.add("app-mode");
+    // Opened at the hub (the installed app starts at /): go to the Feed now, before app.js draws the
+    // first page, so the hub doesn't flash up first. This runs before route(); app-home.js loads later.
+    if (atHome(here())) history.replaceState(history.state, "", `${location.pathname}${location.search}${HOME}`);
     addInstallTags();
     countLaunch();
     mountBack({ here, go });
