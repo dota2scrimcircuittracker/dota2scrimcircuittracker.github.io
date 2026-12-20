@@ -7524,3 +7524,5 @@ html.app-home .app-sheet-unread > a { position: relative; background: rgba(255,5
 html.app-home .app-sheet-unread > a::before { content: ""; position: absolute; left: 6px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: #ff3b5c; }
 /* The heart's sheet holds these, so their floating cards (parts/feed-notice.js) stay out of the app's way. */
 html.app-home .comment-notice { display: none !important; }
+/* App: a short status line over the tab bar (parts/app-home.js toast). */
+.app-toast { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1000; margin: 0; max-width: min(92vw, 420px); padding: 10px 14px; border-radius: 12px; background: rgba(20,16,28,.96); border: 1px solid rgba(255,255,255,.18); color: #fff; font-size: 14px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.5); }

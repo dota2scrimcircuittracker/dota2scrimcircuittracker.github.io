@@ -13,6 +13,7 @@ import { isRemovedAccount } from '../../../public/lib/removed-accounts.js';
 import { refillPlayerPacks, spendPlayerPack, openPlayerPack, applyPlayerPackGrants } from '../../../public/lib/player-packs.js';
 import { makeBuild, fantasyCards, PLAYER_BUILDS_OPEN } from '../../../public/lib/player-collection.js';
 import { miniNights, checkLineup } from '../../../public/lib/mini-fantasy.js';
+import { cleanSubscription, pushEndpointOk, sendPush, noticePush } from './webpush.js';
 import { isPostId, postOwner, toggleReaction, reactionTally, addComment, deleteComment, dropCommenter, reactToComment, pushNotice, markNoticesSeen, cardPostId, FEED_PAGE, COMMENT_GAP, POST_GAP, MAX_IMAGES, MAX_IMAGE_BYTES, userPostId, buildUserPost, canRemovePost, feedAutoOf, setFeedAuto, pullPost, dedupePulls, mergePull, mergePulls, PULL_MERGE_MS, packHistory, setFollow, setBlock, setBan, isBanned, feedTypesOf, feedExcludesOf, feedShows, feedSortOf, feedRangeOf, FEED_RANGES, FEED_TYPES, postScore, sortFeed, castPollVote, pollTally } from '../../../public/lib/feed.js';
 import { pingTargets, plainMentions } from '../../../public/lib/mentions.js';
 import { CUP, CUPS, ARCANA_CUP_ID, PRIZES, CATEGORIES, MAX_STRIKES, categoryOf, entryId, seedBracket, buildBracket, dueMatches, forfeits, isVotable, decideMatch, placings, podium, arcanaCards, phaseAt, threadAccess, cardsOf, matchReady, cleanPick, countVotes, pickLateSeat, lateSeats, lateOpen, roundLength, tieStep, TIE_EXTRA } from '../../../public/lib/arcana-cup.js';
@@ -171,6 +172,7 @@ export async function purgeAccount(txn,a,now=Date.now(),skip=null) {
   return removed;
 }
 
+const MAX_PUSH_SUBS=3, PUSH_ROWS=12, PUSH_SENDS=30; // phones per player; queue rows and sends per alarm
 export class CosmeticsVault {
   constructor(ctx,env={}) {this.ctx=ctx;this.env=env;}
   // The token shop (lib/shop.js) is off until the Worker's SHOP_ENABLED variable is "on".
@@ -476,7 +478,34 @@ export class CosmeticsVault {
   // A Feed notice (lib/feed.js pushNotice) for a player who has a collection; others never signed in.
   async notify(txn,to,notice) {
     const toState=await txn.get(`user:${to}`);
-    if(toState)await txn.put(`user:${to}`,pushNotice(toState,notice));
+    if(toState){await txn.put(`user:${to}`,pushNotice(toState,notice));await this.queuePush(txn,to,notice);}
+  }
+  // Push notifications (src/webpush.js): a notice for a player whose phone signed up is queued in the
+  // same transaction as the notice, and the alarm sends the queue a few at a time (a request may make
+  // only so many fetches).
+  async queuePush(txn,to,notice) {
+    if(!(await txn.get(`push:${to}`))?.length)return;
+    await txn.put(`pushq:${String(notice.at).padStart(15,'0')}:${to}:${crypto.randomUUID().slice(0,8)}`,{to:String(to),notice});
+    if(txn.getAlarm&&!(await txn.getAlarm()))await txn.setAlarm(Date.now()+500);
+  }
+  async alarm() {
+    const storage=this.ctx.storage,rows=[...await storage.list({prefix:'pushq:',limit:PUSH_ROWS})];
+    let jwk=null;try {jwk=JSON.parse(this.env?.VAPID_PRIVATE??'null');} catch {}
+    const subject=this.env?.VAPID_SUBJECT||'https://dota2scrimcircuittracker.github.io';
+    let sends=0;
+    for(const [k,{to,notice}] of rows) {
+      const subs=await storage.get(`push:${to}`)??[],gone=new Set();
+      if(sends&&sends+subs.length>PUSH_SENDS)break; // the rest wait for the next alarm
+      // Without the key, or a day late, the notice still waits in the heart; only the push is dropped.
+      if(jwk&&Date.now()-notice.at<864e5)for(const sub of subs) {
+        sends++;
+        const status=await sendPush(sub,noticePush(notice),{jwk,subject,fetcher:this.pushFetch??fetch}).catch(()=>0);
+        if(status===404||status===410||status===400)gone.add(sub.endpoint);
+      }
+      if(gone.size){const left=subs.filter(s=>!gone.has(s.endpoint));left.length?await storage.put(`push:${to}`,left):await storage.delete(`push:${to}`);}
+      await storage.delete(k);
+    }
+    if((await storage.list({prefix:'pushq:',limit:1})).size)await storage.setAlarm?.(Date.now()+1000);
   }
   // What the achievements (lib/achievements.js) count, read from what the vault stores.
   async achievementFacts(txn,account,saved) {
@@ -714,6 +743,21 @@ export class CosmeticsVault {
     // Your own Winter Mini Fantasy lineups, every night, picks shown. A read, so no receipt.
     if(body.action==='mini-mine')return json({entries:[...(await this.ctx.storage.list({prefix:'mfl:'})).values()].filter(e=>e.account===account),serverNow:this.now()});
     if(body.action==='pack-history')return json({packs:packHistory(await this.ctx.storage.list({prefix:`receipt:${account}:`}))});
+    // A phone signs up for push notifications of this player's notices, or stops (src/webpush.js).
+    // Only the browsers' own push services are taken; a player keeps their newest few phones.
+    if(body.action==='push-subscribe'||body.action==='push-unsubscribe') {
+      const key=`push:${account}`,endpoint=body.action==='push-subscribe'?body.sub?.endpoint:body.endpoint;
+      if(!pushEndpointOk(endpoint))return json({error:'Unknown push service.'},400);
+      const subs=(await this.ctx.storage.get(key)??[]).filter(s=>s.endpoint!==endpoint);
+      if(body.action==='push-subscribe') {
+        const sub=cleanSubscription(body.sub);
+        if(!sub)return json({error:'Invalid push subscription.'},400);
+        subs.push({...sub,at:Date.now()});
+      }
+      const kept=subs.slice(-MAX_PUSH_SUBS);
+      kept.length?await this.ctx.storage.put(key,kept):await this.ctx.storage.delete(key);
+      return json({push:kept.length});
+    }
     // Fav's list of players banned from the Feed (lib/feed.js setBan), with their shown nicknames.
     if(body.action==='feed-bans') {
       if(!isAdmin(account))return json({error:'Only Fav can see bans.'},403);
@@ -1048,6 +1092,7 @@ export class CosmeticsVault {
             if(k.slice(5)===account)continue;
             const kept={...state,notices:(state.notices??[]).filter(n=>!(n.kind==='announce'&&n.post===post))};
             await txn.put(k,pushNotice(kept,notice));sent++;
+            await this.queuePush(txn,k.slice(5),notice);
           }
           result={state:saved,post,sent};
         }

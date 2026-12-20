@@ -10,6 +10,7 @@ import { teamLogoHtml } from "../lib/team-logos.js";
 import { feedPosts, collectionState, collectionAction } from "../lib/cosmetics.js";
 import { unreadNotices } from "../lib/feed.js";
 import { title as noticeTitle } from "./feed-notice.js";
+import { pushState, turnOnPush, turnOffPush, wirePushOpen } from "./app-push.js";
 import { APP_TABS, tabOf, latestNight, seriesStories, performanceStories, cardStories, orderBySeen } from "../lib/app-stories.js";
 
 const ICONS = {
@@ -87,8 +88,10 @@ async function meItems() {
   const mine = await myProfileHref().catch(() => null);
   const gallery = GALLERY_TABS.filter(([id]) => !["feed", "customize"].includes(id))
     .map(([id, label, seg]) => ({ label: id === "gallery" ? "Card gallery" : label, href: `#/gallery${seg ? `/${seg}` : ""}` }));
+  const push = mine ? await pushItem() : null;
   return [
     mine ? { label: "My profile", sub: "Your stats, cards and trophies", href: mine } : { label: "Sign in with Steam", sub: "For your profile, packs and posts", action: "signin", run: startSteamSignIn },
+    ...(push ? [push] : []),
     { heading: "Cards" }, ...gallery,
   ];
 }
@@ -185,6 +188,25 @@ const agoShort = (at) => {
   const m = Math.max(0, Math.round((Date.now() - at) / 6e4));
   return m < 60 ? `${m || 1}m` : m < 1440 ? `${Math.round(m / 60)}h` : m < 10080 ? `${Math.round(m / 1440)}d` : new Date(at).toLocaleDateString(undefined, { month: "short", day: "numeric" });
 };
+// A short line over the tab bar, for what a tap did.
+function toast(text) {
+  document.querySelector(".app-toast")?.remove();
+  const t = document.createElement("p");
+  t.className = "app-toast"; t.setAttribute("role", "status"); t.textContent = text;
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3200);
+}
+// The sheet row that turns this phone's push notifications on or off (parts/app-push.js), or says
+// why it can't. Null where push can't work and there's nothing to do about it.
+async function pushItem() {
+  const st = await pushState().catch(() => "unsupported");
+  if (st === "unsupported") return null;
+  if (st === "install") return { label: "Get notifications", sub: "Add the app to your Home Screen first: Share, then Add to Home Screen" };
+  if (st === "blocked") return { label: "Notifications are blocked", sub: "Allow them for this app in your phone's settings" };
+  if (st === "on") return { label: "Notifications on this phone: on", sub: "Tap to turn them off", action: "push-off", run: () => turnOffPush().then(() => toast("Notifications off on this phone"), (e) => toast(e.message)) };
+  return { label: "Get notifications on this phone", sub: "Replies, comments and mentions, even when the app is closed", action: "push-on",
+    run: () => turnOnPush().then(() => toast("Notifications on. You'll get replies, comments and mentions here."), (e) => toast(e.message)) };
+}
 function mountAlerts() {
   const tools = document.querySelector(".top .top-tools");
   if (!tools || tools.querySelector(".app-alerts-btn")) return;
@@ -208,12 +230,13 @@ function mountAlerts() {
       openSheet({ title: "Notifications", here: () => location.hash, items: [{ label: "Sign in to get notifications", sub: "Comments on your posts, replies and mentions show here. Sign in with Steam under Me." }] });
       return;
     }
-    const seen = state.noticesSeenAt ?? 0, list = [...(state.notices ?? [])].reverse();
+    const seen = state.noticesSeenAt ?? 0, list = [...(state.notices ?? [])].reverse(), push = await pushItem();
     const open = async (n) => { const { goGallery } = await import("./collection.js"); n.kind === "cup" ? goGallery("cup") : goGallery("feed", n.post); };
     openSheet({
       title: "Notifications", here: () => location.hash,
-      items: list.length ? list.map((n, i) => ({ label: noticeTitle(n), sub: [n.text, agoShort(n.at)].filter(Boolean).join(" · "), unread: n.at > seen, action: `alert-${i}`, run: () => open(n) }))
-        : [{ label: "Nothing yet", sub: "Comments on your posts, replies and mentions show here." }],
+      items: [...(push && !/: on$/.test(push.label) ? [push] : []),
+        ...(list.length ? list.map((n, i) => ({ label: noticeTitle(n), sub: [n.text, agoShort(n.at)].filter(Boolean).join(" · "), unread: n.at > seen, action: `alert-${i}`, run: () => open(n) }))
+          : [{ label: "Nothing yet", sub: "Comments on your posts, replies and mentions show here." }])],
     });
     if (list.some((n) => n.at > seen)) {
       state = { ...state, noticesSeenAt: Date.now() }; paint(); // the Worker's answer repaints it too
@@ -662,6 +685,7 @@ export function mountAppHome({ here, go }) {
   }
   mountTabBar({ here, go });
   mountAlerts();
+  wirePushOpen();
   // The Feed is drawn by pages/gallery.js; the stories row goes on top of it whenever it appears.
   const app = document.getElementById("app");
   // The Feed's posts get round initials for a picture, and its filters fold behind a Filter button.
