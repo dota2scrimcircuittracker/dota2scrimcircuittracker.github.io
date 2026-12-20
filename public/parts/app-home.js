@@ -676,6 +676,20 @@ function dressEditor(host, go) {
 // ---------- Mount ----------
 
 // Starting at the league hub opens the Feed instead, once per launch.
+// The splash (index.html's html.app-boot) comes off once the first page is ready: on the Feed, its
+// first posts (or its empty note); anywhere else, once the page has drawn.
+function liftSplash(here) {
+  const html = document.documentElement, app = document.getElementById("app");
+  if (!html.classList.contains("app-boot") || !app) return;
+  const ready = () => /^#\/gallery\/feed/.test(here())
+    ? !!app.querySelector(".feed-list > *, .feed-more > *")
+    : app.childElementCount > 0;
+  const lift = () => { if (!ready()) return; seen.disconnect(); requestAnimationFrame(() => html.classList.remove("app-boot")); };
+  const seen = new MutationObserver(lift);
+  seen.observe(app, { childList: true, subtree: true });
+  lift();
+}
+
 export function mountAppHome({ here, go }) {
   document.documentElement.classList.add("app-home");
   const h = here();
@@ -684,6 +698,7 @@ export function mountAppHome({ here, go }) {
     dispatchEvent(new HashChangeEvent("hashchange"));
   }
   mountTabBar({ here, go });
+  liftSplash(here);
   mountAlerts();
   wirePushOpen();
   // The Feed is drawn by pages/gallery.js; the stories row goes on top of it whenever it appears.

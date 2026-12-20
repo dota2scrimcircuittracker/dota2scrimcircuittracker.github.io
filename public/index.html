@@ -56,6 +56,18 @@
     if (["1", "auto"].includes(localStorage.getItem("perfMode"))) h.classList.add("perf");
     if (theme === "light" || theme === "grey") { h.classList.add(theme); document.querySelector('meta[name="theme-color"]').content = theme === "light" ? "#d2c9b9" : "#2b2d31"; }
   } catch { /* storage blocked */ }</script>
+  <!-- The installed app (lib/app-mode.js): known before the first paint, so the website's frame never
+       shows. Opened at the hub, it goes to the Feed; a splash covers the page until the Feed is drawn
+       (parts/app-home.js lifts it; 8s at most here, should the app code fail). -->
+  <script>try {
+    const h = document.documentElement, local = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+    const test = local && (/[?&]app-mode=1/.test(location.search) || sessionStorage.getItem("app-mode-test"));
+    if (navigator.standalone === true || matchMedia("(display-mode: standalone)").matches || test) {
+      h.classList.add("app-mode", "app-boot");
+      if (location.pathname === "/" && /^(#\/?(ad2l\/?)?)?$/.test(location.hash)) history.replaceState(null, "", "/" + location.search + "#/gallery/feed");
+      setTimeout(() => h.classList.remove("app-boot"), 8000);
+    }
+  } catch { /* storage blocked */ }</script>
 </head>
 <body>
   <a class="skip-link" id="skip-link" href="#app">Skip to content</a>

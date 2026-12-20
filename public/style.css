@@ -7526,3 +7526,14 @@ html.app-home .app-sheet-unread > a::before { content: ""; position: absolute; l
 html.app-home .comment-notice { display: none !important; }
 /* App: a short status line over the tab bar (parts/app-home.js toast). */
 .app-toast { position: fixed; left: 50%; bottom: calc(76px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 1000; margin: 0; max-width: min(92vw, 420px); padding: 10px 14px; border-radius: 12px; background: rgba(20,16,28,.96); border: 1px solid rgba(255,255,255,.18); color: #fff; font-size: 14px; text-align: center; box-shadow: 0 6px 24px rgba(0,0,0,.5); }
+
+/* Installed app, starting up (index.html sets html.app-boot before the first paint): the app icon on
+   the dark backing until the Feed is drawn (parts/app-home.js), so the website's frame never shows. */
+html.app-boot body > * { visibility: hidden; }
+html.app-boot body::after {
+  content: ""; position: fixed; inset: 0; z-index: 2147483601;
+  background: #0c0b0a url("img/app/icon-192.png") center / 88px no-repeat;
+  animation: app-boot-pulse 1.4s ease-in-out infinite alternate;
+}
+@keyframes app-boot-pulse { from { background-size: 88px; } to { background-size: 96px; } }
+@media (prefers-reduced-motion: reduce) { html.app-boot body::after { animation: none; } }
