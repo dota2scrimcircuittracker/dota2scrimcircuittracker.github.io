@@ -22,6 +22,8 @@ let tierFind = ""; // the search box's text: players who don't match are dimmed,
 const tierVs = { roles: true, leagues: false };
 // Default to the live scoring model; older models remain available on the tier list.
 let tierVer = LIVE;
+// Players' feedback on the scoring model: a Google Form (docs/ideas/model-feedback-form.gs).
+const MODEL_FEEDBACK_FORM = "https://forms.gle/8kw8LGTKbWmewteB7";
 // A mini with groups (public/data/<mini>-groups.json): the group shown, or "" for the whole mini.
 let tierGroup = "";
 const tierOpen = new Set(); // player keys whose card is expanded
@@ -405,6 +407,7 @@ export function tierSection(src, matches, model) {
   };
   const html = full0.eligible ? `<h2 id="tier-list">Tier list${info("tier_list")}</h2>
     <p class="table-note wm-intro">${full0.eligible} players ranked from ${matches.length} ${matches.length === 1 ? "game" : "games"}.</p>
+    <p class="table-note keep tier-feedback">How should tiers be scored? <a href="${MODEL_FEEDBACK_FORM}" target="_blank" rel="noopener">Give feedback on the model ↗</a></p>
     <div id="tiers"></div>
     <div id="tier-how" data-ver="${LIVE}">${tierHow(full0.model, src)}</div>`
     : `<p class="table-note keep">Tier list: players need ${floorOf(src)}+ games to be ranked.</p>`;
