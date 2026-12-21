@@ -1106,7 +1106,8 @@ export class CosmeticsVault {
           result={state:saved,post};
         }
         // Fav sends a post (a poll, an update) to every player's notices. Pressing it again on the
-        // same post replaces the earlier one instead of stacking.
+        // same post replaces the earlier one instead of stacking. Fav gets a copy too, to see what
+        // players get; it goes back as this action's state, since that is what is saved for Fav.
         else if(body.action==='post-notify') {
           if(!isAdmin(account))throw new Error('Only Fav can notify players.');
           const post=String(body.post??'');
@@ -1115,14 +1116,17 @@ export class CosmeticsVault {
           if(!stored)throw new Error('That post is gone.');
           const text=String(body.text??'').trim().slice(0,120)||plainMentions(stored.text??'').slice(0,120)||'New from Fav',now=Date.now();
           const notice={kind:'announce',post,from:account,fromName:'Fav',text,at:now};
-          let sent=0;
+          let sent=0,mine=saved;
+          const withNotice=(state)=>pushNotice({...state,notices:(state.notices??[]).filter(n=>!(n.kind==='announce'&&n.post===post))},notice);
           for(const [k,state] of await txn.list({prefix:'user:',limit:5000})) {
-            if(k.slice(5)===account||await this.skipAppNotice(txn,k.slice(5),state,notice))continue;
-            const kept={...state,notices:(state.notices??[]).filter(n=>!(n.kind==='announce'&&n.post===post))};
-            await txn.put(k,pushNotice(kept,notice));sent++;
-            await this.queuePush(txn,k.slice(5),notice);
+            const to=k.slice(5);
+            if(await this.skipAppNotice(txn,to,state,notice))continue;
+            if(to===account)mine=withNotice(saved);
+            else await txn.put(k,withNotice(state));
+            sent++;
+            await this.queuePush(txn,to,notice);
           }
-          result={state:saved,post,sent};
+          result={state:mine,post,sent};
         }
         // Fav bans a player from posting, commenting or reacting (body.scope, all three when left
         // out), for some days or until lifted.

@@ -120,3 +120,41 @@ test('vault: a phone signs up, a reply to its player is pushed by the alarm, a g
   assert.equal((await (await as(301, { action: 'push-unsubscribe', endpoint: a.sub.endpoint })).json()).push, 0);
   assert.equal(rows.has('push:301'), false);
 });
+
+test('vault: Fav\'s Notify reaches every player and Fav too, as a notice and a push', async () => {
+  const { ADMIN_ACCOUNT } = await import('../public/lib/pack-gifts.js');
+  const rows = new Map(), storage = {
+    get: async (k) => structuredClone(rows.get(k)), put: async (k, v) => rows.set(k, structuredClone(v)), delete: async (k) => rows.delete(k),
+    list: async ({ prefix, limit = Infinity }) => new Map([...rows].filter(([k]) => k.startsWith(prefix)).sort(([a], [b]) => (a < b ? -1 : 1)).slice(0, limit).map(([k, v]) => [k, structuredClone(v)])),
+  };
+  let alarm = null;
+  storage.getAlarm = async () => alarm; storage.setAlarm = async (t) => { alarm = t; };
+  storage.transaction = (fn) => fn(storage);
+  const vault = new CosmeticsVault({ storage }, { VAPID_PRIVATE: JSON.stringify(await vapidKey()) });
+  const sent = [];
+  vault.pushFetch = async (url, init) => { sent.push({ url, init }); return { status: 201 }; };
+  let n = 0;
+  const as = async (account, body) => (await vault.fetch(new Request(`https://vault/action?account=${account}`, { method: 'POST', body: JSON.stringify({ requestId: `notify-request-${String(++n).padStart(6, '0')}`, ...body }) }))).json();
+  const favPhone = await phone(), playerPhone = await phone('https://fcm.googleapis.com/fcm/send/player');
+  for (const a of [ADMIN_ACCOUNT, '302']) await as(a, { action: 'session' });
+  await as(ADMIN_ACCOUNT, { action: 'push-subscribe', sub: favPhone.sub });
+  await as('302', { action: 'push-subscribe', sub: playerPhone.sub });
+  const post = (await as(ADMIN_ACCOUNT, { action: 'post', text: 'Feedback form is up' })).post.id;
+  const r = await as(ADMIN_ACCOUNT, { action: 'post-notify', post });
+  assert.equal(r.sent, 2);
+  // Fav's own copy is in the state the action returns and in what the vault keeps.
+  const mine = (s) => (s.notices ?? []).filter((x) => x.kind === 'announce' && x.post === post);
+  assert.equal(mine(r.state).length, 1);
+  assert.equal(mine(rows.get(`user:${ADMIN_ACCOUNT}`)).length, 1);
+  assert.equal(mine(rows.get('user:302')).length, 1);
+  await vault.alarm();
+  assert.equal(sent.length, 2);
+  for (const p of [favPhone, playerPhone]) {
+    const s = sent.find((x) => x.url === p.sub.endpoint);
+    assert.equal(JSON.parse(await decrypt(p, s.init.body)).title, 'Fav posted an update');
+  }
+  // Pressing Notify again replaces the earlier notice, for Fav as for everyone.
+  await as(ADMIN_ACCOUNT, { action: 'post-notify', post });
+  assert.equal(mine(rows.get(`user:${ADMIN_ACCOUNT}`)).length, 1);
+  assert.equal(mine(rows.get('user:302')).length, 1);
+});
