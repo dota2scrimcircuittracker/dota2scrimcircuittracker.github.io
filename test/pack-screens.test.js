@@ -4,7 +4,7 @@ import {grantLogin,applyPackGrants,rollPack,equipCosmetics,SCREENS_PER_PACK,SCRE
 import {SCREEN_ART} from '../public/lib/screen-art-data.js';
 import {cardArtwork,cardArtOptions} from '../public/lib/card-art.js';
 import {HERO_META} from '../public/lib/hero-meta.js';
-import {restoreScreenPacks} from '../workers/steam-auth/src/cosmetics.js';
+import {restoreScreenPacks,repackRecycledArcana} from '../workers/steam-auth/src/cosmetics.js';
 import {existsSync} from 'node:fs';
 
 test('every screen image ships with the site',()=>{
@@ -106,4 +106,19 @@ test('an account grant goes to that account only: a rate-100 player gets their l
   assert.equal(owed.packs.filter(p=>p==='legendary').length-player.packs.filter(p=>p==='legendary').length,1);
   assert.ok(owed.grants.includes('rate-100-legendary-2026-12'));assert.ok(!player.grants.includes('rate-100-legendary-2026-12'));
   assert.deepEqual(applyPackGrants(owed,2,'173365627'),owed);
+});
+
+test('an old legendary recycle\'s arcana tool goes back into an arcana pack, once',()=>{
+  const state={...grantLogin(null),inventory:{'tool:twin-scan':1,'tool:double-finish':2}};
+  const receipts=new Map([
+    ['receipt:1:a',{action:'recycle',result:{arcana:'tool:twin-scan'}}],
+    ['receipt:1:b',{action:'recycle',result:{minimum:'arcana'}}],
+    ['receipt:1:c',{action:'recycle',result:{minimum:'rare'}}],
+    ['receipt:1:d',{action:'recycle',result:{arcana:'tool:twin-gone'}}],
+    ['receipt:1:e',{action:'open',result:{rewards:[{key:'tool:double-finish',arcana:true}]}}],
+  ]);
+  const fixed=repackRecycledArcana(state,receipts,5);
+  assert.equal(fixed.inventory['tool:twin-scan'],undefined);assert.equal(fixed.inventory['tool:double-finish'],2);
+  assert.deepEqual(fixed.packs,[...state.packs,'arcana']);assert.equal(fixed.gifts.at(-1).count,1);
+  assert.deepEqual(repackRecycledArcana(fixed,receipts,6),fixed);
 });

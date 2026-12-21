@@ -7,7 +7,7 @@
 // can be refund-requested like a real one; it's only marked, and no ticket is filed.
 // ?testShop=me starts from Fav's real public collection (designs, items, screens) with 100 tokens;
 // ?testShop=unlock is that plus every item (Double finish x4 for all five layers), every screen, all
-// extra slots, 999 tokens and packs of every kind. Each keeps its own copy here; add -reset to start
+// extra slots, 999 tokens and packs of every kind (an arcana pack too). Each keeps its own copy here; add -reset to start
 // over (?testShop=unlock-reset). Nothing is written to the real account.
 import {grantLogin,rollPack,recycleCards,openArcanaUpgrade,saveCardDesign,setCardPreferences,setCardName,setCardOrder,setNickname} from './cosmetics-engine.js';
 import {buyItem,buySlot,orderCommission,giftItem,refundCommission,creditTokens,bundleFor,refundable,REFUND_WINDOW_MS} from './shop.js';
@@ -144,6 +144,6 @@ function seedFromReal(c,unlock){
  for(const i of CATALOG)s.inventory[i.key]=Math.max(s.inventory[i.key]??0,i.key==='tool:double-finish'?4:2);
  s.screens=[...new Set([...s.screens,...ALL_SCREENS.map(x=>x.id)])];
  s.tokens=999;s.extraSlots=3;
- s.packs=[...TIERS.flatMap(t=>[t,t,...Object.keys(PACK_KIND_TYPES).map(k=>`${t}:${k}`)]),'screens'];
+ s.packs=[...TIERS.flatMap(t=>[t,t,...Object.keys(PACK_KIND_TYPES).map(k=>`${t}:${k}`)]),'screens','arcana'];
  return s;
 }

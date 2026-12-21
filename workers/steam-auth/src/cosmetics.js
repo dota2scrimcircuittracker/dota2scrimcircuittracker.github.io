@@ -1,4 +1,4 @@
-import { grantLogin, applyPackGrants, rollPack, recycleCards, openArcanaUpgrade, saveCardDesign, setCardPreferences, setCardName, setCardOrder, CARD_SLOTS, slotCount, cardAppearance, cardDesignState, setNickname, shownNickname, setProfileBackground, setWrappedPin } from '../../../public/lib/cosmetics-engine.js';
+import { grantLogin, applyPackGrants, rollPack, recycleCards, ARCANA_PACK, openArcanaUpgrade, saveCardDesign, setCardPreferences, setCardName, setCardOrder, CARD_SLOTS, slotCount, cardAppearance, cardDesignState, setNickname, shownNickname, setProfileBackground, setWrappedPin } from '../../../public/lib/cosmetics-engine.js';
 import { designKey, castVote, tally, RATINGS, isPlainDesign } from '../../../public/lib/card-ratings.js';
 import { openingText } from '../../../public/lib/cup-notice.js';
 import { statsFor } from '../../../public/lib/card-bonus.js';
@@ -57,6 +57,24 @@ export function restoreScreenPacks(state, receipts, now=Date.now()) {
   const count=[...receipts.values()].filter(r=>r.action==='open'&&!r.openedAt&&r.result?.rewards?.length===0&&r.result?.screens?.length>0).length;
   return {...state,screenPackRecovery:'images-v1',packs:[...state.packs,...Array(count).fill('screens')],
     ...(count?{gifts:[...(state.gifts??[]),{kind:'pack',tier:'screens',count,note:'Replacement packs for the loading-screen display issue. Your collected screens are still yours.',at:now}].slice(-20)}:{})};
+}
+
+// Legendary recycles used to drop an arcana tool straight into the inventory; they now make an arcana
+// pack (ARCANA_PACK). Once per account in REPACK_ACCOUNTS: each old legendary recycle's tool (receipt
+// result.arcana) goes back into an unopened arcana pack, if a copy is still there to take back.
+export const REPACK_ACCOUNTS=new Set([String(ADMIN_ACCOUNT)]);
+export function repackRecycledArcana(state, receipts, now=Date.now()) {
+  if(state.arcanaRecycleRepack)return state;
+  const inventory={...state.inventory},packs=[...state.packs];
+  for(const r of receipts.values()) {
+    const key=r?.action==='recycle'&&!r.result?.minimum&&r.result?.arcana;
+    if(typeof key!=='string'||!(inventory[key]>0))continue;
+    inventory[key]-=1;if(!inventory[key])delete inventory[key];
+    packs.push(ARCANA_PACK);
+  }
+  const count=packs.length-state.packs.length;
+  return {...state,arcanaRecycleRepack:true,inventory,packs,
+    ...(count?{gifts:[...(state.gifts??[]),{kind:'pack',tier:ARCANA_PACK,count,note:'Your legendary recycle, as an arcana pack to open.',at:now}].slice(-20)}:{})};
 }
 
 // The pull log: one row per opened pack that dealt an epic or legendary card, keyed by time.
@@ -786,6 +804,7 @@ export class CosmeticsVault {
         if(body.action==='session') {
           let state=grantLogin(saved);
           if(state.screenPackRecovery!=='images-v1')state=restoreScreenPacks(state,await txn.list({prefix:`receipt:${account}:`}));
+          if(!state.arcanaRecycleRepack&&REPACK_ACCOUNTS.has(String(account)))state=repackRecycledArcana(state,await txn.list({prefix:`receipt:${account}:`}));
           state=refillPlayerPacks(applyPackGrants(state,Date.now(),account),this.now());state=applyPlayerPackGrants(state,this.now());await txn.put(key,state);return {state};
         }
         if(!saved) throw new Error('Load your collection first.');

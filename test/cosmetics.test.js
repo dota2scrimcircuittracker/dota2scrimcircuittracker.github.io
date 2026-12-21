@@ -49,11 +49,20 @@ test('recycling protects last copies and only accepts ten extras of one tier',()
   assert.throws(()=>recycleCards(state,{[common.key]:9,[rare.key]:1}),/same rarity/);
   assert.throws(()=>recycleCards(state,{[common.key]:5}),/exactly 10/);
   const arcana=recycleCards(state,{[legend.key]:10});
-  // Ten legendaries make an arcana tool (lib/cosmetics-arcana-catalog.js), never an arcana card.
-  assert.equal(arcana.state.inventory[legend.key],1);assert.match(arcana.arcana,/^tool:/);assert.equal(arcana.state.inventory[arcana.arcana],1);assert.equal(arcana.minimum,undefined);
+  // Ten legendaries make an arcana pack: one card, an arcana tool (lib/cosmetics-arcana-catalog.js).
+  assert.equal(arcana.state.inventory[legend.key],1);assert.equal(arcana.minimum,'arcana');assert.equal(arcana.arcana,undefined);
+  assert.deepEqual(arcana.state.packs,[...state.packs,'arcana']);
   assert.equal(arcana.state.arcanaOwed,undefined);assert.equal(arcana.state.arcanaSealed,undefined);
-  assert.deepEqual(arcana.state.packs,state.packs);
-  assert.equal(recycleCards(state,{[legend.key]:10},()=>0).arcana,'tool:double-finish');
+  const pack=rollPack(arcana.state,arcana.state.packs.length-1,()=>0);
+  assert.equal(pack.rewards.length,1);assert.equal(pack.rewards[0].arcana,true);assert.equal(pack.rewards[0].key,'tool:double-finish');
+  assert.equal(pack.state.inventory['tool:double-finish'],1);assert.deepEqual(pack.screens,[]);assert.deepEqual(pack.state.packs,state.packs);
+  for(let n=0;n<20;n++)assert.match(rollPack(arcana.state,arcana.state.packs.length-1).rewards[0].key,/^tool:/);
+  // An arcana pack never repeats a Twin Card the player owns; Double finish can repeat (it stacks).
+  const tools=CATALOG.filter(i=>i.type==='tool').map(i=>i.key),twins=tools.filter(k=>k!=='tool:double-finish');
+  const ownsAllButOne={...arcana.state,inventory:{...arcana.state.inventory,'tool:double-finish':1,...Object.fromEntries(twins.slice(1).map(k=>[k,1]))}};
+  for(let n=0;n<40;n++)assert.ok(['tool:double-finish',twins[0]].includes(rollPack(ownsAllButOne,ownsAllButOne.packs.length-1).rewards[0].key));
+  const ownsAll={...arcana.state,inventory:{...arcana.state.inventory,...Object.fromEntries(tools.map(k=>[k,1]))}};
+  for(let n=0;n<20;n++)assert.equal(rollPack(ownsAll,ownsAll.packs.length-1).rewards[0].key,'tool:double-finish');
   for(const minimum of TIERS.slice(1)) {
     const upgraded={...state,packs:[minimum]};
     for(let n=0;n<50;n++)assert.ok(rollPack(upgraded,0).rewards.every(r=>r.arcana||TIERS.indexOf(CATALOG.find(i=>i.key===r.key).rarity)>=TIERS.indexOf(minimum)));

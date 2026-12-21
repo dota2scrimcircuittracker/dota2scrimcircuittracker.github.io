@@ -191,6 +191,12 @@ export function rollPack(state, packIndex, random = Math.random, now = new Date(
   if(!Number.isInteger(packIndex) || packIndex<0 || packIndex>=state.packs.length) throw new Error('Choose an available pack.');
   if(isThemedPack(state.packs[packIndex])) return rollThemedPack(state,packIndex,random);
   const next=grantLogin(state,now), min=TIERS.indexOf(next.packs[packIndex]), rewards=[];
+  if(next.packs[packIndex]===ARCANA_PACK) {
+    // An arcana pack (a recycle of ten legendaries): one arcana card, no screens.
+    // Never a Twin Card they already own; Double finish can repeat, since each copy stacks a layer.
+    rewards.push(dropArcana(next,random,t=>t.key==='tool:double-finish'||!(next.inventory?.[t.key]>0)));next.packs.splice(packIndex,1);
+    return {state:next,rewards,screens:[]};
+  }
   if(next.packs[packIndex]==='screens') {
     // A loading screen pack: five screens the player doesn't have, no cards.
     const screens=rollScreens(next.screens??[],random,SCREEN_PACK_SIZE);
@@ -226,6 +232,8 @@ function rollScreens(owned,random,count=SCREENS_PER_PACK) {
   return picked;
 }
 export const RECYCLE_COST=10;
+// Ten legendaries make an arcana pack: one card, always an arcana tool (giveArcana).
+export const ARCANA_PACK='arcana';
 // Arcana cards (the Arcana Cup winners, lib/arcana-cup.js) aren't made yet. Ten legendaries draw a
 // random one from this pool into state.arcana; while it's empty the card is owed (state.arcanaOwed)
 // and handed out once the pool is filled.
@@ -235,20 +243,20 @@ export const ARCANA_CARDS=[];
 // pack or a recycle is an arcana tool (Double finish or a Twin Card, lib/cosmetics-arcana-catalog.js),
 // each equally likely; arcana player cards (ARCANA_CARDS) will come from player packs. Returns its key.
 const ARCANA_DROPS=()=>CATALOG.filter(i=>i.type==='tool');
-function giveArcana(next,random) {
-  const tools=ARCANA_DROPS(),key=tools[Math.min(tools.length-1,Math.floor(random()*tools.length))].key;
+function giveArcana(next,random,allow=()=>true) {
+  const all=ARCANA_DROPS(),open=all.filter(allow),tools=open.length?open:all,key=tools[Math.min(tools.length-1,Math.floor(random()*tools.length))].key;
   next.inventory={...next.inventory,[key]:(next.inventory?.[key]??0)+1};
   return key;
 }
-// An arcana tool on its own (a recycle of ten legendaries).
+// An arcana tool on its own.
 export function grantArcana(state, random=Math.random) {
   const next=structuredClone(state);
   return {state:next,arcana:giveArcana(next,random)};
 }
 // Arcana cards are always dealt last in the pack.
 const arcanaLast=rewards=>[...rewards.filter(r=>!r.arcana),...rewards.filter(r=>r.arcana)];
-const dropArcana=(next,random)=>{const had=next.inventory??{},key=giveArcana(next,random);return {key,arcana:true,duplicate:(had[key]??0)>0};};
-export function recycleCards(state, selections, random=Math.random) {
+const dropArcana=(next,random,allow)=>{const had=next.inventory??{},key=giveArcana(next,random,allow);return {key,arcana:true,duplicate:(had[key]??0)>0};};
+export function recycleCards(state, selections) {
   if(!selections || typeof selections!=='object' || Array.isArray(selections)) throw new Error(`Choose ${RECYCLE_COST} duplicates.`);
   const entries=Object.entries(selections).filter(([,n])=>n!==0);
   if(entries.some(([,n])=>!Number.isSafeInteger(n)||n<1) || entries.reduce((s,[,n])=>s+n,0)!==RECYCLE_COST) throw new Error(`Choose exactly ${RECYCLE_COST} duplicates.`);
@@ -263,7 +271,8 @@ export function recycleCards(state, selections, random=Math.random) {
     next.inventory[key]-=n;
   }
   if(rarity==='legendary') {
-    return {state:next,arcana:giveArcana(next,random)};
+    next.packs.push(ARCANA_PACK);
+    return {state:next,minimum:ARCANA_PACK};
   }
   next.packs.push(TIERS[tier+1]);
   return {state:next,minimum:TIERS[tier+1]};
