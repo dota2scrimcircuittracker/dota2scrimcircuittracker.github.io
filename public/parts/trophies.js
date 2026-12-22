@@ -5,6 +5,7 @@
 import { esc, DIVISIONS, PAST } from "../core.js";
 import { SEASON } from "../lib/divisions.js";
 import { trophiesOf } from "../lib/trophies-of.js";
+import { pastSeason } from "../lib/seasons-past.js";
 
 let file = null;
 const trophyFile = () => (file ??= fetch("data/trophies.json", { cache: "no-cache" })
@@ -46,13 +47,15 @@ function leagueHref(t) {
 
 export function trophyCaseHtml(list) {
   if (!list.length) return "";
+  // A place from a bracket worked out from the games (lib/seasons-past.js fromGames) gets a star, explained in the heading.
+  const guessed = (t) => !t.group && !!pastSeason(t.id)?.fromGames;
   const item = (t) => {
-    const name = t.mini ? t.name : `${t.season} ${t.name}`, href = leagueHref(t);
+    const name = t.mini ? t.name : `${t.season} ${t.name}${guessed(t) ? "*" : ""}`, href = leagueHref(t);
     const inner = `${!t.place ? medal(t.group ? null : parseInt(t.label, 10) || null) : t.mini ? ribbon(t.place) : cup(t.place)}<span class="tc-text"><b>${esc(t.label === "Champions" ? "1st" : t.label === "Runners-up" ? "2nd" : t.label)}</b>
       <span>${esc(name)}</span><small title="${esc(t.team)}">${esc(t.team)}</small></span>`;
     return `<li class="tc-${t.place ?? (t.group ? "played" : "po")}${t.mini ? " tc-mini" : ""}">${href ? `<a href="${href}">${inner}</a>` : `<div>${inner}</div>`}</li>`;
   };
-  return `<section class="trophy-case" aria-label="Trophy case"><h2>Trophy case <small>${list.length} finish${list.length === 1 ? "" : "es"} · AD2L since Season 40, minis since 2024</small></h2><ul>${list.map(item).join("")}</ul></section>`;
+  return `<section class="trophy-case" aria-label="Trophy case"><h2>Trophy case <small>${list.length} finish${list.length === 1 ? "" : "es"} · AD2L since Season 36, minis since 2024${list.some(guessed) ? " · * worked out from the games" : ""}</small></h2><ul>${list.map(item).join("")}</ul></section>`;
 }
 
 export async function mountTrophyCase(host, account) {

@@ -11,6 +11,7 @@ import { bestLaner, loading, errorBox, weekOfFn } from "../parts/lanes.js";
 import { upNextHtml } from "./standings.js";
 import { tagContext, gameTags, tagsHtml } from "../lib/gametags.js";
 import { plusSlot } from "../lib/hero-levels.js";
+import { pastSeason } from "../lib/seasons-past.js";
 import { announcedRole, postseasonRows, SEASON, isPostseason, regularEndOf, CONFIRMED_FINAL, bracketLost } from "../lib/divisions.js";
 import { postseason } from "../lib/playoffs.js";
 import { fitRatings } from "../lib/predict.js";
@@ -266,7 +267,7 @@ function playoffsHtml(src, d, rows) {
   };
   return `${rows.length ? `<h2>Playoffs <span class="h-note">played and still to play</span></h2><ul class="po-rows">${rows.map(li).join("")}</ul>
     <p class="table-note">Series PlayOn hasn't posted yet are counted from their games.</p>` : ""}
-    ${bracketLost(d.series) ? "" : `<section class="wkb-box"><h2>Bracket <span class="h-note">results so far, no picks</span></h2><p class="table-note po-maybe-note">A dashed box marks a match whose teams could still change.</p><div id="wk-bracket"></div></section>`}`;
+    ${bracketLost(d.series) ? "" : `<section class="wkb-box"><h2>Bracket <span class="h-note">${pastSeason(src.key)?.fromGames ? "worked out from the games" : "results so far, no picks"}</span></h2><p class="table-note po-maybe-note">A dashed box marks a match whose teams could still change.</p><div id="wk-bracket"></div></section>`}`;
 }
 
 // The bracket from Predictions with only what has happened in it (parts/playoffs.js).
