@@ -29,7 +29,7 @@ import { timingFields } from "./timing-fields.js";
 import { combatFields, gameExtras, firstDeathOf, detailOf, detailName, detailJson } from "./combat-fields.js";
 import { leagueJson } from "./league-json.js";
 import { wardLog, visionMap, visionFields } from "./vision.js";
-import { seasonTeams, lineupsOf, offDate, playoffSeriesOf } from "./season-teams.js";
+import { abandoned, seasonTeams, lineupsOf, offDate, playoffSeriesOf } from "./season-teams.js";
 import { SEASON, DIVISIONS, division, ANNOUNCED, isPostseason } from "../../public/lib/divisions.js";
 import { MINIS, NEXT_MINI, mini } from "../../public/lib/minis.js";
 import { PAST_SEASONS, pastSeason } from "../../public/lib/seasons-past.js";
@@ -211,10 +211,13 @@ const pastGames = { candidates: new Set() };
 // one such side a night it's one team, kept as "Deleted team" so its games, lineup and bracket spots
 // aren't lost (S42 Voyager's champion is one). `extra` in the table: matches PlayOn's bracket doesn't link.
 const DELETED = "Deleted team";
-// A side PlayOn left blank, from the table (`sides`).
+// From the table: a side PlayOn left blank, or both teams [home, away] where it has a placeholder ("Winner
+// of") (`sides`), and the time of a series PlayOn has on the wrong date (`times`).
 function fillSide(x, dv) {
   const t = dv?.sides?.[x.id];
-  if (t) { if (x.home == null) x.home = t; else if (x.away == null) x.away = t; }
+  if (Array.isArray(t)) [x.home, x.away] = t;
+  else if (t) { if (x.home == null) x.home = t; else if (x.away == null) x.away = t; }
+  if (dv?.times?.[x.id]) x.time = dv.times[x.id];
   return x;
 }
 const pastDivisions = new Map();
@@ -226,7 +229,7 @@ const pastDivision = (dv) => pastDivisions.get(dv.key) ?? pastDivisions.set(dv.k
   for (const id of new Set([...group.series, ...parseSeason(html).series, ...(dv.extra ?? [])])) {
     const { names, ...x } = fillSide(parseSeries(await playon(`/matches/${id}`, SERIES_TTL), id), dv);
     // A bracket can name another season's team of the same name: the division's own stands in.
-    const own = (t, name) => (group.teams.has(t) ? t : [...group.teams].filter(([, n]) => n.trim() === name).map(([k]) => k)[0] ?? null);
+    const own = (t, name) => (group.teams.has(t) || t === 9e6 + dv.playon ? t : [...group.teams].filter(([, n]) => n.trim() === name).map(([k]) => k)[0] ?? null);
     list.push({ ...x, home: own(x.home, names[0]), away: own(x.away, names[1]), lost: (x.home == null) !== (x.away == null) });
   }
   const lost = list.filter((x) => x.lost && x.time && (x.home_score || x.away_score)), nights = new Set(lost.map((x) => Math.round(x.time / 86400)));
@@ -259,6 +262,13 @@ async function pastRosters(teams) {
     for (const id of await cutGames(details)) await take(id);
     console.log(`  the list stops at ${LIST_MAX}: ${details.length - had} earlier games from the players' own histories`);
   }
+  // A lobby abandoned and played again stays on OpenDota, running on until it times out: the same players
+  // are in the next game before it ends. Not a game of the series (S36 Champion's kerchoo v WSS.Hellbears).
+  for (const id of abandoned(details)) {
+    console.log(`  match ${id}: abandoned and played again, left out`);
+    pastGames.candidates.delete(id);
+    details.splice(details.findIndex((d) => d.match_id === id), 1);
+  }
   // Every division's teams and series that season, this one's included.
   const all = { teams: [], series: [] };
   for (const dv of PAST_SEASONS.filter((x) => x.season === PAST.season)) {
@@ -277,13 +287,14 @@ async function pastRosters(teams) {
   });
   pastSides = sides;
   console.log(`  season: ${found.size} of ${all.teams.length} teams found, ${sides.size} of ${details.length} games theirs`);
+  const shown = (n) => (/[\p{L}\p{N}\p{P}\p{S}]/u.test(n ?? "") ? n : null); // a name of one unprintable character isn't one
   const played = new Map(); // team -> Map(main account -> { n, last, rank, persona })
   for (const d of details) for (const [i, team] of (sides.get(d.match_id) ?? []).entries()) for (const p of d.players) {
     if (p.isRadiant !== (i === 0) || !p.account_id) continue;
     const m = played.get(team) ?? played.set(team, new Map()).get(team), a = main(p.account_id);
     const e = m.get(a) ?? m.set(a, { n: 0, last: 0 }).get(a);
     e.n++;
-    if (d.start_time >= e.last) { e.last = d.start_time; e.rank = p.rank_tier ?? e.rank ?? null; e.persona = p.personaname ?? e.persona; }
+    if (d.start_time >= e.last) { e.last = d.start_time; e.rank = p.rank_tier ?? e.rank ?? null; e.persona = shown(p.personaname) ?? e.persona; }
   }
   // Within a division a player belongs to the team they played most for. A roster spot takes a quarter
   // of the team's games (at most 3); fewer is a stand-in, who still shows in those games, labelled.
@@ -300,7 +311,7 @@ async function pastRosters(teams) {
     const wasHere = new Set(t.players.map((p) => p.account_ids[0]));
     t.players = mine.map(([a, e]) => {
       const p = today.get(a);
-      return { name: p?.name ?? e.persona ?? `account ${a}`, account_ids: p?.account_ids ?? [a], playon_id: p?.playon_id ?? null, captain: !!p?.captain && wasHere.has(a), rank_tier: e.rank ?? p?.rank_tier ?? null };
+      return { name: shown(p?.name) ?? e.persona ?? `account ${a}`, account_ids: p?.account_ids ?? [a], playon_id: p?.playon_id ?? null, captain: !!p?.captain && wasHere.has(a), rank_tier: e.rank ?? p?.rank_tier ?? null };
     });
   }
   console.log(`  rosters from games: ${teams.reduce((n, t) => n + t.players.length, 0)} players on ${teams.filter((t) => played.has(t.id)).length} of ${teams.length} teams`);
@@ -578,6 +589,7 @@ for (const id of season.series) {
   // days (the team drops a point meanwhile). Once its night has passed, score it 1–0 ourselves;
   // a score PlayOn does enter is kept as it is.
   const isBye = (t) => /\bbye week\b/i.test(season.teams.get(t) ?? "");
+  if (PAST && isBye(s.home) && isBye(s.away)) { console.log(`  skipping series ${id}: two byes`); continue; }
   if (s.time && s.time < Date.now() / 1000 && !s.home_score && !s.away_score && isBye(s.home) !== isBye(s.away)) {
     [s.home_score, s.away_score] = isBye(s.home) ? [0, 1] : [1, 0];
     console.log(`  series ${id}: bye with no score on PlayOn, counted 1–0`);
@@ -960,7 +972,8 @@ if (PAST) for (const x of series.filter((s) => s.post && s.time)) {
 // The bracket is gone from PlayOn: its series are made from the games played after the group stage.
 if (PAST && !PAST.playoffs) {
   const made = playoffSeriesOf(games.filter((g) => g.series_id == null && g.start_time > regularEnd));
-  for (const { games: own, ...x } of made) { series.push({ ...x, post: true }); for (const g of own) g.series_id = x.id; }
+  // `scores` in the table: a series with a game OpenDota doesn't have, its winner read off who played on.
+  for (const { games: own, ...x } of made) { const [home_score, away_score] = PAST.scores?.[x.id] ?? [x.home_score, x.away_score]; series.push({ ...x, home_score, away_score, post: true }); for (const g of own) g.series_id = x.id; }
   console.log(`  no bracket on PlayOn: ${made.length} playoff series made from the games`);
 }
 if (PAST) for (const x of series) { const top = Math.max(x.home_score ?? 0, x.away_score ?? 0); if (x.post && top > 0) x.best_of = 2 * top - 1; }

@@ -163,11 +163,12 @@ and change it: [maintaining.md](maintaining.md).
     pubs and officials, and recent pubs (`data/mini-pubs.json` from `scripts/minis/mini-pubs.js`, one
     OpenDota call per sign-up, last 60 days: games, win rate, positions guessed from lane and farm,
     top heroes, last 10 games). Position cells leave off positions a player rates 1 or 2.
-- **Past seasons** (`/s47explorer/` … `/s47aegis/`, back to `/s38voyager/` … `/s38heroic/`; a group per season, Heroic and Aegis
+- **Past seasons** (`/s47explorer/` … `/s47aegis/`, back to `/s36explorer/` … `/s36champion/`; a group per season, Heroic and Aegis
   apart in S47 and S46) — each season's divisions, read-only like the minis. Teams and group-stage results are PlayOn's;
   each roster is who played for the team that season (learned from its games, most games first).
   A finished league: Content opens on the grand final's week, and the Bracket (Teams and Content)
-  is the playoffs as played, each week dated by its own night, champion filled in. No Wrapped notice. The list lives in
+  is the playoffs as played, each week dated by its own night, champion filled in. PlayOn has lost the brackets of S37, S36 and S40 Explorer/Voyager: their Bracket lists the playoff
+  series found in the games, with no rounds, champion or trophies. No Wrapped notice. The list lives in
   `public/lib/seasons-past.js`.
 - **League switching** keeps the tab you're on: Players in Champion → Warrior opens Warrior's
   Players. A team, game or player page opens that tab's list.
