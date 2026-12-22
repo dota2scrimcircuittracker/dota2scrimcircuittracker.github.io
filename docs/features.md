@@ -887,7 +887,7 @@ see just its name and division, with a "New team" tag instead of a team page lin
 **Team builder** (`/<league>/team-builder`, `pages/team-builder.js`, its own tool): add players one by one, or load a
 whole AD2L roster (your own in one click), and it names the **lowest league they qualify for**
 (with under five ranked players, the lowest still open and what the rest can add up to). It runs AD2L's calculator (`lib/ad2l-calculator.js`, the points from
-dota.playon.gg/calculator read Dec 14 2026) and lists every league as Fits, Too high (and who is over its cap) or Needs
+dota.playon.gg/calculator read Dec 22 2026, Season 49's; Heroic and Aegis are separate leagues there, and both save as the Heroic/Aegis division) and lists every league as Fits, Too high (and who is over its cap) or Needs
 MMR. Five starters count; the rest are subs. Medals come from the latest roster, else a saved scout or OpenDota; the
 maker can set one, and an Immortal's MMR, kept in their browser and not on the team, as is an unsaved team. It works
 signed out; saving the players as a private team takes a Steam sign-in. The team's division follows the answer until its

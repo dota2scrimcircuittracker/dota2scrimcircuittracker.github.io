@@ -1,8 +1,8 @@
 // AD2L's eligibility calculator (https://dota.playon.gg/calculator/), run here: its page can't be
-// filled in by a link. Read from its script on Dec 14 2026. Five players each count for points by
-// medal in each league; a total of 0 or lower fits. Heroic and Aegis (the same numbers there) go by
-// average MMR instead. If AD2L changes a number, change it here and test/ad2l-calculator.test.js.
-// Keys are this site's divisions (lib/divisions.js). rank = rank_tier (11 Herald 1 … 75 Divine 5, 80 Immortal).
+// filled in by a link. Read from its script on Dec 22 2026 (the Season 49 numbers). Five players each count for points by
+// medal in each league; a total of 0 or lower fits. Heroic and Aegis go by
+// average MMR instead, each with its own limits. If AD2L changes a number, change it here and test/ad2l-calculator.test.js.
+// Keys are this site's divisions (lib/divisions.js), plus aegis (LEAGUES below). rank = rank_tier (11 Herald 1 … 75 Divine 5, 80 Immortal).
 
 export const CALCULATOR_URL = "https://dota.playon.gg/calculator/";
 export const LINEUP = 5;
@@ -11,14 +11,26 @@ export const IMMORTAL = 80;
 // [rank, points]; Immortal rows add the MMR they run up to. A rank under the first row counts as it;
 // one over the last is over the league's cap.
 const POINTS = {
-  explorer: [[31, -3.5], [32, -3], [33, -2.5], [34, -2], [35, -1], [41, 0], [42, 1], [43, 2], [44, 4]],
-  voyager: [[33, -3.5], [34, -3], [35, -2.5], [41, -2], [42, -1], [43, 0], [44, 1], [45, 2], [51, 4]],
-  challenger: [[43, -3], [44, -2.5], [45, -2], [51, -1], [52, 0], [53, 1], [54, 2], [55, 4]],
-  warrior: [[52, -3], [53, -2.5], [54, -2], [55, -1], [61, 0], [62, 1], [63, 2], [64, 4]],
-  conqueror: [[61, -3], [62, -2.5], [63, -2], [64, -1], [65, 0], [71, 1], [72, 2], [73, 4]],
-  ad2l: [[65, -3.5], [71, -3], [72, -2.5], [73, -2], [74, -1], [75, 0], [80, 1, 5900], [80, 2, 6150]],
+  explorer: [[33, -3.5], [34, -3], [35, -2.5], [41, -2], [42, -1], [43, 0], [44, 1], [45, 2]],
+  voyager: [[35, -3.5], [41, -3], [42, -2.5], [43, -2], [44, -1], [45, 0], [51, 1], [52, 2]],
+  challenger: [[44, -3], [45, -2.5], [51, -2], [52, -1], [53, 0], [54, 1], [55, 2], [61, 4]],
+  warrior: [[53, -3], [54, -2.5], [55, -2], [61, -1], [62, 0], [63, 1], [64, 2], [65, 4]],
+  conqueror: [[62, -3], [63, -2.5], [64, -2], [65, -1], [71, 0], [72, 1], [73, 2], [74, 4]],
+  ad2l: [[65, -3.5], [71, -3], [72, -2.5], [73, -2], [74, -1], [75, 0], [80, 1, 5900], [80, 2, 6200]],
 };
-const MMR = { heroic: { floor: 5600, cap: 6700, average: 6000 } };
+const MMR = {
+  heroic: { floor: 5600, cap: 6600, average: 6100 },
+  aegis: { floor: 6000, cap: 7200, average: 6600 },
+};
+
+// The calculator's leagues, lowest first. Heroic and Aegis have their own limits there but are one
+// division on this site: `div` is the division a team in that league belongs to, `name` is set where
+// the league isn't called what the division is.
+export const LEAGUES = [
+  ...["explorer", "voyager", "challenger", "warrior", "conqueror", "ad2l"].map((key) => ({ key, div: key })),
+  { key: "heroic", div: "heroic", name: "Heroic" },
+  { key: "aegis", div: "heroic", name: "Aegis" },
+];
 
 const known = (p) => Number(p.rank) > 0;
 const needsMmr = (p) => Number(p.rank) === IMMORTAL && !(Number(p.mmr) > 0);
