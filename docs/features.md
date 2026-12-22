@@ -167,7 +167,8 @@ and change it: [maintaining.md](maintaining.md).
   apart in S47 and S46) — each season's divisions, read-only like the minis. Teams and group-stage results are PlayOn's;
   each roster is who played for the team that season (learned from its games, most games first).
   A finished league: Content opens on the grand final's week, and the Bracket (Teams and Content)
-  is the playoffs as played, each week dated by its own night, champion filled in. PlayOn has lost the brackets of S37, S36 and S40 Explorer/Voyager: their Bracket lists the playoff
+  is the playoffs as played, each week dated by its own night, champion filled in. PlayOn has no brackets for S37, S36 and S40 Explorer/Voyager. S37 Voyager's is made from the games and
+  its champions' own season review; the others' Bracket lists the playoff
   series found in the games, with no rounds, champion or trophies. No Wrapped notice. The list lives in
   `public/lib/seasons-past.js`.
 - **League switching** keeps the tab you're on: Players in Champion → Warrior opens Warrior's

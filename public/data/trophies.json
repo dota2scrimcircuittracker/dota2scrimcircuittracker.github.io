@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T18:25:36.539Z",
+  "updated": "2026-12-22T08:23:49.066Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -389,6 +389,11 @@
       {"place":1,"label":"Champions","team":"Soy Sauce Revolution","players":["80875284","87485908","95023636","121233387","304924522"]},
       {"place":2,"label":"Runners-up","team":"Scion and the 4 plebs","players":["105289993","127139604","135662764","210193519","492401757"]},
       {"place":3,"label":"3rd","team":"Sound Club","players":["65444229","90143300","111700540","207661840","441920324","901993806"]}
+    ]},
+    {"id":"s37voyager","season":"S37","name":"Voyager","at":1680829319,"podium":[
+      {"place":1,"label":"Champions","team":"PRESTIGE WORLDWIDE","players":["69885361","88819029","107289016","355262399","366273792"]},
+      {"place":2,"label":"Runners-up","team":"Nameless","players":["30320927","74203119","81237688","111155842","137474768"]},
+      {"place":3,"label":"3rd","team":"The Petting Zoo Rejects","players":["61789935","75768687","83839131","91757165","101124726"]}
     ]}
   ]
 }

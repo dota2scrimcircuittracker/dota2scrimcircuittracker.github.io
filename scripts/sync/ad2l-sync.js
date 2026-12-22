@@ -973,6 +973,8 @@ if (PAST) for (const x of series.filter((s) => s.post && s.time)) {
 if (PAST && !PAST.playoffs) {
   const made = playoffSeriesOf(games.filter((g) => g.series_id == null && g.start_time > regularEnd));
   // `scores` in the table: a series with a game OpenDota doesn't have, its winner read off who played on.
+  // `proved` in the table: another source backs the bracket they make, so they aren't `loose`.
+  if (PAST.proved) for (const x of made) delete x.loose;
   for (const { games: own, ...x } of made) { const [home_score, away_score] = PAST.scores?.[x.id] ?? [x.home_score, x.away_score]; series.push({ ...x, home_score, away_score, post: true }); for (const g of own) g.series_id = x.id; }
   console.log(`  no bracket on PlayOn: ${made.length} playoff series made from the games`);
 }

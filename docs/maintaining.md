@@ -339,8 +339,9 @@ A playoff series PlayOn lost with a deleted team goes in the table's `made`, rea
 S40 Explorer/Voyager's bracket and all of S37's and S36's are gone from PlayOn (`playoffs: null`; S36 Explorer's page, 495, was
 never played): their playoff series are made from the games and marked
 `loose` (`lib/divisions.js` bracketLost). The Bracket tab lists them, with no rounds, places, champion or trophies.
-One with a game OpenDota doesn't have gets its score from the table's `scores`, the winner read off who played on (S37 Voyager's PRESTIGE
-WORLDWIDE v Petting Zoo Rejects). `sides` takes `[home, away]` where PlayOn left a placeholder on a tiebreaker ("Winner of"), and `times`
+`proved` in the table shows them as a real bracket, when another source names the champion and agrees with the bracket the games make: S37
+Voyager, from PRESTIGE WORLDWIDE's season review on Medium (linked in the table's comment). One with a game OpenDota doesn't have gets its
+score from the table's `scores`: from that review, or the winner read off who played on (S37 Champion's Sokka's Boomerang v WAKANDA MADE IN CHYNA). `sides` takes `[home, away]` where PlayOn left a placeholder on a tiebreaker ("Winner of"), and `times`
 moves a series PlayOn dated wrong (a S37 Champion week in 2022). A lobby abandoned and played again is left out: the same players are in
 the next game before it ends (`abandoned`). PlayOn's score stands over the games': an admin can reverse one later (S36 Conqueror's Avesta v
 Dommy Mommy; the match page's comments say so). PlayOn's Wins column gives 2 for a week with no match; ours doesn't.

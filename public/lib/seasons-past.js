@@ -5,12 +5,17 @@
 //   playoffs: its bracket's PlayOn season id ("S47 Explorer League Playoffs"): the postseason series.
 //            null: PlayOn deleted the bracket (S40 Explorer/Voyager's, all of S37's and S36's; S36 Explorer's page,
 //            495, is an unplayed draft: a month late, no scores). Its series come from the games.
+//   proved: with playoffs null, a source that names the champion and agrees with the bracket the games make, so
+//           it's shown as a bracket. S37 Voyager: the champions' own season review, by their captain Icicle
+//           (medium.com/@icicle_1130, "AD2L S37 Voyager Champions: Season Review"): upper round 1 lost 1–2 to Petting
+//           Zoo Rejects, then 2–0 v Boneheads United, 5 Guys 1 Cup (9 to 5 Guys' name then), Petting Zoo Rejects
+//           (lower final) and Nameless (grand final). The other teams' series are from the games.
 //   extra:  playoff matches PlayOn has but its bracket page doesn't link (series ids).
 //   drop:   teams that aren't real (S41 Voyager's "Match Test", a placeholder with one unplayed series in S42
 //           Conqueror), or signed up and never played (three in S40 Heroic, each with one unscored bye).
 //   names:  { team id: name } over PlayOn's (S40 Warrior's "Slugcats (4 Wins - Bye Week)" is a team, not a bye).
 //   scores: { series id: [home, away] } in a season with no bracket: a playoff series with a game OpenDota
-//           doesn't have, its winner read off who played on (S37 Voyager's and Champion's upper brackets).
+//           doesn't have: from the review above (S37 Voyager's two), or its winner read off who played on (S37 Champion's).
 //   times:  { series id: time } where PlayOn's date is wrong (a S37 Champion week is in 2022).
 //   made:   playoff series PlayOn lost with a deleted team, from the games and the bracket (S39 Explorer's and
 //           Challenger's round 1; one of Explorer's three games isn't on OpenDota). Id: its first game's.
@@ -47,7 +52,7 @@ export const PAST_SEASONS = [
   { key: "s36conqueror", hero: "Undying", name: "S36 Conqueror", short: "Conqueror", playon: 473, playoffs: null, drop: [8961, 13946], sides: { 16728: [9000473, 14281] }, ...S36, ...colours("conqueror") },
   { key: "s36champion", hero: "Tiny", name: "S36 Champion", short: "Champion", playon: 474, playoffs: null, ...S36, ...colours("ad2l") },
   { key: "s37explorer", hero: "Jakiro", name: "S37 Explorer", short: "Explorer", playon: 496, playoffs: null, drop: [14430], sides: { 17064: [7824, 14405] }, ...S37, ...colours("explorer") },
-  { key: "s37voyager", hero: "Mirana", name: "S37 Voyager", short: "Voyager", playon: 497, playoffs: null, names: { 13947: "Bye Week" }, scores: { 7052887053: [1, 2] }, ...S37, ...colours("voyager") },
+  { key: "s37voyager", hero: "Mirana", name: "S37 Voyager", short: "Voyager", playon: 497, playoffs: null, names: { 13947: "Bye Week" }, proved: true, scores: { 7052887053: [1, 2], 7074547507: [2, 0] }, ...S37, ...colours("voyager") },
   { key: "s37challenger", hero: "Treant Protector", name: "S37 Challenger", short: "Challenger", playon: 498, playoffs: null, ...S37, ...colours("challenger") },
   { key: "s37warrior", hero: "Snapfire", name: "S37 Warrior", short: "Warrior", playon: 499, playoffs: null, ...S37, ...colours("warrior") },
   { key: "s37conqueror", hero: "Tusk", name: "S37 Conqueror", short: "Conqueror", playon: 500, playoffs: null, names: { 13946: "Bye Week", 13947: "Bye Week" }, sides: { 17063: [14399, 14302] }, ...S37, ...colours("conqueror") },

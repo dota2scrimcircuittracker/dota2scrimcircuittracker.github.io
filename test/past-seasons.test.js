@@ -61,10 +61,11 @@ test("round 1 is still read when one of its matches was a week late", () => {
 });
 
 test("every past season's bracket follows its series to the champion", () => {
-  for (const { key, playoffs } of PAST_SEASONS) {
+  for (const { key, playoffs, proved } of PAST_SEASONS) {
     const d = JSON.parse(readFileSync(new URL(`../public/data/${key}.json`, import.meta.url), "utf8"));
-    assert.equal(bracketLost(d.series), playoffs === null, key);
-    if (playoffs === null) continue;
+    const lost = playoffs === null && !proved;
+    assert.equal(bracketLost(d.series), lost, key);
+    if (lost) continue;
     const b = playoffPicture(d.teams, d.series, new Map(), { blank: true }).divisions[0].bracket;
     const open = b.matches.filter((m) => m.winner === TBD).map((m) => m.id);
     assert.deepEqual(open, [], `${key}: matches with no result`);
