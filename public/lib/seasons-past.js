@@ -13,6 +13,12 @@
 //   fromGames: with playoffs null, the games alone make the whole bracket, round 1 to the grand final, and no other
 //           source names the champion. Shown as a bracket, labelled "worked out from the games" (its trophies too).
 //           Not for one with a series missing (S37 Explorer's and Warrior's, S40 Explorer/Voyager's): that stays a list.
+//   bracket: [shape, first match id] of a S35-and-older bracket, which PlayOn's page doesn't draw as it was played: AD2L's own
+//           records give which match fed which, the ids run in order from the first, and the shapes are in
+//           scripts/sync/past-brackets.js. The site draws the bracket from those links, not from round 1's seeds.
+//   byes:   that bracket's matches nobody had to play, scored 1–0 all the same (series ids).
+//   deleted: the id of the team PlayOn now shows as "TBD / Bye", from AD2L's own records, where a division has more than one
+//           or its games are few. Its name, if `names` has one, is the team name its own games carry.
 //   extra:  playoff matches PlayOn has but its bracket page doesn't link (series ids).
 //   drop:   teams that aren't real (S41 Voyager's "Match Test", a placeholder with one unplayed series in S42
 //           Conqueror), or signed up and never played (three in S40 Heroic, each with one unscored bye).
@@ -23,7 +29,8 @@
 //   made:   playoff series PlayOn lost with a deleted team, from the games and the bracket (S39 Explorer's and
 //           Challenger's round 1; one of Explorer's three games isn't on OpenDota). Id: its first game's.
 //   sides:  { series id: team id } for a side PlayOn left blank: the match before it never got a score there, so
-//           nobody moved on. Read off the games and the bracket. [home, away] for both, where PlayOn has a
+//           nobody moved on (S35 Explorer's and Champion's champions: their finals have no score at AD2L, and 2–0 is
+//           the games', with no third game between the finalists). Read off the games and the bracket. [home, away] for both, where PlayOn has a
 //           placeholder: S37's and S36's tiebreaker nights ("Winner of").
 //   league: the season's Dota league id; OpenDota lists its games (/leagues/<id>/matchIds).
 //   ended:  the season's last league night (Y-M-D), for how much its games count in a tier.
@@ -31,10 +38,12 @@
 //           art, so the hub needn't load the data file.
 // PlayOn keeps only each team's current roster (its match pages show today's too), so the sync
 // learns who played from the season's own games, seeded with those current rosters.
-// Colours: the division's own (Aegis takes Heroic's).
+// Colours: the division's own (Aegis takes Heroic's). Up to S34 the divisions had other names: Crusader (Explorer's colours),
+// Archon (Voyager's), Contender (Challenger's), Intermediate (Conqueror's) and Divine (Champion's).
 import { division } from "./divisions.js";
 
 const colours = (key) => { const { color, dark, text, light, mark } = division(key); return { color, dark, light, ...(text && { text }), ...(mark && { mark }) }; };
+const S35 = { season: "S35", league: 14160, ended: "2022-08-20" };
 const S36 = { season: "S36", league: 14558, ended: "2022-12-08" };
 const S37 = { season: "S37", league: 14954, ended: "2023-04-06" };
 const S38 = { season: "S38", league: 15318, ended: "2023-08-17" };
@@ -48,6 +57,12 @@ const S45 = { season: "S45", league: 18604, ended: "2025-12-18" };
 const S46 = { season: "S46", league: 19137, ended: "2026-04-16" };
 const S47 = { season: "S47", league: 19554, ended: "2026-07-30" };
 export const PAST_SEASONS = [
+  { key: "s35explorer", hero: "Jakiro", name: "S35 Explorer", short: "Explorer", playon: 453, playoffs: 461, bracket: ["8", 16302], sides: { 16315: 14278 }, times: { 16312: 1658275980 }, ...S35, ...colours("explorer") },
+  { key: "s35voyager", hero: "Shadow Shaman", name: "S35 Voyager", short: "Voyager", playon: 454, playoffs: 467, bracket: ["8", 16393], ...S35, ...colours("voyager") },
+  { key: "s35challenger", hero: "Vengeful Spirit", name: "S35 Challenger", short: "Challenger", playon: 455, playoffs: 463, bracket: ["8", 16330], sides: { 16343: 14257 }, times: { 16338: 1658279460, 16342: 1660180380 }, ...S35, ...colours("challenger") },
+  { key: "s35warrior", hero: "Juggernaut", name: "S35 Warrior", short: "Warrior", playon: 456, playoffs: 462, bracket: ["7", 16317], deleted: 14245, names: { 13947: "Bye Week", 14245: "Unhung Heroes" }, ...S35, ...colours("warrior") },
+  { key: "s35conqueror", hero: "Dawnbreaker", name: "S35 Conqueror", short: "Conqueror", playon: 457, playoffs: 468, bracket: ["8", 16407], names: { 14074: "Pot of Lust" }, sides: { 16420: 13910 }, times: { 16420: 1661033520 }, ...S35, ...colours("conqueror") },
+  { key: "s35champion", hero: "Snapfire", name: "S35 Champion", short: "Champion", playon: 458, playoffs: 466, bracket: ["8", 16379], deleted: 13746, names: { 13746: "Pot Of Greed", 14255: "Bark Warden" }, sides: { 16392: 13528 }, ...S35, ...colours("ad2l") },
   { key: "s36explorer", hero: "Jakiro", name: "S36 Explorer", short: "Explorer", playon: 469, playoffs: null, fromGames: true, names: { 13946: "Bye Week" }, ...S36, ...colours("explorer") },
   { key: "s36voyager", hero: "Sniper", name: "S36 Voyager", short: "Voyager", playon: 470, playoffs: null, fromGames: true, ...S36, ...colours("voyager") },
   { key: "s36challenger", hero: "Dawnbreaker", name: "S36 Challenger", short: "Challenger", playon: 471, playoffs: null, fromGames: true, drop: [13946, 14300], sides: { 16724: [9000471, 14239] }, times: { 16525: 1662931896 }, ...S36, ...colours("challenger") },
@@ -130,7 +145,8 @@ export const PAST_SEASONS = [
 // The past seasons, newest first, each with its divisions in table order: for menus and lists.
 const SPANS = { S47: "spring–summer 2026", S46: "winter–spring 2026", S45: "fall 2025",
   S44: "spring–summer 2025", S43: "winter–spring 2025", S42: "fall 2024", S41: "spring–summer 2024", S40: "winter–spring 2024",
-  S39: "fall 2023", S38: "spring–summer 2023", S37: "winter–spring 2023", S36: "fall 2022" };
+  S39: "fall 2023", S38: "spring–summer 2023", S37: "winter–spring 2023", S36: "fall 2022",
+  S35: "summer 2022", };
 export const PAST_BY_SEASON = [...new Set(PAST_SEASONS.map((s) => s.season))].reverse()
   .map((season) => ({ season, long: season.replace(/^S/, "Season "), span: SPANS[season], divisions: PAST_SEASONS.filter((s) => s.season === season) }));
 export const pastSeason = (key) => PAST_SEASONS.find((s) => s.key === key) ?? null;

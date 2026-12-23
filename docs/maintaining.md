@@ -318,7 +318,7 @@ lobbies older than 6 hours). Keep `NEXT_MINI` until the mini is over: the Fantas
 the Draft tab's champion read it. Then remove it and the two sync steps. The next season (`NEXT_SEASON` in
 `divisions.js`, `#/s49/`) shows last season's format until AD2L posts its divisions.
 
-**Past seasons** (`public/lib/seasons-past.js`: S47 back to S36 (S38 had no Explorer; S37 and S36 no Heroic), Heroic and Aegis apart in S47 and S46) are
+**Past seasons** (`public/lib/seasons-past.js`: S47 back to S35 (S38 had no Explorer; S37 to S35 no Heroic), Heroic and Aegis apart in S47 and S46) are
 built once the same way: `npm run sync -- --past <key>`. Teams and group-stage series come from the
 division's PlayOn season. PlayOn keeps only each team's current roster (its match pages show
 today's too), so who played for whom is worked out from the season's games, every division at once
@@ -332,7 +332,7 @@ A team deleted from PlayOn since ("TBD / Bye" on its matches) is kept as "Delete
 "Winner of" teams that never played or scored are byes, renamed "Bye Week"; a test team, or one that never played, goes in the table's `drop`. `names` renames a team (S40 Warrior's
 "Slugcats (4 Wins - Bye Week)" would read as a bye), and `sides` names a team PlayOn left blank on a match.
 At OpenDota's daily limit (about 3,000 calls; a season takes 600 to 900) the sync waits for the reset at 00:02 UTC and carries on.
-OpenDota's list for S40 back to S36 stops at the newest 500 games, so the first week is cut off: the sync finds those games in
+OpenDota's list for S40 back to S32 stops at the newest 500 games, so the first week is cut off: the sync finds those games in
 the players' own histories (`cutGames`). Games played up to 8 days off PlayOn's date join the series with their score (`offDate`).
 A playoff series PlayOn lost with a deleted team goes in the table's `made`, read off the games and the bracket
 (S39 Explorer's and Challenger's round 1). A past score over 3 counts 1–0 to the side PlayOn has ahead (S39 Voyager's upper final, 5–2 with no games).
@@ -346,7 +346,13 @@ Voyager, from PRESTIGE WORLDWIDE's season review on Medium (linked in the table'
 score from the table's `scores`: from that review, or the winner read off who played on (S37 Champion's Sokka's Boomerang v WAKANDA MADE IN CHYNA). `sides` takes `[home, away]` where PlayOn left a placeholder on a tiebreaker ("Winner of"), and `times`
 moves a series PlayOn dated wrong (a S37 Champion week in 2022). A lobby abandoned and played again is left out: the same players are in
 the next game before it ends (`abandoned`). PlayOn's score stands over the games': an admin can reverse one later (S36 Conqueror's Avesta v
-Dommy Mommy; the match page's comments say so). PlayOn's Wins column gives 2 for a week with no match; ours doesn't.
+Dommy Mommy; the match page's comments say so).
+S35 and older brackets have other shapes, and PlayOn's page doesn't link every match or say who went where. The table's `bracket`
+(`[shape, first match id]`) does, from AD2L's own records: `scripts/sync/past-brackets.js` holds the shapes, the sync writes each playoff
+series' `to` (`[the winner's next series, the loser's]`), and `lib/playoffs.js` linkedBracket draws the bracket from those links
+(`test/past-brackets.test.js`). In the 8-team ones PlayOn's round 1 (1–0, dated the last group night) only sorted the seeds, so it's left out.
+`byes` lists a bracket's 1–0 matches nobody had to play, and `deleted` names the id behind "TBD / Bye" (its name, in `names`, is the one its own
+games carry). S35 Explorer's and Champion's finals have no score at AD2L: `sides` names the other finalist, and the 2–0s are the games'. PlayOn's Wins column gives 2 for a week with no match; ours doesn't.
 The playoffs are the bracket's own PlayOn season (`playoffs` in the table: S47's 662–669, not
 linked from today's menu). The file is a finished league: every series carries `post` (group stage
 or playoffs; `lib/divisions.js` isPostseason reads it before SEASON's dates), `regular_end` says when

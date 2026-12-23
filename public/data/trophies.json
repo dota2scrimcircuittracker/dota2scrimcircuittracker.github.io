@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T23:46:01.812Z",
+  "updated": "2026-12-23T00:20:30.098Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -439,6 +439,36 @@
       {"place":1,"label":"Champions","team":"Pure Damage","players":["80518956","86493830","184219860","207661840","272264716"]},
       {"place":2,"label":"Runners-up","team":"LostGeneration","players":["109323696","110114350","162366919","208001478","208856485","257091712","1093345075"]},
       {"place":3,"label":"3rd","team":"Peenix Pals","players":["66455933","80875284","90143300","122002400","139555918"]}
+    ]},
+    {"id":"s35conqueror","season":"S35","name":"Conqueror","at":1661033520,"podium":[
+      {"place":1,"label":"Champions","team":"Waist of Time","players":["32922670","45579011","98580597","108449604","140711072","393946176","889189038"]},
+      {"place":2,"label":"Runners-up","team":"Mochi","players":["40910197","124169575","125467075","171998081","258023441"]},
+      {"place":3,"label":"3rd","team":"Peenix Pals","players":["409380","66455933","86116349","122002400","139555918"]}
+    ]},
+    {"id":"s35warrior","season":"S35","name":"Warrior","at":1660269600,"podium":[
+      {"place":1,"label":"Champions","team":"The Pepegas","players":["122454703","253617960","271642696","355213902","885863415"]},
+      {"place":2,"label":"Runners-up","team":"Golf Monday?","players":["7555413","90740716","114111470","116468025","252860757"]},
+      {"place":3,"label":"3rd","team":"Pot of Wrath","players":["62330856","78715942","127139604","144967615","165692653"]}
+    ]},
+    {"id":"s35challenger","season":"S35","name":"Challenger","at":1660266000,"podium":[
+      {"place":1,"label":"Champions","team":"Savage Sabres","players":["19034185","86717881","137712704","156115328","311811891"]},
+      {"place":2,"label":"Runners-up","team":"OTK - A Family Team","players":["6714821","56605560","86755652","111757153","1252599570"]},
+      {"place":3,"label":"3rd","team":"BREAKING UP THE CHALLENGER UNCONTESTED MONOPOLIES (a daddy's dictatorship tale pt.2)","players":["21528580","30373538","58762087","65293806","97474983","187012620","973435918"]}
+    ]},
+    {"id":"s35champion","season":"S35","name":"Champion","at":1660266000,"podium":[
+      {"place":1,"label":"Champions","team":"kerchoo","players":["109061152","121233387","138798603","151428783","180022403"]},
+      {"place":2,"label":"Runners-up","team":"Dark Horse Vitality","players":["138786119","138789850","198214367","205607314","383634453"]},
+      {"place":3,"label":"3rd","team":"Pot Of Greed","players":["101830977","107245671","116827707","119171466","145428356","168164813"]}
+    ]},
+    {"id":"s35explorer","season":"S35","name":"Explorer","at":1660266000,"podium":[
+      {"place":1,"label":"Champions","team":"Breaking Ben","players":["111720159","144854189","147665746","148509063","193365990","214428078","372949592","1017453579","1142281341"]},
+      {"place":2,"label":"Runners-up","team":"Mary Todd Lincoln","players":["59238764","86752588","134218573","316683987","442846198","870707303","1143874564"]},
+      {"place":3,"label":"3rd","team":"Lemon Snow Cones","players":["33251436","93565624","95987005","98883539","103185486","112276967"]}
+    ]},
+    {"id":"s35voyager","season":"S35","name":"Voyager","at":1660266000,"podium":[
+      {"place":1,"label":"Champions","team":"Team Blink (b)","players":["95576823","108978171","124107737","1025187323","1126207904"]},
+      {"place":2,"label":"Runners-up","team":"HOG.GWR","players":["108522261","121747768","176491678","177522597","320390511"]},
+      {"place":3,"label":"3rd","team":"The Petting Zoo Rejects","players":["61789935","75768687","83839131","91757165","101124726"]}
     ]}
   ]
 }

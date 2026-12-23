@@ -267,7 +267,7 @@ export function mountPlayoffs(el, src, d, ratings, myCalls = new Map(), { view =
         </div>`;
     };
     // Each division's own bracket (everything but Heroic/Aegis).
-    const divBracket = (dv) => (dv.bracket ? bracketHtml(dv.bracket, { seedOf: new Map(dv.rows.slice(0, 8).map((r) => [r.id, r.place])), teams: dv.rows.length, title: dv.division ? `Division ${dv.division} bracket` : fin ? "" : "Bracket", bn: dv.division }) : "");
+    const divBracket = (dv) => (dv.bracket ? bracketHtml(dv.bracket, { seedOf: new Map((dv.bracket.linked ? dv.rows : dv.rows.slice(0, 8)).map((r) => [r.id, r.place])), teams: dv.rows.length, title: dv.division ? `Division ${dv.division} bracket` : fin ? "" : "Bracket", bn: dv.division }) : "");
 
     // seedOf: team id → its seed label. title: a heading over the bracket (Aegis, Heroic).
     // bn: the bracket's name in bracketsOf (to find it as played, for a submitted bracket).
