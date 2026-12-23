@@ -318,7 +318,7 @@ lobbies older than 6 hours). Keep `NEXT_MINI` until the mini is over: the Fantas
 the Draft tab's champion read it. Then remove it and the two sync steps. The next season (`NEXT_SEASON` in
 `divisions.js`, `#/s49/`) shows last season's format until AD2L posts its divisions.
 
-**Past seasons** (`public/lib/seasons-past.js`: S47 back to S35 (S38 had no Explorer; S37 to S35 no Heroic), Heroic and Aegis apart in S47 and S46) are
+**Past seasons** (`public/lib/seasons-past.js`: S47 back to S34 (S38 had no Explorer; S37 to S35 no Heroic; up to S34 the divisions were Crusader, Archon, Contender, Intermediate and Divine), Heroic and Aegis apart in S47 and S46) are
 built once the same way: `npm run sync -- --past <key>`. Teams and group-stage series come from the
 division's PlayOn season. PlayOn keeps only each team's current roster (its match pages show
 today's too), so who played for whom is worked out from the season's games, every division at once
@@ -352,7 +352,9 @@ S35 and older brackets have other shapes, and PlayOn's page doesn't link every m
 series' `to` (`[the winner's next series, the loser's]`), and `lib/playoffs.js` linkedBracket draws the bracket from those links
 (`test/past-brackets.test.js`). In the 8-team ones PlayOn's round 1 (1–0, dated the last group night) only sorted the seeds, so it's left out.
 `byes` lists a bracket's 1–0 matches nobody had to play, and `deleted` names the id behind "TBD / Bye" (its name, in `names`, is the one its own
-games carry). S35 Explorer's and Champion's finals have no score at AD2L: `sides` names the other finalist, and the 2–0s are the games'. PlayOn's Wins column gives 2 for a week with no match; ours doesn't.
+games carry). S35 Explorer's and Champion's finals have no score at AD2L: `sides` names the other finalist, and the 2–0s are the games'.
+S34 Intermediate's upper final is AD2L's 2–0 to Pot Of Greed, though 1 Courier 5 Cores won its games 2–1: they forfeited, and the lower final
+played before that ruling (Pot of Lust 2–0 Pot Of Greed, Apr 21) belongs to no series. PlayOn's Wins column gives 2 for a week with no match; ours doesn't.
 The playoffs are the bracket's own PlayOn season (`playoffs` in the table: S47's 662–669, not
 linked from today's menu). The file is a finished league: every series carries `post` (group stage
 or playoffs; `lib/divisions.js` isPostseason reads it before SEASON's dates), `regular_end` says when

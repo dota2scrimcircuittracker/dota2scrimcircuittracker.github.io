@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23T00:20:30.098Z",
+  "updated": "2026-12-23T00:41:58.614Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -469,6 +469,31 @@
       {"place":1,"label":"Champions","team":"Team Blink (b)","players":["95576823","108978171","124107737","1025187323","1126207904"]},
       {"place":2,"label":"Runners-up","team":"HOG.GWR","players":["108522261","121747768","176491678","177522597","320390511"]},
       {"place":3,"label":"3rd","team":"The Petting Zoo Rejects","players":["61789935","75768687","83839131","91757165","101124726"]}
+    ]},
+    {"id":"s34archon","season":"S34","name":"Archon","at":1652403600,"podium":[
+      {"place":1,"label":"Champions","team":"Team UnRivaled","players":["12223644","26410765","107164768","199403025","231650155","1109698894"]},
+      {"place":2,"label":"Runners-up","team":"Brain Dead Echelon","players":["102130696","134903683","179895281","322244012","344743324"]},
+      {"place":3,"label":"3rd","team":"Gambit Please Ban Us","players":["58081257","111213480","117377660","142032343","178597540","237614123"]}
+    ]},
+    {"id":"s34contender","season":"S34","name":"Contender","at":1652403600,"podium":[
+      {"place":1,"label":"Champions","team":"Pot of Wrath","players":["78715942","102961378","127139604","135952396","160014892"]},
+      {"place":2,"label":"Runners-up","team":"Golf Monday?","players":["7555413","90740716","114111470","116468025","252860757"]},
+      {"place":3,"label":"3rd","team":"Beignet Boys Brought to You by Team Hog","players":["91425167","119348288","158793172","429430851","1100047934"]}
+    ]},
+    {"id":"s34divine","season":"S34","name":"Divine","at":1652403600,"podium":[
+      {"place":1,"label":"Champions","team":"Emotional Damage","players":["36949149","101830977","173911834","249922667","441920324"]},
+      {"place":2,"label":"Runners-up","team":"Keep Yourself Safe","players":["114300841","152345899","210778825","227653514","895960739"]},
+      {"place":3,"label":"3rd","team":"TOOBASED","players":["110516226","125736754","129093513","150524620","238708639"]}
+    ]},
+    {"id":"s34crusader","season":"S34","name":"Crusader","at":1651798800,"podium":[
+      {"place":1,"label":"Champions","team":"Pot of Vainglory","players":["36241893","85624378","103576440","341676433","879578908"]},
+      {"place":2,"label":"Runners-up","team":"Disciples of Synderen","players":["62174228","65979967","85773098","158228136","1223063095"]},
+      {"place":3,"label":"3rd","team":"Lemon Snow Cones","players":["33251436","93565624","95987005","98883539","103185486","112276967"]}
+    ]},
+    {"id":"s34intermediate","season":"S34","name":"Intermediate","at":1651194000,"podium":[
+      {"place":1,"label":"Champions","team":"Pot of Lust","players":["58035115","104120815","111901976","145428356","150457215"]},
+      {"place":2,"label":"Runners-up","team":"Pot Of Greed","players":["109963901","116827707","145133281","168164813","202376666"]},
+      {"place":3,"label":"3rd","team":"1 Courier 5 Cores","players":["90143300","101387028","106790655","119088315","262821148"]}
     ]}
   ]
 }
