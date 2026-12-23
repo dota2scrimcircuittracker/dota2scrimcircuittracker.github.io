@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23T00:41:58.614Z",
+  "updated": "2026-12-23T01:02:46.524Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -494,6 +494,31 @@
       {"place":1,"label":"Champions","team":"Pot of Lust","players":["58035115","104120815","111901976","145428356","150457215"]},
       {"place":2,"label":"Runners-up","team":"Pot Of Greed","players":["109963901","116827707","145133281","168164813","202376666"]},
       {"place":3,"label":"3rd","team":"1 Courier 5 Cores","players":["90143300","101387028","106790655","119088315","262821148"]}
+    ]},
+    {"id":"s33archon","season":"S33","name":"Archon","at":1643335200,"podium":[
+      {"place":1,"label":"Champions","team":"Runnies and Bats","players":["84159167","121747768","128681662","132856298","320390511"]},
+      {"place":2,"label":"Runners-up","team":"Red Five Standing By","players":["37898386","44173145","45415451","57632627","83404290","199403025"]},
+      {"place":3,"label":"3rd","team":"Pot of Envy","players":["11828162","78715942","86386243","129639853","166441228","295708048"]}
+    ]},
+    {"id":"s33contender","season":"S33","name":"Contender","at":1643335200,"podium":[
+      {"place":1,"label":"Champions","team":"Pandamonium","players":["62330856","97079776","189218608","193819432","199210619"]},
+      {"place":2,"label":"Runners-up","team":"1 13 ▲ 1)","players":["39176829","64787992","66714584","98580597","239724237"]},
+      {"place":3,"label":"3rd","team":"The G.O.A.T.5","players":["159597939","177522597","359058709","393946176","433544241"]}
+    ]},
+    {"id":"s33intermediate","season":"S33","name":"Intermediate","at":1643335200,"podium":[
+      {"place":1,"label":"Champions","team":"Peenix Pals","players":["33550835","66455933","106603600","122002400","283986810"]},
+      {"place":2,"label":"Runners-up","team":"Mochi","players":["40910197","124169575","125467075","171998081","189291411"]},
+      {"place":3,"label":"3rd","team":"PSGS","players":["66653545","72046975","105663754","113536956","121010465","177205524"]}
+    ]},
+    {"id":"s33divine","season":"S33","name":"Divine","at":1642896000,"podium":[
+      {"place":1,"label":"Champions","team":"WSS.Hellbears","players":["40844800","95544135","109204101","116567778","118296786","130864202"]},
+      {"place":2,"label":"Runners-up","team":"Dark Horse Vitality","players":["138786119","138789850","214500783","338353735","383634453"]},
+      {"place":3,"label":"3rd","team":"Foebe Phighters","players":["80997236","84460455","116198402","120315846","136477138"]}
+    ]},
+    {"id":"s33crusader","season":"S33","name":"Crusader","at":1642125600,"podium":[
+      {"place":1,"label":"Champions","team":"HoH2","players":["95576823","105217302","106612712","146846626","185162208","386506359"]},
+      {"place":2,"label":"Runners-up","team":"Slarknado Quarantine","players":["4501904","84232209","175046386","379117480","408259778"]},
+      {"place":3,"label":"3rd","team":"Illegal X","players":["68578824","103879695","334256300","911630619","1091146583"]}
     ]}
   ]
 }
