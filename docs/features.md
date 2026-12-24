@@ -163,7 +163,7 @@ and change it: [maintaining.md](maintaining.md).
     pubs and officials, and recent pubs (`data/mini-pubs.json` from `scripts/minis/mini-pubs.js`, one
     OpenDota call per sign-up, last 60 days: games, win rate, positions guessed from lane and farm,
     top heroes, last 10 games). Position cells leave off positions a player rates 1 or 2.
-- **Past seasons** (`/s47explorer/` … `/s47aegis/`, back to `/s33crusader/` … `/s33divine/`; a group per season, Heroic and Aegis
+- **Past seasons** (`/s47explorer/` … `/s47aegis/`, back to `/s32crusader/` … `/s32divine/`; a group per season, Heroic and Aegis
   apart in S47 and S46) — each season's divisions, read-only like the minis. Teams and group-stage results are PlayOn's;
   each roster is who played for the team that season (learned from its games, most games first).
   A finished league: Content opens on the grand final's week, and the Bracket (Teams and Content)
@@ -456,7 +456,7 @@ newest first: a gold, silver or bronze cup for a top-three finish in an AD2L div
 mini, and a numbered medal for any other playoff place. A season that ended in the group stage gets a star medal,
 with its group-stage place beside it.
 For players on the team's roster with at least one recorded game for it; stand-ins don't get one. A mini's two beaten semifinalists share 3rd (3rd–4th). A division finish opens that season's bracket, a mini's
-its final standings. Covers every season and mini the site has (Season 33 on, minis since 2024); a league's
+its final standings. Covers every season and mini the site has (Season 32 on, minis since 2024); a league's
 show once its grand final is played. Hidden for players with none.
 
 **All leagues** (AD2L profiles, the default; only the past seasons the player has a game in are loaded, `data/past-players.json`): a player who also played in another S48 division

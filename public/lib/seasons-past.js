@@ -43,6 +43,7 @@
 import { division } from "./divisions.js";
 
 const colours = (key) => { const { color, dark, text, light, mark } = division(key); return { color, dark, light, ...(text && { text }), ...(mark && { mark }) }; };
+const S32 = { season: "S32", league: 13322, ended: "2021-10-03" };
 const S33 = { season: "S33", league: 13578, ended: "2022-01-27" };
 const S34 = { season: "S34", league: 13812, ended: "2022-05-12" };
 const S35 = { season: "S35", league: 14160, ended: "2022-08-20" };
@@ -59,6 +60,11 @@ const S45 = { season: "S45", league: 18604, ended: "2025-12-18" };
 const S46 = { season: "S46", league: 19137, ended: "2026-04-16" };
 const S47 = { season: "S47", league: 19554, ended: "2026-07-30" };
 export const PAST_SEASONS = [
+  { key: "s32crusader", hero: "Viper", name: "S32 Crusader", short: "Crusader", playon: 405, playoffs: 419, bracket: ["8", 15078], byes: [15084, 15085], drop: [13974], sides: { 14974: 14060, 14975: [14077, 13988] }, times: { 15091: 1632618000 }, ...S32, ...colours("explorer") },
+  { key: "s32archon", hero: "Hoodwink", name: "S32 Archon", short: "Archon", playon: 406, playoffs: 426, bracket: ["16", 15298], ...S32, ...colours("voyager") },
+  { key: "s32contender", hero: "Lion", name: "S32 Contender", short: "Contender", playon: 407, playoffs: 422, bracket: ["16", 15210], ...S32, ...colours("challenger") },
+  { key: "s32intermediate", hero: "Lina", name: "S32 Intermediate", short: "Intermediate", playon: 408, playoffs: 423, bracket: ["16", 15232], names: { 14074: "Pot of Lust" }, ...S32, ...colours("conqueror") },
+  { key: "s32divine", hero: "Winter Wyvern", name: "S32 Divine", short: "Divine", playon: 409, playoffs: 424, bracket: ["16", 15254], deleted: 13746, names: { 13746: "Pot Of Greed" }, ...S32, ...colours("ad2l") },
   { key: "s33crusader", hero: "Shadow Shaman", name: "S33 Crusader", short: "Crusader", playon: 427, playoffs: 438, bracket: ["8", 15586], ...S33, ...colours("explorer") },
   { key: "s33archon", hero: "Jakiro", name: "S33 Archon", short: "Archon", playon: 428, playoffs: 437, bracket: ["16", 15564], deleted: 14159, names: { 14159: "GRIN Overwhelming" }, ...S33, ...colours("voyager") },
   { key: "s33contender", hero: "Snapfire", name: "S33 Contender", short: "Contender", playon: 429, playoffs: 439, bracket: ["16", 15600], deleted: 14137, names: { 14137: "Tactical Feeding" }, ...S33, ...colours("challenger") },
@@ -158,7 +164,7 @@ export const PAST_SEASONS = [
 const SPANS = { S47: "spring–summer 2026", S46: "winter–spring 2026", S45: "fall 2025",
   S44: "spring–summer 2025", S43: "winter–spring 2025", S42: "fall 2024", S41: "spring–summer 2024", S40: "winter–spring 2024",
   S39: "fall 2023", S38: "spring–summer 2023", S37: "winter–spring 2023", S36: "fall 2022",
-  S35: "summer 2022", S34: "winter–spring 2022", S33: "fall 2021–winter 2022", };
+  S35: "summer 2022", S34: "winter–spring 2022", S33: "fall 2021–winter 2022", S32: "summer 2021", };
 export const PAST_BY_SEASON = [...new Set(PAST_SEASONS.map((s) => s.season))].reverse()
   .map((season) => ({ season, long: season.replace(/^S/, "Season "), span: SPANS[season], divisions: PAST_SEASONS.filter((s) => s.season === season) }));
 export const pastSeason = (key) => PAST_SEASONS.find((s) => s.key === key) ?? null;

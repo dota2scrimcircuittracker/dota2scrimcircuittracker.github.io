@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-23T01:02:46.524Z",
+  "updated": "2026-12-24T01:53:27.512Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -519,6 +519,31 @@
       {"place":1,"label":"Champions","team":"HoH2","players":["95576823","105217302","106612712","146846626","185162208","386506359"]},
       {"place":2,"label":"Runners-up","team":"Slarknado Quarantine","players":["4501904","84232209","175046386","379117480","408259778"]},
       {"place":3,"label":"3rd","team":"Illegal X","players":["68578824","103879695","334256300","911630619","1091146583"]}
+    ]},
+    {"id":"s32archon","season":"S32","name":"Archon","at":1633298400,"podium":[
+      {"place":1,"label":"Champions","team":"[HUNT] Echoes","players":["74576328","105498326","145654589","188344759","199403025","428230972"]},
+      {"place":2,"label":"Runners-up","team":"Goon Squad","players":["92558937","128709526","171562466","341676433","361127208"]},
+      {"place":3,"label":"3rd","team":"Red Five Standing By","players":["37898386","44173145","45415451","57632627","83404290"]}
+    ]},
+    {"id":"s32contender","season":"S32","name":"Contender","at":1633050000,"podium":[
+      {"place":1,"label":"Champions","team":"PSGS","players":["66653545","72046975","105663754","113536956","121010465"]},
+      {"place":2,"label":"Runners-up","team":"Pot of Pride","players":["58405454","60175780","102961378","145773657","156115328","973152529"]},
+      {"place":3,"label":"3rd","team":"The G.O.A.T.5","players":["84473930","159597939","177522597","359058709","393946176"]}
+    ]},
+    {"id":"s32divine","season":"S32","name":"Divine","at":1633050000,"podium":[
+      {"place":1,"label":"Champions","team":"Maiden Korea","players":["23996056","66799318","95906446","128055905","231805997"]},
+      {"place":2,"label":"Runners-up","team":"WSS.Hellbears","players":["40844800","95544135","116567778","130864202","229031494"]},
+      {"place":3,"label":"3rd","team":"You're Cut Off","players":["110516226","125736754","126458446","129093513","238708639"]}
+    ]},
+    {"id":"s32intermediate","season":"S32","name":"Intermediate","at":1633050000,"podium":[
+      {"place":1,"label":"Champions","team":"Midnight.Grin","players":["75287635","91096877","153454807","199210619","216591922","411352249","1009505118"]},
+      {"place":2,"label":"Runners-up","team":"Pot of Vainglory","players":["75439964","108000904","125618607","167984897","392436339"]},
+      {"place":3,"label":"3rd","team":"LostGeneration","players":["110114350","208001478","208856485","220831037","257091712"]}
+    ]},
+    {"id":"s32crusader","season":"S32","name":"Crusader","at":1632618000,"podium":[
+      {"place":1,"label":"Champions","team":"WSS.Vhouls","players":["85484435","110898978","137025583","250326183","366611445"]},
+      {"place":2,"label":"Runners-up","team":"Zhongli Simps","players":["35055606","85624378","87663897","117532331","430188945","1025187323"]},
+      {"place":3,"label":"3rd","team":"Pot of Gluttony","players":["46307500","119068650","291266712","295708048","483597831","879578908","1022984444"]}
     ]}
   ]
 }

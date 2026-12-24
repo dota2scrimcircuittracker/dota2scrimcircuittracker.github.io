@@ -960,11 +960,14 @@ scoreFromGames(series, games);
 // Awesome v Only the Golfers took a game from the week before), and one PlayOn left tied (2–2) is
 // scored from those games.
 // A playoff game with no series goes with the one postseason series its two teams played (S47
-// Conqueror's grand final, played a week after PlayOn's date).
+// Conqueror's grand final, played a week after PlayOn's date). Not one that has all its games already, if this one was
+// played over 8 days off (S32 Contender's Pot of Pride v IlleGal, again in October).
 const pairOf = (a, b) => [a, b].sort().join("-");
 if (PAST) for (const g of games.filter((g) => g.series_id == null && g.start_time > regularEnd)) {
   const only = series.filter((x) => x.post && pairOf(x.home, x.away) === pairOf(g.team_a_id, g.team_b_id));
-  if (only.length === 1) g.series_id = only[0].id;
+  if (only.length !== 1) continue;
+  const [x] = only, whole = games.filter((o) => o.series_id === x.id).length >= (x.home_score ?? 0) + (x.away_score ?? 0) && x.home_score !== x.away_score;
+  if (!whole || Math.abs(g.start_time - x.time) <= 8 * 86400) g.series_id = x.id;
 }
 if (PAST) for (const x of series.filter((s) => s.post && s.time)) {
   for (const g of games) if (g.series_id === x.id && x.time - g.start_time > 2 * 86400) g.series_id = null;
