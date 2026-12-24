@@ -30,7 +30,7 @@ import { combatFields, gameExtras, firstDeathOf, detailOf, detailName, detailJso
 import { leagueJson } from "./league-json.js";
 import { wardLog, visionMap, visionFields } from "./vision.js";
 import { abandoned, seasonTeams, lineupsOf, offDate, playoffSeriesOf } from "./season-teams.js";
-import { idsOf, isSeeding, linksOf } from "./past-brackets.js";
+import { idsOf, isSeeding, linksOf, replacedOf } from "./past-brackets.js";
 import { SEASON, DIVISIONS, division, ANNOUNCED, isPostseason } from "../../public/lib/divisions.js";
 import { MINIS, NEXT_MINI, mini } from "../../public/lib/minis.js";
 import { PAST_SEASONS, pastSeason } from "../../public/lib/seasons-past.js";
@@ -54,6 +54,8 @@ const DIV = MINI ? { key: MINI.key } : PAST ? { key: PAST.key, season: PAST.play
 if (!DIV) throw new Error(`Unknown division "${arg("division")}". One of: ${DIVISIONS.map((d) => d.key).join(", ")}.`);
 const OUT = path.join(ROOT, "public", "data", path.basename(arg("out", `${DIV.key}.json`)));
 const SEASON_ID = MINI ? null : Number(arg("season", DIV.season)); // PlayOn season, e.g. "S48 Champion League"
+// A past season's games: its league's, and those its first night played on the season before's ticket (`early` in the table).
+const inLeague = (d) => d?.leagueid === LEAGUE_ID || (!!PAST?.early && d?.leagueid === PAST.early[0] && d.match_id >= PAST.early[1]);
 const LEAGUE_ID = Number(arg("league", MINI ? MINI.league : PAST?.league ?? SEASON.dotaLeague)); // Dota league, e.g. "AD2L Season 48"; a mini with none yet: 0, matching no game
 // --series latest (the series played in the last 2 days) or --series <id>,<id>: only those
 // series' games, found through the two teams' recent practice lobbies, merged into the existing
@@ -219,6 +221,7 @@ function fillSide(x, dv) {
   if (Array.isArray(t)) [x.home, x.away] = t;
   else if (t) { if (x.home == null) x.home = t; else if (x.away == null) x.away = t; }
   if (dv?.times?.[x.id]) x.time = dv.times[x.id];
+  if (dv?.bracket && dv.scores?.[x.id]) [x.home_score, x.away_score] = dv.scores[x.id];
   return x;
 }
 const pastDivisions = new Map();
@@ -256,14 +259,17 @@ let pastSides = new Map();
 // team with no games found keeps today's roster.
 async function pastRosters(teams) {
   const ids = await opendota(`/leagues/${LEAGUE_ID}/matchIds`);
+  const early = PAST.early ? (await opendota(`/leagues/${PAST.early[0]}/matchIds`)).filter((id) => Number(id) >= PAST.early[1]) : [];
   const details = [];
   const take = async (id) => {
     pastGames.candidates.add(id);
     const d = await matchDetail(id).catch((e) => (console.log(`  match ${id}: ${e.message}`), null));
-    if (d?.leagueid === LEAGUE_ID && d.players?.length === 10 && !d.players.every((p) => !p.kills && !p.deaths && !p.assists)) details.push(d);
+    if (inLeague(d) && d.players?.length === 10 && !d.players.every((p) => !p.kills && !p.deaths && !p.assists)) details.push(d);
   };
   for (const id of ids) await take(id);
   console.log(`  ${ids.length} games in league ${LEAGUE_ID}, ${details.length} with lineups`);
+  for (const id of early) await take(id);
+  if (early.length) console.log(`  ${early.length} games on league ${PAST.early[0]}'s ticket`);
   if (ids.length === LIST_MAX) {
     const had = details.length;
     for (const id of await cutGames(details)) await take(id);
@@ -540,6 +546,7 @@ for (const [playoffsId, name] of menu.filter(([, n]) => playoffNames.includes(n)
   console.log(`  ${name} (season ${playoffsId}): ${added.length} bracket series`);
 }
 
+if (PAST?.bracket) { const out = new Set(replacedOf(PAST.bracket)); season.series = season.series.filter((id) => !out.has(id)); }
 const past = PAST ? await pastDivision(PAST) : null;
 for (const id of PAST?.drop ?? []) season.teams.delete(id);
 for (const [id, name] of Object.entries(PAST?.names ?? {})) season.teams.set(Number(id), name);
@@ -746,7 +753,7 @@ for (const id of [...candidates].sort()) {
 async function buildGame(id) {
   const d = await matchDetail(id);
   const misticketed = !FROZEN && (SEASON.misticketed ?? []).includes(Number(id));
-  if ((d.leagueid !== LEAGUE_ID && !misticketed) || !Array.isArray(d.players) || d.players.length !== 10) return null;
+  if ((!inLeague(d) && !misticketed) || !Array.isArray(d.players) || d.players.length !== 10) return null;
   // Past the season's end its league ticket can be lent out (lib/divisions.js leagueEnd): not a division game.
   if (!FROZEN && SEASON.leagueEnd && d.start_time >= SEASON.leagueEnd) return null;
   // A remake: lobby made, game never played; every player 0/0/0.
@@ -993,7 +1000,7 @@ if (PAST && !PAST.playoffs) {
 if (PAST) for (const x of series) { const top = Math.max(x.home_score ?? 0, x.away_score ?? 0); if (x.post && top > 0) x.best_of = 2 * top - 1; }
 
 // S35 and older: where each playoff match's winner and loser went, so the bracket is drawn as PlayOn had it.
-if (PAST?.bracket) for (const [id, to] of linksOf(PAST.bracket, series.filter((x) => x.post).map((x) => x.id))) series.find((x) => x.id === id).to = to;
+if (PAST?.bracket) for (const [id, to] of linksOf(PAST.bracket, series.filter((x) => x.post).map((x) => x.id), past.series)) series.find((x) => x.id === id).to = to;
 
 const out = {
   season: season.title.replace(/\s*\|.*$/, "") || `PlayOn season ${SEASON_ID}`,

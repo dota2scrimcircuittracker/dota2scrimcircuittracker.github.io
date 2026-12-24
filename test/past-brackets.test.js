@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { TREES, idsOf, isSeeding, linksOf } from "../scripts/sync/past-brackets.js";
+import { TREES, idsOf, isSeeding, linksOf, replacedOf } from "../scripts/sync/past-brackets.js";
 import { linkedBracket, TBD } from "../public/lib/playoffs.js";
 
 test("every tree sends each match's two teams in and its winner and loser on", () => {
@@ -28,6 +28,19 @@ test("a match left out passes its team on", () => {
   assert.deepEqual(to.get(4), [10, 15]); // 11 is gone too: straight to 15
   assert.deepEqual(to.get(22), [null, null]);
   assert.equal(to.has(5), false);
+});
+
+test("a round 1 played before the bracket was drawn again links to round 2 by its teams (S30)", () => {
+  const b = ["16b", 100, 50];
+  assert.deepEqual(idsOf(b).slice(0, 9), [50, 51, 52, 53, 54, 55, 56, 57, 108]);
+  assert.deepEqual(replacedOf(b), [100, 101, 102, 103, 104, 105, 106, 107]);
+  // 1 beats 2 and meets 3 in 108; 2 has a bye (110), whose winner goes to 114. 4 loses to 5 (111) and is out.
+  const all = [{ id: 51, home: 2, away: 1, home_score: 1, away_score: 2 }, { id: 54, home: 5, away: 4, home_score: 2, away_score: 0 },
+    { id: 108, home: 3, away: 1 }, { id: 110, home: 2, away: null }, { id: 111, home: 6, away: 5 }];
+  const to = linksOf(b, idsOf(b).filter((id) => id !== 110), all);
+  assert.deepEqual(to.get(51), [108, 114]);
+  assert.deepEqual(to.get(54), [111, null]);
+  assert.equal(to.has(100), false);
 });
 
 // Every series of an 8-team bracket with the home team winning, but for the seeding round.

@@ -409,8 +409,9 @@ export function linkedBracket(series, isByeId = () => false) {
   const depth = (x) => left.get(x.id) ?? left.set(x.id, x === gf ? 0 : 1 + Math.max(...x.to.filter((id) => of.has(id)).map((id) => depth(of.get(id))))).get(x.id);
   const weeks = Math.max(...list.map(depth)) + 1;
   const side = (x) => (x === gf ? "final" : x.to[1] != null ? "upper" : "lower");
-  // Upper round 1 is one night, also where a loser's first lower match was a bye.
-  const uppers = list.filter((x) => side(x) === "upper"), first = Math.min(...uppers.map((x) => weeks - depth(x)));
+  // Upper round 1 is one night, also where a loser's first lower match was a bye; the lower matches of that night share its week.
+  const uppers = list.filter((x) => side(x) === "upper"), night = Math.min(...uppers.map((x) => x.time));
+  const first = Math.min(...list.filter((x) => side(x) === "upper" || (side(x) === "lower" && Math.abs(x.time - night) < 86400)).map((x) => weeks - depth(x)));
   const week = (x) => (side(x) === "upper" && !uppers.some((y) => y.to[0] === x.id) ? first : weeks - depth(x));
   // The matches on the same side whose winners play in this one, the lines drawn into it.
   const from = (x) => list.filter((y) => y.to[0] === x.id && (x === gf || side(y) === side(x))).sort((a, b) => a.id - b.id);

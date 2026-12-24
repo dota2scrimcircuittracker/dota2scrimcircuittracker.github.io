@@ -318,7 +318,7 @@ lobbies older than 6 hours). Keep `NEXT_MINI` until the mini is over: the Fantas
 the Draft tab's champion read it. Then remove it and the two sync steps. The next season (`NEXT_SEASON` in
 `divisions.js`, `#/s49/`) shows last season's format until AD2L posts its divisions.
 
-**Past seasons** (`public/lib/seasons-past.js`: S47 back to S32 (S38 had no Explorer; S37 to S35 no Heroic; up to S34 the divisions were Crusader, Archon, Contender, Intermediate and Divine), Heroic and Aegis apart in S47 and S46) are
+**Past seasons** (`public/lib/seasons-past.js`: S47 back to S30 (S38 had no Explorer; S37 to S35 no Heroic; up to S34 the divisions were Crusader, Archon, Contender, Intermediate and Divine; S30 no Crusader), Heroic and Aegis apart in S47 and S46) are
 built once the same way: `npm run sync -- --past <key>`. Teams and group-stage series come from the
 division's PlayOn season. PlayOn keeps only each team's current roster (its match pages show
 today's too), so who played for whom is worked out from the season's games, every division at once
@@ -355,7 +355,10 @@ series' `to` (`[the winner's next series, the loser's]`), and `lib/playoffs.js` 
 games carry). S35 Explorer's and Champion's finals have no score at AD2L: `sides` names the other finalist, and the 2–0s are the games'.
 S34 Intermediate's upper final is AD2L's 2–0 to Pot Of Greed, though 1 Courier 5 Cores won its games 2–1: they forfeited, and the lower final
 played before that ruling (Pot of Lust 2–0 Pot Of Greed, Apr 21) belongs to no series.
-S32 Crusader's last group night names two teams wrong at AD2L (another GRIN Smoke, another Pot): `sides` and `drop` put the ones who played. PlayOn's Wins column gives 2 for a week with no match; ours doesn't.
+S32 Crusader's last group night names two teams wrong at AD2L (another GRIN Smoke, another Pot): `sides` and `drop` put the ones who played.
+S31 Divine's final stays AD2L's 3–2 to Dark Horse Vitality, though its five games on OpenDota are 3–2 to You're Cut Off; nothing on the match page says why.
+S30 Archon, Contender and Intermediate played round 1 on a bracket AD2L then drew again, filling the new one's round 1 in with placeholders: the third
+number in `bracket` is the played round 1's first id, linked to round 2 by its teams. S30's first night was on Season 29's league ticket (`early`). PlayOn's Wins column gives 2 for a week with no match; ours doesn't.
 The playoffs are the bracket's own PlayOn season (`playoffs` in the table: S47's 662–669, not
 linked from today's menu). The file is a finished league: every series carries `post` (group stage
 or playoffs; `lib/divisions.js` isPostseason reads it before SEASON's dates), `regular_end` says when
