@@ -2,7 +2,7 @@
  "season": "S48 Voyager League - Amateur Dota 2 League",
  "playon_season_id": 671,
  "league_id": 20077,
- "updated": "2026-12-24T14:44:44.430Z",
+ "updated": "2026-12-24T23:23:38.536Z",
  "teams": [
   {
    "id": 14530,
@@ -173,7 +173,7 @@
    "name": "Puck me in the Axe",
    "players": [
     {
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "captain": true,
      "account_id": 145111599,
      "playon_id": 39137,
@@ -12737,7 +12737,7 @@
     },
     {
      "team": "b",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -14626,7 +14626,7 @@
     },
     {
      "team": "a",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -20899,7 +20899,7 @@
     },
     {
      "team": "a",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -22276,7 +22276,7 @@
     },
     {
      "team": "b",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -25942,7 +25942,7 @@
    "players": [
     {
      "team": "a",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -27983,7 +27983,7 @@
    "players": [
     {
      "team": "a",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -30431,7 +30431,7 @@
     },
     {
      "team": "b",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -33186,7 +33186,7 @@
    "players": [
     {
      "team": "a",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -38410,7 +38410,7 @@
    "players": [
     {
      "team": "a",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -40501,7 +40501,7 @@
    "players": [
     {
      "team": "a",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -46023,7 +46023,7 @@
     },
     {
      "team": "a",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -47199,7 +47199,7 @@
     },
     {
      "team": "b",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -49196,7 +49196,7 @@
     },
     {
      "team": "a",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -52477,7 +52477,7 @@
     },
     {
      "team": "b",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -56333,7 +56333,7 @@
    "players": [
     {
      "team": "a",
-     "name": "Zyle",
+     "name": "Could be Zyle",
      "account_id": 145111599,
      "player_key": "145111599",
      "team_name": "Puck me in the Axe",
@@ -62022,20 +62022,6 @@
    9,
    11,
    16,
-   1,
-   1795561982,
-   "Witch Doctor",
-   0,
-   6,
-   13,
-   21,
-   1,
-   1795556200,
-   "Earthshaker",
-   0,
-   5,
-   5,
-   14,
    1
   ],
   "33251436": [
@@ -63856,20 +63842,6 @@
    2,
    12,
    4,
-   1,
-   1795535455,
-   "Bounty Hunter",
-   1,
-   7,
-   5,
-   21,
-   1,
-   1795532286,
-   "Bounty Hunter",
-   1,
-   7,
-   8,
-   27,
    1
   ],
   "87233705": [
@@ -64338,6 +64310,13 @@
    1
   ],
   "103185486": [
+   1798146038,
+   "Ringmaster",
+   0,
+   5,
+   10,
+   26,
+   1,
    1798087142,
    "Jakiro",
    1,
@@ -64861,23 +64840,16 @@
    4,
    17,
    10,
-   1,
-   1795557495,
-   "Disruptor",
-   1,
-   8,
-   12,
-   31,
-   1,
-   1795531820,
-   "Tusk",
-   0,
-   4,
-   11,
-   10,
    1
   ],
   "145111599": [
+   1798139728,
+   "Necrophos",
+   1,
+   13,
+   1,
+   16,
+   1,
    1797965397,
    "Ancient Apparition",
    0,
@@ -65579,6 +65551,34 @@
    1
   ],
   "188978071": [
+   1798147967,
+   "Shadow Shaman",
+   1,
+   10,
+   12,
+   27,
+   1,
+   1798144711,
+   "Sven",
+   0,
+   9,
+   10,
+   13,
+   1,
+   1798141493,
+   "Terrorblade",
+   1,
+   5,
+   5,
+   11,
+   1,
+   1798138698,
+   "Dazzle",
+   0,
+   0,
+   10,
+   18,
+   1,
    1798098856,
    "Disruptor",
    0,
@@ -66432,20 +66432,6 @@
    2,
    15,
    7,
-   1,
-   1795534944,
-   "Phantom Assassin",
-   1,
-   9,
-   8,
-   7,
-   1,
-   1795532554,
-   "Phantom Assassin",
-   1,
-   10,
-   3,
-   3,
    1
   ],
   "204584150": [
@@ -66458,6 +66444,20 @@
    0
   ],
   "882364300": [
+   1798126622,
+   "Faceless Void",
+   1,
+   15,
+   2,
+   16,
+   0,
+   1798123583,
+   "Naga Siren",
+   0,
+   8,
+   7,
+   11,
+   1,
    1798071108,
    "Void Spirit",
    0,
