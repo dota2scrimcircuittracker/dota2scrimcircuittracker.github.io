@@ -13,6 +13,15 @@
 //   fromGames: with playoffs null, the games alone make the whole bracket, round 1 to the grand final, and no other
 //           source names the champion. Shown as a bracket, labelled "worked out from the games" (its trophies too).
 //           Not for one with a series missing (S37 Explorer's and Warrior's, S40 Explorer/Voyager's): that stays a list.
+//   bracket: [shape, first match id] of a S35-and-older bracket, which PlayOn's page doesn't draw as it was played: AD2L's own
+//           records give which match fed which, the ids run in order from the first, and the shapes are in
+//           scripts/sync/past-brackets.js. The site draws the bracket from those links, not from round 1's seeds.
+//           A third number: the first id of the round 1 that was played, where AD2L drew the bracket again after it (S30
+//           Archon, Contender and Intermediate) and filled in the new one's round 1 by hand. The games agree with the first.
+//   early:  [league id, first match id]: S30's first night was played on Season 29's ticket.
+//   byes:   that bracket's matches nobody had to play, scored 1–0 all the same (series ids).
+//   deleted: the id of the team PlayOn now shows as "TBD / Bye", from AD2L's own records, where a division has more than one
+//           or its games are few. Its name, if `names` has one, is the team name its own games carry.
 //   extra:  playoff matches PlayOn has but its bracket page doesn't link (series ids).
 //   drop:   teams that aren't real (S41 Voyager's "Match Test", a placeholder with one unplayed series in S42
 //           Conqueror), or signed up and never played (three in S40 Heroic, each with one unscored bye).
@@ -23,7 +32,8 @@
 //   made:   playoff series PlayOn lost with a deleted team, from the games and the bracket (S39 Explorer's and
 //           Challenger's round 1; one of Explorer's three games isn't on OpenDota). Id: its first game's.
 //   sides:  { series id: team id } for a side PlayOn left blank: the match before it never got a score there, so
-//           nobody moved on. Read off the games and the bracket. [home, away] for both, where PlayOn has a
+//           nobody moved on (S35 Explorer's and Champion's champions: their finals have no score at AD2L, and 2–0 is
+//           the games', with no third game between the finalists). Read off the games and the bracket. [home, away] for both, where PlayOn has a
 //           placeholder: S37's and S36's tiebreaker nights ("Winner of").
 //   league: the season's Dota league id; OpenDota lists its games (/leagues/<id>/matchIds).
 //   ended:  the season's last league night (Y-M-D), for how much its games count in a tier.
@@ -31,10 +41,17 @@
 //           art, so the hub needn't load the data file.
 // PlayOn keeps only each team's current roster (its match pages show today's too), so the sync
 // learns who played from the season's own games, seeded with those current rosters.
-// Colours: the division's own (Aegis takes Heroic's).
+// Colours: the division's own (Aegis takes Heroic's). Up to S34 the divisions had other names: Crusader (Explorer's colours),
+// Archon (Voyager's), Contender (Challenger's), Intermediate (Conqueror's) and Divine (Champion's).
 import { division } from "./divisions.js";
 
 const colours = (key) => { const { color, dark, text, light, mark } = division(key); return { color, dark, light, ...(text && { text }), ...(mark && { mark }) }; };
+const S30 = { season: "S30", league: 12591, early: [12283, 5726657275], ended: "2021-03-06" };
+const S31 = { season: "S31", league: 12961, ended: "2021-06-25" };
+const S32 = { season: "S32", league: 13322, ended: "2021-10-03" };
+const S33 = { season: "S33", league: 13578, ended: "2022-01-27" };
+const S34 = { season: "S34", league: 13812, ended: "2022-05-12" };
+const S35 = { season: "S35", league: 14160, ended: "2022-08-20" };
 const S36 = { season: "S36", league: 14558, ended: "2022-12-08" };
 const S37 = { season: "S37", league: 14954, ended: "2023-04-06" };
 const S38 = { season: "S38", league: 15318, ended: "2023-08-17" };
@@ -48,6 +65,36 @@ const S45 = { season: "S45", league: 18604, ended: "2025-12-18" };
 const S46 = { season: "S46", league: 19137, ended: "2026-04-16" };
 const S47 = { season: "S47", league: 19554, ended: "2026-07-30" };
 export const PAST_SEASONS = [
+  { key: "s30archon", hero: "Jakiro", name: "S30 Archon", short: "Archon", playon: 359, playoffs: 373, bracket: ["16b", 13968, 13918], byes: [13918, 13921, 13979, 13980], drop: [13946, 13947], scores: { 13919: [2, 1] }, times: { 13772: 1611280800, 13773: 1611280800, 13774: 1611280800, 13775: 1611280800, 13776: 1611280800, 13777: 1611280800, 13778: 1611795600 }, ...S30, ...colours("voyager") },
+  { key: "s30contender", hero: "Mars", name: "S30 Contender", short: "Contender", playon: 360, playoffs: 375, bracket: ["16b", 14012, 13881], byes: [13881, 13884, 14022, 14025], drop: [13946, 13947], deleted: 13895, names: { 13895: "Sol Invictus" }, ...S30, ...colours("challenger") },
+  { key: "s30intermediate", hero: "Snapfire", name: "S30 Intermediate", short: "Intermediate", playon: 361, playoffs: 376, bracket: ["16b", 14034, 13859], byes: [13859, 13862, 14045, 14046], drop: [13946, 13947], deleted: 13746, names: { 13746: "Pot Of Greed" }, ...S30, ...colours("conqueror") },
+  { key: "s30divine", hero: "Rubick", name: "S30 Divine", short: "Divine", playon: 362, playoffs: 364, bracket: ["16u", 13799], byes: [13811, 13812, 13813, 13814], ...S30, ...colours("ad2l") },
+  { key: "s31crusader", hero: "Axe", name: "S31 Crusader", short: "Crusader", playon: 380, playoffs: 402, bracket: ["8", 14601], byes: [14607, 14608], ...S31, ...colours("explorer") },
+  { key: "s31archon", hero: "Snapfire", name: "S31 Archon", short: "Archon", playon: 381, playoffs: 399, bracket: ["16b", 14579], deleted: 13960, names: { 13960: "NO VOID SPIRIT" }, ...S31, ...colours("voyager") },
+  { key: "s31contender", hero: "Grimstroke", name: "S31 Contender", short: "Contender", playon: 382, playoffs: 404, bracket: ["16b", 14637], deleted: 13970, names: { 13970: "Persephone" }, ...S31, ...colours("challenger") },
+  { key: "s31intermediate", hero: "Centaur Warrunner", name: "S31 Intermediate", short: "Intermediate", playon: 383, playoffs: 403, bracket: ["16b", 14513], deleted: 13746, names: { 13746: "Pot Of Greed" }, byes: [14524, 14525, 14526], ...S31, ...colours("conqueror") },
+  { key: "s31divine", hero: "Sand King", name: "S31 Divine", short: "Divine", playon: 384, playoffs: 398, bracket: ["16b", 14404], byes: [14415, 14416, 14417], ...S31, ...colours("ad2l") },
+  { key: "s32crusader", hero: "Viper", name: "S32 Crusader", short: "Crusader", playon: 405, playoffs: 419, bracket: ["8", 15078], byes: [15084, 15085], drop: [13974], sides: { 14974: 14060, 14975: [14077, 13988] }, times: { 15091: 1632618000 }, ...S32, ...colours("explorer") },
+  { key: "s32archon", hero: "Hoodwink", name: "S32 Archon", short: "Archon", playon: 406, playoffs: 426, bracket: ["16", 15298], ...S32, ...colours("voyager") },
+  { key: "s32contender", hero: "Lion", name: "S32 Contender", short: "Contender", playon: 407, playoffs: 422, bracket: ["16", 15210], ...S32, ...colours("challenger") },
+  { key: "s32intermediate", hero: "Lina", name: "S32 Intermediate", short: "Intermediate", playon: 408, playoffs: 423, bracket: ["16", 15232], names: { 14074: "Pot of Lust" }, ...S32, ...colours("conqueror") },
+  { key: "s32divine", hero: "Winter Wyvern", name: "S32 Divine", short: "Divine", playon: 409, playoffs: 424, bracket: ["16", 15254], deleted: 13746, names: { 13746: "Pot Of Greed" }, ...S32, ...colours("ad2l") },
+  { key: "s33crusader", hero: "Shadow Shaman", name: "S33 Crusader", short: "Crusader", playon: 427, playoffs: 438, bracket: ["8", 15586], ...S33, ...colours("explorer") },
+  { key: "s33archon", hero: "Jakiro", name: "S33 Archon", short: "Archon", playon: 428, playoffs: 437, bracket: ["16", 15564], deleted: 14159, names: { 14159: "GRIN Overwhelming" }, ...S33, ...colours("voyager") },
+  { key: "s33contender", hero: "Snapfire", name: "S33 Contender", short: "Contender", playon: 429, playoffs: 439, bracket: ["16", 15600], deleted: 14137, names: { 14137: "Tactical Feeding" }, ...S33, ...colours("challenger") },
+  { key: "s33intermediate", hero: "Night Stalker", name: "S33 Intermediate", short: "Intermediate", playon: 430, playoffs: 436, bracket: ["16", 15542], deleted: 13746, names: { 14074: "Pot of Lust", 13746: "Pot Of Greed" }, ...S33, ...colours("conqueror") },
+  { key: "s33divine", hero: "Clockwerk", name: "S33 Divine", short: "Divine", playon: 431, playoffs: 435, bracket: ["8", 15528], times: { 15349: 1635210000, 15536: 1641693600, 15541: 1642896000 }, ...S33, ...colours("ad2l") },
+  { key: "s34crusader", hero: "Jakiro", name: "S34 Crusader", short: "Crusader", playon: 440, playoffs: 450, bracket: ["8", 15928], ...S34, ...colours("explorer") },
+  { key: "s34archon", hero: "Ogre Magi", name: "S34 Archon", short: "Archon", playon: 441, playoffs: 451, bracket: ["16", 15942], deleted: 14137, names: { 14137: "Tactical Feeding" }, ...S34, ...colours("voyager") },
+  { key: "s34contender", hero: "Death Prophet", name: "S34 Contender", short: "Contender", playon: 442, playoffs: 452, bracket: ["16", 15964], ...S34, ...colours("challenger") },
+  { key: "s34intermediate", hero: "Hoodwink", name: "S34 Intermediate", short: "Intermediate", playon: 443, playoffs: 448, bracket: ["8", 15900], deleted: 13746, names: { 14074: "Pot of Lust", 13746: "Pot Of Greed" }, ...S34, ...colours("conqueror") },
+  { key: "s34divine", hero: "Tiny", name: "S34 Divine", short: "Divine", playon: 444, playoffs: 447, bracket: ["16", 15878], ...S34, ...colours("ad2l") },
+  { key: "s35explorer", hero: "Jakiro", name: "S35 Explorer", short: "Explorer", playon: 453, playoffs: 461, bracket: ["8", 16302], sides: { 16315: 14278 }, times: { 16312: 1658275980 }, ...S35, ...colours("explorer") },
+  { key: "s35voyager", hero: "Shadow Shaman", name: "S35 Voyager", short: "Voyager", playon: 454, playoffs: 467, bracket: ["8", 16393], ...S35, ...colours("voyager") },
+  { key: "s35challenger", hero: "Vengeful Spirit", name: "S35 Challenger", short: "Challenger", playon: 455, playoffs: 463, bracket: ["8", 16330], sides: { 16343: 14257 }, times: { 16338: 1658279460, 16342: 1660180380 }, ...S35, ...colours("challenger") },
+  { key: "s35warrior", hero: "Juggernaut", name: "S35 Warrior", short: "Warrior", playon: 456, playoffs: 462, bracket: ["7", 16317], deleted: 14245, names: { 13947: "Bye Week", 14245: "Unhung Heroes" }, ...S35, ...colours("warrior") },
+  { key: "s35conqueror", hero: "Dawnbreaker", name: "S35 Conqueror", short: "Conqueror", playon: 457, playoffs: 468, bracket: ["8", 16407], names: { 14074: "Pot of Lust" }, sides: { 16420: 13910 }, times: { 16420: 1661033520 }, ...S35, ...colours("conqueror") },
+  { key: "s35champion", hero: "Snapfire", name: "S35 Champion", short: "Champion", playon: 458, playoffs: 466, bracket: ["8", 16379], deleted: 13746, names: { 13746: "Pot Of Greed", 14255: "Bark Warden" }, sides: { 16392: 13528 }, ...S35, ...colours("ad2l") },
   { key: "s36explorer", hero: "Jakiro", name: "S36 Explorer", short: "Explorer", playon: 469, playoffs: null, fromGames: true, names: { 13946: "Bye Week" }, ...S36, ...colours("explorer") },
   { key: "s36voyager", hero: "Sniper", name: "S36 Voyager", short: "Voyager", playon: 470, playoffs: null, fromGames: true, ...S36, ...colours("voyager") },
   { key: "s36challenger", hero: "Dawnbreaker", name: "S36 Challenger", short: "Challenger", playon: 471, playoffs: null, fromGames: true, drop: [13946, 14300], sides: { 16724: [9000471, 14239] }, times: { 16525: 1662931896 }, ...S36, ...colours("challenger") },
@@ -130,7 +177,8 @@ export const PAST_SEASONS = [
 // The past seasons, newest first, each with its divisions in table order: for menus and lists.
 const SPANS = { S47: "spring–summer 2026", S46: "winter–spring 2026", S45: "fall 2025",
   S44: "spring–summer 2025", S43: "winter–spring 2025", S42: "fall 2024", S41: "spring–summer 2024", S40: "winter–spring 2024",
-  S39: "fall 2023", S38: "spring–summer 2023", S37: "winter–spring 2023", S36: "fall 2022" };
+  S39: "fall 2023", S38: "spring–summer 2023", S37: "winter–spring 2023", S36: "fall 2022",
+  S35: "summer 2022", S34: "winter–spring 2022", S33: "fall 2021–winter 2022", S32: "summer 2021", S31: "spring 2021", S30: "winter 2020–21" };
 export const PAST_BY_SEASON = [...new Set(PAST_SEASONS.map((s) => s.season))].reverse()
   .map((season) => ({ season, long: season.replace(/^S/, "Season "), span: SPANS[season], divisions: PAST_SEASONS.filter((s) => s.season === season) }));
 export const pastSeason = (key) => PAST_SEASONS.find((s) => s.key === key) ?? null;

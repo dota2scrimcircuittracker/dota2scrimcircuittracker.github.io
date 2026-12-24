@@ -30,6 +30,7 @@ import { combatFields, gameExtras, firstDeathOf, detailOf, detailName, detailJso
 import { leagueJson } from "./league-json.js";
 import { wardLog, visionMap, visionFields } from "./vision.js";
 import { abandoned, seasonTeams, lineupsOf, offDate, playoffSeriesOf } from "./season-teams.js";
+import { idsOf, isSeeding, linksOf, replacedOf } from "./past-brackets.js";
 import { SEASON, DIVISIONS, division, ANNOUNCED, isPostseason } from "../../public/lib/divisions.js";
 import { MINIS, NEXT_MINI, mini } from "../../public/lib/minis.js";
 import { PAST_SEASONS, pastSeason } from "../../public/lib/seasons-past.js";
@@ -53,6 +54,8 @@ const DIV = MINI ? { key: MINI.key } : PAST ? { key: PAST.key, season: PAST.play
 if (!DIV) throw new Error(`Unknown division "${arg("division")}". One of: ${DIVISIONS.map((d) => d.key).join(", ")}.`);
 const OUT = path.join(ROOT, "public", "data", path.basename(arg("out", `${DIV.key}.json`)));
 const SEASON_ID = MINI ? null : Number(arg("season", DIV.season)); // PlayOn season, e.g. "S48 Champion League"
+// A past season's games: its league's, and those its first night played on the season before's ticket (`early` in the table).
+const inLeague = (d) => d?.leagueid === LEAGUE_ID || (!!PAST?.early && d?.leagueid === PAST.early[0] && d.match_id >= PAST.early[1]);
 const LEAGUE_ID = Number(arg("league", MINI ? MINI.league : PAST?.league ?? SEASON.dotaLeague)); // Dota league, e.g. "AD2L Season 48"; a mini with none yet: 0, matching no game
 // --series latest (the series played in the last 2 days) or --series <id>,<id>: only those
 // series' games, found through the two teams' recent practice lobbies, merged into the existing
@@ -218,6 +221,7 @@ function fillSide(x, dv) {
   if (Array.isArray(t)) [x.home, x.away] = t;
   else if (t) { if (x.home == null) x.home = t; else if (x.away == null) x.away = t; }
   if (dv?.times?.[x.id]) x.time = dv.times[x.id];
+  if (dv?.bracket && dv.scores?.[x.id]) [x.home_score, x.away_score] = dv.scores[x.id];
   return x;
 }
 const pastDivisions = new Map();
@@ -226,21 +230,27 @@ const pastDivision = (dv) => pastDivisions.get(dv.key) ?? pastDivisions.set(dv.k
   for (const id of dv.drop ?? []) group.teams.delete(id);
   for (const [id, name] of Object.entries(dv.names ?? {})) group.teams.set(Number(id), name);
   const list = [];
-  for (const id of new Set([...group.series, ...parseSeason(html).series, ...(dv.extra ?? [])])) {
+  const bracket = dv.bracket ? idsOf(dv.bracket) : [...parseSeason(html).series, ...(dv.extra ?? [])], seeding = new Set();
+  for (const id of new Set([...group.series, ...bracket])) {
     const { names, ...x } = fillSide(parseSeries(await playon(`/matches/${id}`, SERIES_TTL), id), dv);
+    // S35 and older: a round 1 that only sorted the seeds isn't a series (past-brackets.js).
+    if (dv.bracket && bracket.includes(id) && isSeeding(dv.bracket, x)) { seeding.add(id); continue; }
     // A bracket can name another season's team of the same name: the division's own stands in.
     const own = (t, name) => (group.teams.has(t) || t === 9e6 + dv.playon ? t : [...group.teams].filter(([, n]) => n.trim() === name).map(([k]) => k)[0] ?? null);
-    list.push({ ...x, home: own(x.home, names[0]), away: own(x.away, names[1]), lost: (x.home == null) !== (x.away == null) });
+    list.push({ ...x, home: own(x.home, names[0]), away: own(x.away, names[1]), lost: (x.home == null) !== (x.away == null) && !dv.byes?.includes(id) });
   }
   const lost = list.filter((x) => x.lost && x.time && (x.home_score || x.away_score)), nights = new Set(lost.map((x) => Math.round(x.time / 86400)));
-  let deleted = null;
-  if (lost.length > 1 && nights.size === lost.length) {
+  let deleted = dv.deleted ?? null;
+  if (deleted) {
+    group.teams.set(deleted, dv.names?.[deleted] ?? DELETED);
+    for (const x of list) if (lost.includes(x)) x[x.home == null ? "home" : "away"] = deleted;
+  } else if (lost.length > 1 && nights.size === lost.length) {
     const ids = [...html.matchAll(/data-participant-id="(\d+)"\s*>\s*<span class="team">(?:&nbsp;|\s)*<\/span>/g)].map((m) => Number(m[1])).filter((t) => !group.teams.has(t));
     deleted = ids[0] ?? 9e6 + dv.playon;
     group.teams.set(deleted, DELETED);
     for (const x of list) if (x.lost) { if (x.home == null) x.home = deleted; else x.away = deleted; }
   }
-  return { teams: group.teams, series: list, deleted };
+  return { teams: group.teams, series: list, deleted, seeding };
 })()).get(dv.key);
 // Which team each side of a game was, for the whole season: Map(match id -> [radiant team, dire team]).
 let pastSides = new Map();
@@ -249,14 +259,17 @@ let pastSides = new Map();
 // team with no games found keeps today's roster.
 async function pastRosters(teams) {
   const ids = await opendota(`/leagues/${LEAGUE_ID}/matchIds`);
+  const early = PAST.early ? (await opendota(`/leagues/${PAST.early[0]}/matchIds`)).filter((id) => Number(id) >= PAST.early[1]) : [];
   const details = [];
   const take = async (id) => {
     pastGames.candidates.add(id);
     const d = await matchDetail(id).catch((e) => (console.log(`  match ${id}: ${e.message}`), null));
-    if (d?.leagueid === LEAGUE_ID && d.players?.length === 10 && !d.players.every((p) => !p.kills && !p.deaths && !p.assists)) details.push(d);
+    if (inLeague(d) && d.players?.length === 10 && !d.players.every((p) => !p.kills && !p.deaths && !p.assists)) details.push(d);
   };
   for (const id of ids) await take(id);
   console.log(`  ${ids.length} games in league ${LEAGUE_ID}, ${details.length} with lineups`);
+  for (const id of early) await take(id);
+  if (early.length) console.log(`  ${early.length} games on league ${PAST.early[0]}'s ticket`);
   if (ids.length === LIST_MAX) {
     const had = details.length;
     for (const id of await cutGames(details)) await take(id);
@@ -533,11 +546,12 @@ for (const [playoffsId, name] of menu.filter(([, n]) => playoffNames.includes(n)
   console.log(`  ${name} (season ${playoffsId}): ${added.length} bracket series`);
 }
 
+if (PAST?.bracket) { const out = new Set(replacedOf(PAST.bracket)); season.series = season.series.filter((id) => !out.has(id)); }
 const past = PAST ? await pastDivision(PAST) : null;
 for (const id of PAST?.drop ?? []) season.teams.delete(id);
 for (const [id, name] of Object.entries(PAST?.names ?? {})) season.teams.set(Number(id), name);
-if (past?.deleted) { season.teams.set(past.deleted, DELETED); console.log(`  a deleted team, kept as ${past.deleted}`); }
-for (const id of PAST?.extra ?? []) if (!season.series.includes(id)) season.series.push(id);
+if (past?.deleted) { season.teams.set(past.deleted, PAST.names?.[past.deleted] ?? DELETED); console.log(`  a deleted team, kept as ${past.deleted}`); }
+for (const id of PAST?.bracket ? idsOf(PAST.bracket) : PAST?.extra ?? []) if (!season.series.includes(id)) season.series.push(id);
 const teams = MINI ? await miniTeams() : [];
 for (const [id, name] of season.teams) {
   if (id === past?.deleted) { teams.push({ id, name, players: [] }); continue; }
@@ -573,7 +587,8 @@ const series = MINI ? [...miniGames.series] : [];
 for (const id of season.series) {
   // Played series don't change; unplayed ones are re-checked.
   const { names, ...s } = fillSide(parseSeries(await playon(`/matches/${id}`, SERIES_TTL), id), PAST);
-  if (past?.deleted && (s.home == null) !== (s.away == null)) s[s.home == null ? "home" : "away"] = past.deleted;
+  if (past?.seeding.has(id)) continue;
+  if (past?.deleted && (s.home == null) !== (s.away == null) && (!PAST.deleted || (!PAST.byes?.includes(id) && (s.home_score || s.away_score)))) s[s.home == null ? "home" : "away"] = past.deleted;
   // A bracket can name another season's team of the same name (S48 Heroic: Josh A. Chaos as
   // 14899, its S46 entry, not 15034): the division's own team by that exact name stands in.
   ["home", "away"].forEach((side, i) => {
@@ -738,7 +753,7 @@ for (const id of [...candidates].sort()) {
 async function buildGame(id) {
   const d = await matchDetail(id);
   const misticketed = !FROZEN && (SEASON.misticketed ?? []).includes(Number(id));
-  if ((d.leagueid !== LEAGUE_ID && !misticketed) || !Array.isArray(d.players) || d.players.length !== 10) return null;
+  if ((!inLeague(d) && !misticketed) || !Array.isArray(d.players) || d.players.length !== 10) return null;
   // Past the season's end its league ticket can be lent out (lib/divisions.js leagueEnd): not a division game.
   if (!FROZEN && SEASON.leagueEnd && d.start_time >= SEASON.leagueEnd) return null;
   // A remake: lobby made, game never played; every player 0/0/0.
@@ -952,11 +967,14 @@ scoreFromGames(series, games);
 // Awesome v Only the Golfers took a game from the week before), and one PlayOn left tied (2–2) is
 // scored from those games.
 // A playoff game with no series goes with the one postseason series its two teams played (S47
-// Conqueror's grand final, played a week after PlayOn's date).
+// Conqueror's grand final, played a week after PlayOn's date). Not one that has all its games already, if this one was
+// played over 8 days off (S32 Contender's Pot of Pride v IlleGal, again in October).
 const pairOf = (a, b) => [a, b].sort().join("-");
 if (PAST) for (const g of games.filter((g) => g.series_id == null && g.start_time > regularEnd)) {
   const only = series.filter((x) => x.post && pairOf(x.home, x.away) === pairOf(g.team_a_id, g.team_b_id));
-  if (only.length === 1) g.series_id = only[0].id;
+  if (only.length !== 1) continue;
+  const [x] = only, whole = games.filter((o) => o.series_id === x.id).length >= (x.home_score ?? 0) + (x.away_score ?? 0) && x.home_score !== x.away_score;
+  if (!whole || Math.abs(g.start_time - x.time) <= 8 * 86400) g.series_id = x.id;
 }
 if (PAST) for (const x of series.filter((s) => s.post && s.time)) {
   for (const g of games) if (g.series_id === x.id && x.time - g.start_time > 2 * 86400) g.series_id = null;
@@ -980,6 +998,9 @@ if (PAST && !PAST.playoffs) {
   console.log(`  no bracket on PlayOn: ${made.length} playoff series made from the games`);
 }
 if (PAST) for (const x of series) { const top = Math.max(x.home_score ?? 0, x.away_score ?? 0); if (x.post && top > 0) x.best_of = 2 * top - 1; }
+
+// S35 and older: where each playoff match's winner and loser went, so the bracket is drawn as PlayOn had it.
+if (PAST?.bracket) for (const [id, to] of linksOf(PAST.bracket, series.filter((x) => x.post).map((x) => x.id), past.series)) series.find((x) => x.id === id).to = to;
 
 const out = {
   season: season.title.replace(/\s*\|.*$/, "") || `PlayOn season ${SEASON_ID}`,

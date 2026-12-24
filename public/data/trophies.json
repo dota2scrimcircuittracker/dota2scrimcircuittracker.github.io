@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-22T23:46:01.812Z",
+  "updated": "2026-12-24T02:02:45.049Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -439,6 +439,156 @@
       {"place":1,"label":"Champions","team":"Pure Damage","players":["80518956","86493830","184219860","207661840","272264716"]},
       {"place":2,"label":"Runners-up","team":"LostGeneration","players":["109323696","110114350","162366919","208001478","208856485","257091712","1093345075"]},
       {"place":3,"label":"3rd","team":"Peenix Pals","players":["66455933","80875284","90143300","122002400","139555918"]}
+    ]},
+    {"id":"s35conqueror","season":"S35","name":"Conqueror","at":1661033520,"podium":[
+      {"place":1,"label":"Champions","team":"Waist of Time","players":["32922670","45579011","98580597","108449604","140711072","393946176","889189038"]},
+      {"place":2,"label":"Runners-up","team":"Mochi","players":["40910197","124169575","125467075","171998081","258023441"]},
+      {"place":3,"label":"3rd","team":"Peenix Pals","players":["409380","66455933","86116349","122002400","139555918"]}
+    ]},
+    {"id":"s35warrior","season":"S35","name":"Warrior","at":1660269600,"podium":[
+      {"place":1,"label":"Champions","team":"The Pepegas","players":["122454703","253617960","271642696","355213902","885863415"]},
+      {"place":2,"label":"Runners-up","team":"Golf Monday?","players":["7555413","90740716","114111470","116468025","252860757"]},
+      {"place":3,"label":"3rd","team":"Pot of Wrath","players":["62330856","78715942","127139604","144967615","165692653"]}
+    ]},
+    {"id":"s35challenger","season":"S35","name":"Challenger","at":1660266000,"podium":[
+      {"place":1,"label":"Champions","team":"Savage Sabres","players":["19034185","86717881","137712704","156115328","311811891"]},
+      {"place":2,"label":"Runners-up","team":"OTK - A Family Team","players":["6714821","56605560","86755652","111757153","1252599570"]},
+      {"place":3,"label":"3rd","team":"BREAKING UP THE CHALLENGER UNCONTESTED MONOPOLIES (a daddy's dictatorship tale pt.2)","players":["21528580","30373538","58762087","65293806","97474983","187012620","973435918"]}
+    ]},
+    {"id":"s35champion","season":"S35","name":"Champion","at":1660266000,"podium":[
+      {"place":1,"label":"Champions","team":"kerchoo","players":["109061152","121233387","138798603","151428783","180022403"]},
+      {"place":2,"label":"Runners-up","team":"Dark Horse Vitality","players":["138786119","138789850","198214367","205607314","383634453"]},
+      {"place":3,"label":"3rd","team":"Pot Of Greed","players":["101830977","107245671","116827707","119171466","145428356","168164813"]}
+    ]},
+    {"id":"s35explorer","season":"S35","name":"Explorer","at":1660266000,"podium":[
+      {"place":1,"label":"Champions","team":"Breaking Ben","players":["111720159","144854189","147665746","148509063","193365990","214428078","372949592","1017453579","1142281341"]},
+      {"place":2,"label":"Runners-up","team":"Mary Todd Lincoln","players":["59238764","86752588","134218573","316683987","442846198","870707303","1143874564"]},
+      {"place":3,"label":"3rd","team":"Lemon Snow Cones","players":["33251436","93565624","95987005","98883539","103185486","112276967"]}
+    ]},
+    {"id":"s35voyager","season":"S35","name":"Voyager","at":1660266000,"podium":[
+      {"place":1,"label":"Champions","team":"Team Blink (b)","players":["95576823","108978171","124107737","1025187323","1126207904"]},
+      {"place":2,"label":"Runners-up","team":"HOG.GWR","players":["108522261","121747768","176491678","177522597","320390511"]},
+      {"place":3,"label":"3rd","team":"The Petting Zoo Rejects","players":["61789935","75768687","83839131","91757165","101124726"]}
+    ]},
+    {"id":"s34archon","season":"S34","name":"Archon","at":1652403600,"podium":[
+      {"place":1,"label":"Champions","team":"Team UnRivaled","players":["12223644","26410765","107164768","199403025","231650155","1109698894"]},
+      {"place":2,"label":"Runners-up","team":"Brain Dead Echelon","players":["102130696","134903683","179895281","322244012","344743324"]},
+      {"place":3,"label":"3rd","team":"Gambit Please Ban Us","players":["58081257","111213480","117377660","142032343","178597540","237614123"]}
+    ]},
+    {"id":"s34contender","season":"S34","name":"Contender","at":1652403600,"podium":[
+      {"place":1,"label":"Champions","team":"Pot of Wrath","players":["78715942","102961378","127139604","135952396","160014892"]},
+      {"place":2,"label":"Runners-up","team":"Golf Monday?","players":["7555413","90740716","114111470","116468025","252860757"]},
+      {"place":3,"label":"3rd","team":"Beignet Boys Brought to You by Team Hog","players":["91425167","119348288","158793172","429430851","1100047934"]}
+    ]},
+    {"id":"s34divine","season":"S34","name":"Divine","at":1652403600,"podium":[
+      {"place":1,"label":"Champions","team":"Emotional Damage","players":["36949149","101830977","173911834","249922667","441920324"]},
+      {"place":2,"label":"Runners-up","team":"Keep Yourself Safe","players":["114300841","152345899","210778825","227653514","895960739"]},
+      {"place":3,"label":"3rd","team":"TOOBASED","players":["110516226","125736754","129093513","150524620","238708639"]}
+    ]},
+    {"id":"s34crusader","season":"S34","name":"Crusader","at":1651798800,"podium":[
+      {"place":1,"label":"Champions","team":"Pot of Vainglory","players":["36241893","85624378","103576440","341676433","879578908"]},
+      {"place":2,"label":"Runners-up","team":"Disciples of Synderen","players":["62174228","65979967","85773098","158228136","1223063095"]},
+      {"place":3,"label":"3rd","team":"Lemon Snow Cones","players":["33251436","93565624","95987005","98883539","103185486","112276967"]}
+    ]},
+    {"id":"s34intermediate","season":"S34","name":"Intermediate","at":1651194000,"podium":[
+      {"place":1,"label":"Champions","team":"Pot of Lust","players":["58035115","104120815","111901976","145428356","150457215"]},
+      {"place":2,"label":"Runners-up","team":"Pot Of Greed","players":["109963901","116827707","145133281","168164813","202376666"]},
+      {"place":3,"label":"3rd","team":"1 Courier 5 Cores","players":["90143300","101387028","106790655","119088315","262821148"]}
+    ]},
+    {"id":"s33archon","season":"S33","name":"Archon","at":1643335200,"podium":[
+      {"place":1,"label":"Champions","team":"Runnies and Bats","players":["84159167","121747768","128681662","132856298","320390511"]},
+      {"place":2,"label":"Runners-up","team":"Red Five Standing By","players":["37898386","44173145","45415451","57632627","83404290","199403025"]},
+      {"place":3,"label":"3rd","team":"Pot of Envy","players":["11828162","78715942","86386243","129639853","166441228","295708048"]}
+    ]},
+    {"id":"s33contender","season":"S33","name":"Contender","at":1643335200,"podium":[
+      {"place":1,"label":"Champions","team":"Pandamonium","players":["62330856","97079776","189218608","193819432","199210619"]},
+      {"place":2,"label":"Runners-up","team":"1 13 ▲ 1)","players":["39176829","64787992","66714584","98580597","239724237"]},
+      {"place":3,"label":"3rd","team":"The G.O.A.T.5","players":["159597939","177522597","359058709","393946176","433544241"]}
+    ]},
+    {"id":"s33intermediate","season":"S33","name":"Intermediate","at":1643335200,"podium":[
+      {"place":1,"label":"Champions","team":"Peenix Pals","players":["33550835","66455933","106603600","122002400","283986810"]},
+      {"place":2,"label":"Runners-up","team":"Mochi","players":["40910197","124169575","125467075","171998081","189291411"]},
+      {"place":3,"label":"3rd","team":"PSGS","players":["66653545","72046975","105663754","113536956","121010465","177205524"]}
+    ]},
+    {"id":"s33divine","season":"S33","name":"Divine","at":1642896000,"podium":[
+      {"place":1,"label":"Champions","team":"WSS.Hellbears","players":["40844800","95544135","109204101","116567778","118296786","130864202"]},
+      {"place":2,"label":"Runners-up","team":"Dark Horse Vitality","players":["138786119","138789850","214500783","338353735","383634453"]},
+      {"place":3,"label":"3rd","team":"Foebe Phighters","players":["80997236","84460455","116198402","120315846","136477138"]}
+    ]},
+    {"id":"s33crusader","season":"S33","name":"Crusader","at":1642125600,"podium":[
+      {"place":1,"label":"Champions","team":"HoH2","players":["95576823","105217302","106612712","146846626","185162208","386506359"]},
+      {"place":2,"label":"Runners-up","team":"Slarknado Quarantine","players":["4501904","84232209","175046386","379117480","408259778"]},
+      {"place":3,"label":"3rd","team":"Illegal X","players":["68578824","103879695","334256300","911630619","1091146583"]}
+    ]},
+    {"id":"s32archon","season":"S32","name":"Archon","at":1633298400,"podium":[
+      {"place":1,"label":"Champions","team":"[HUNT] Echoes","players":["74576328","105498326","145654589","188344759","199403025","428230972"]},
+      {"place":2,"label":"Runners-up","team":"Goon Squad","players":["92558937","128709526","171562466","341676433","361127208"]},
+      {"place":3,"label":"3rd","team":"Red Five Standing By","players":["37898386","44173145","45415451","57632627","83404290"]}
+    ]},
+    {"id":"s32contender","season":"S32","name":"Contender","at":1633050000,"podium":[
+      {"place":1,"label":"Champions","team":"PSGS","players":["66653545","72046975","105663754","113536956","121010465"]},
+      {"place":2,"label":"Runners-up","team":"Pot of Pride","players":["58405454","60175780","102961378","145773657","156115328","973152529"]},
+      {"place":3,"label":"3rd","team":"The G.O.A.T.5","players":["84473930","159597939","177522597","359058709","393946176"]}
+    ]},
+    {"id":"s32divine","season":"S32","name":"Divine","at":1633050000,"podium":[
+      {"place":1,"label":"Champions","team":"Maiden Korea","players":["23996056","66799318","95906446","128055905","231805997"]},
+      {"place":2,"label":"Runners-up","team":"WSS.Hellbears","players":["40844800","95544135","116567778","130864202","229031494"]},
+      {"place":3,"label":"3rd","team":"You're Cut Off","players":["110516226","125736754","126458446","129093513","238708639"]}
+    ]},
+    {"id":"s32intermediate","season":"S32","name":"Intermediate","at":1633050000,"podium":[
+      {"place":1,"label":"Champions","team":"Midnight.Grin","players":["75287635","91096877","153454807","199210619","216591922","411352249","1009505118"]},
+      {"place":2,"label":"Runners-up","team":"Pot of Vainglory","players":["75439964","108000904","125618607","167984897","392436339"]},
+      {"place":3,"label":"3rd","team":"LostGeneration","players":["110114350","208001478","208856485","220831037","257091712"]}
+    ]},
+    {"id":"s32crusader","season":"S32","name":"Crusader","at":1632618000,"podium":[
+      {"place":1,"label":"Champions","team":"WSS.Vhouls","players":["85484435","110898978","137025583","250326183","366611445"]},
+      {"place":2,"label":"Runners-up","team":"Zhongli Simps","players":["35055606","85624378","87663897","117532331","430188945","1025187323"]},
+      {"place":3,"label":"3rd","team":"Pot of Gluttony","players":["46307500","119068650","291266712","295708048","483597831","879578908","1022984444"]}
+    ]},
+    {"id":"s31contender","season":"S31","name":"Contender","at":1624662000,"podium":[
+      {"place":1,"label":"Champions","team":"Pot of Envy","players":["50756763","144967615","193819432","309084741","349392031"]},
+      {"place":2,"label":"Runners-up","team":"WSS.Kobolds","players":["93240446","102961378","117525043","164018730","310860449"]},
+      {"place":3,"label":"3rd","team":"1 13 ▲ 1)","players":["39176829","58405454","64787992","66714584","109204101"]}
+    ]},
+    {"id":"s31intermediate","season":"S31","name":"Intermediate","at":1624228200,"podium":[
+      {"place":1,"label":"Champions","team":"DK Crew","players":["102593173","150832215","160057762","162366919","179897422"]},
+      {"place":2,"label":"Runners-up","team":"Pure Damage","players":["80518956","86493830","120078557","184219860","272264716"]},
+      {"place":3,"label":"3rd","team":"Crusty Bumpty Express","players":["100933656","105829783","118131390","119386528","296450133","1051186608"]}
+    ]},
+    {"id":"s31crusader","season":"S31","name":"Crusader","at":1623974400,"podium":[
+      {"place":1,"label":"Champions","team":"The Mittenses","players":["24341746","32970347","64720983","93447474","137374988","150430704"]},
+      {"place":2,"label":"Runners-up","team":"Lemon Snow Cones","players":["33251436","95987005","98883539","103185486","112276967"]},
+      {"place":3,"label":"3rd","team":"Copium Krab","players":["45065173","49668038","174390132","296627919","305616800","309389396"]}
+    ]},
+    {"id":"s31archon","season":"S31","name":"Archon","at":1623970800,"podium":[
+      {"place":1,"label":"Champions","team":"Rats and Bunnies","players":["26410765","79281442","100059453","121747768","128681662","132856298"]},
+      {"place":2,"label":"Runners-up","team":"WSS.Harpies","players":["88750295","101007738","137025583","147057722","973152529"]},
+      {"place":3,"label":"3rd","team":"[HUNT] Echoes","players":["74576328","105498326","145654589","188344759","428230972"]}
+    ]},
+    {"id":"s31divine","season":"S31","name":"Divine","at":1623891600,"podium":[
+      {"place":1,"label":"Champions","team":"Dark Horse Vitality","players":["138786119","138789850","161284777","214500783","383634453"]},
+      {"place":2,"label":"Runners-up","team":"You're Cut Off","players":["110516226","125736754","126458446","129093513","160481322","238708639"]},
+      {"place":3,"label":"3rd","team":"Victorious Secret","players":["21302449","34020545","58644504","114300841","152345899","227653514"]}
+    ]},
+    {"id":"s30divine","season":"S30","name":"Divine","at":1615163400,"podium":[
+      {"place":1,"label":"Champions","team":"Victorious Secret","players":["21302449","34020545","58644504","114300841","152345899"]},
+      {"place":2,"label":"Runners-up","team":"Coconuts Gaming","players":["105721163","108424277","108896499","121514552","298281878"]},
+      {"place":3,"label":"3rd","team":"WSS.Hellbears","players":["40844800","95544135","116567778","130864202","229031494"]}
+    ]},
+    {"id":"s30archon","season":"S30","name":"Archon","at":1614304800,"podium":[
+      {"place":1,"label":"Champions","team":"Ankeny","players":["14254001","43260150","84060273","103653355","128090042","178045234"]},
+      {"place":2,"label":"Runners-up","team":"dire","players":["77595490","100642895","120798579","134226546","197109731"]},
+      {"place":3,"label":"3rd","team":"Lemon Snow Cones","players":["33251436","95987005","98883539","103185486","112276967"]}
+    ]},
+    {"id":"s30contender","season":"S30","name":"Contender","at":1614304800,"podium":[
+      {"place":1,"label":"Champions","team":"Sol Invictus","players":["2668880","84473930","114312613","131237966","343274524"]},
+      {"place":2,"label":"Runners-up","team":"PSGS","players":["72046975","85188258","113536956","121010465","122200249"]},
+      {"place":3,"label":"3rd","team":"To Be Decided","players":["50756763","144967615","159597939","161573804","193819432","199210619"]}
+    ]},
+    {"id":"s30intermediate","season":"S30","name":"Intermediate","at":1614304800,"podium":[
+      {"place":1,"label":"Champions","team":"Jakir O'Neal","players":["77188852","96533319","118984714","146051244","325413236"]},
+      {"place":2,"label":"Runners-up","team":"GRIN.Fallen","players":["84157389","95833340","165598328","166801122","167829403"]},
+      {"place":3,"label":"3rd","team":"Pure Damage","players":["80518956","86493830","173911834","184219860","272264716"]}
     ]}
   ]
 }
