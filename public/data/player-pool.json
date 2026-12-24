@@ -1,4 +1,4 @@
-{"updated":"2026-12-18T04:09:29.726Z",
+{"updated":"2026-12-24T23:47:06.282Z",
 "players":[
 {"account":44917413,"pos":4,"team":15028,"division":"explorer"},
 {"account":174273718,"pos":1,"team":15028,"division":"explorer"},
@@ -17,7 +17,7 @@
 {"account":200737099,"pos":1,"team":null,"division":null},
 {"account":117711668,"pos":3,"team":null,"division":null},
 {"account":104120815,"pos":1,"team":15022,"division":"ad2l"},
-{"account":24922145,"pos":3,"team":13679,"division":"ad2l"},
+{"account":24922145,"pos":3,"team":null,"division":null},
 {"account":173365627,"pos":1,"team":15036,"division":"ad2l"},
 {"account":83990475,"pos":1,"team":null,"division":null},
 {"account":913301421,"pos":2,"team":15024,"division":"heroic"},
@@ -54,7 +54,7 @@
 {"account":114338342,"pos":2,"team":15015,"division":"conqueror"},
 {"account":333212551,"pos":2,"team":14571,"division":"heroic"},
 {"account":392710282,"pos":4,"team":15033,"division":"ad2l"},
-{"account":311811891,"pos":3,"team":null,"division":null},
+{"account":311811891,"pos":3,"team":null,"division":"warrior"},
 {"account":428230972,"pos":3,"team":14825,"division":"conqueror"},
 {"account":35592634,"pos":2,"team":15039,"division":"heroic"},
 {"account":78254031,"pos":3,"team":null,"division":null},
