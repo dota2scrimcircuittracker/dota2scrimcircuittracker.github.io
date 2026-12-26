@@ -185,3 +185,17 @@ export function seasonTeams({ games, series, teams }) {
   }
   return { sides, found: new Set(lineupOf.keys()) };
 }
+
+// Games left for a new lobby: at least five of the same players start another game over a minute before
+// this one ends. Match ids. games: OpenDota's match details.
+export function abandoned(games) {
+  const list = [...games].sort((a, b) => a.start_time - b.start_time), out = [];
+  list.forEach((g, i) => {
+    const who = new Set(g.players.map((p) => p.account_id).filter(Boolean)), end = g.start_time + g.duration - 60;
+    for (const n of list.slice(i + 1)) {
+      if (n.start_time >= end) break;
+      if (n.players.filter((p) => who.has(p.account_id)).length >= 5) { out.push(g.match_id); break; }
+    }
+  });
+  return out;
+}

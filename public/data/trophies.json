@@ -1,5 +1,5 @@
 {
-  "updated": "2026-12-20T18:25:36.539Z",
+  "updated": "2026-12-22T23:46:01.812Z",
   "leagues": [
     {"id":"s48aegis","season":"S48","name":"Aegis","at":1796349600,"podium":[
       {"place":1,"label":"Champions","team":"WAKANDA MADE IN CHYNA","players":["14875011","206706852","298941156","889189038","1202546376"]},
@@ -389,6 +389,56 @@
       {"place":1,"label":"Champions","team":"Soy Sauce Revolution","players":["80875284","87485908","95023636","121233387","304924522"]},
       {"place":2,"label":"Runners-up","team":"Scion and the 4 plebs","players":["105289993","127139604","135662764","210193519","492401757"]},
       {"place":3,"label":"3rd","team":"Sound Club","players":["65444229","90143300","111700540","207661840","441920324","901993806"]}
+    ]},
+    {"id":"s37champion","season":"S37","name":"Champion","at":1681081591,"podium":[
+      {"place":1,"label":"Champions","team":"Sokka's Boomerang","players":["83514255","138798603","151428783","180022403","381531402"]},
+      {"place":2,"label":"Runners-up","team":"WAKANDA MADE IN CHYNA","players":["107245671","108449604","119373284","298941156","889189038"]},
+      {"place":3,"label":"3rd","team":"Emotional Autotroph","players":["79287072","88279069","105721163","307613908","329188451"]}
+    ]},
+    {"id":"s37conqueror","season":"S37","name":"Conqueror","at":1680829668,"podium":[
+      {"place":1,"label":"Champions","team":"Rice Fan Club","players":["110114350","162366919","176471411","208001478","208856485","1093345075"]},
+      {"place":2,"label":"Runners-up","team":"Wasted.Pirates (2005)","players":["79089948","87336063","102264839","119224130","216650131"]},
+      {"place":3,"label":"3rd","team":"Dark Horse Vitality","players":["86051152","138789850","159593802","161284777","173911834","383634453"]}
+    ]},
+    {"id":"s37voyager","season":"S37","name":"Voyager","at":1680829319,"podium":[
+      {"place":1,"label":"Champions","team":"PRESTIGE WORLDWIDE","players":["69885361","88819029","107289016","355262399","366273792"]},
+      {"place":2,"label":"Runners-up","team":"Nameless","players":["30320927","74203119","81237688","111155842","137474768"]},
+      {"place":3,"label":"3rd","team":"The Petting Zoo Rejects","players":["61789935","75768687","83839131","91757165","101124726"]}
+    ]},
+    {"id":"s37challenger","season":"S37","name":"Challenger","at":1680822409,"podium":[
+      {"place":1,"label":"Champions","team":"Savage Spirits","players":["66653545","96967132","127295416","157521565","161885622"]},
+      {"place":2,"label":"Runners-up","team":"NoHoes","players":["181902900","185162208","199403025","204457212","344329512","411352249","425529188"]},
+      {"place":3,"label":"3rd","team":"Collateral Damage","players":["86324327","100525021","108978171","210590885","492401757"]}
+    ]},
+    {"id":"s36explorer","season":"S36","name":"Explorer","at":1670555408,"podium":[
+      {"place":1,"label":"Champions","team":"GRIN Smoke (old)","players":["9108118","96882695","102096496","105900867","218092689"]},
+      {"place":2,"label":"Runners-up","team":"Lemon Snow Cones","players":["33251436","95987005","98883539","103185486","112276967"]},
+      {"place":3,"label":"3rd","team":"[AP[UR]G] ALL PRAY  THE UnRIVALED GROOT","players":["12223644","199403025","373518571","1066516480","1109698894"]}
+    ]},
+    {"id":"s36challenger","season":"S36","name":"Challenger","at":1670202802,"podium":[
+      {"place":1,"label":"Champions","team":"OTK - A Family Team","players":["6714821","56605560","86755652","111757153","1252599570"]},
+      {"place":2,"label":"Runners-up","team":"Pot of Pride","players":["84473930","99678400","102961378","127139604","152431092"]},
+      {"place":3,"label":"3rd","team":"BREAKING UP THE CHALLENGER UNCONTESTED MONOPOLIES (a daddy's dictatorship tale pt.2)","players":["21528580","30373538","65293806","91095810","150527929","162728403","187012620"]}
+    ]},
+    {"id":"s36champion","season":"S36","name":"Champion","at":1670112535,"podium":[
+      {"place":1,"label":"Champions","team":"Pot of Acedia","players":["33153117","101830977","110516226","125736754","238708639"]},
+      {"place":2,"label":"Runners-up","team":"Emotional Autotroph","players":["71918571","88279069","105721163","116567778","307613908","329188451"]},
+      {"place":3,"label":"3rd","team":"5 Clowns","players":["114300841","173911834","210778825","227653514","307774701"]}
+    ]},
+    {"id":"s36voyager","season":"S36","name":"Voyager","at":1669947247,"podium":[
+      {"place":1,"label":"Champions","team":"Hat of Midas","players":["3489311","27255092","39176829","102368253","125544708"]},
+      {"place":2,"label":"Runners-up","team":"The Petting Zoo Rejects","players":["61789935","75768687","83839131","91757165","101124726","145773657"]},
+      {"place":3,"label":"3rd","team":"Nameless","players":["74203119","81237688","104834975","111155842","137474768","193081678","255985156","379117480"]}
+    ]},
+    {"id":"s36warrior","season":"S36","name":"Warrior","at":1669943903,"podium":[
+      {"place":1,"label":"Champions","team":"CSM","players":["98580597","140711072","889189038","1010348791","1014322948"]},
+      {"place":2,"label":"Runners-up","team":"4D5D","players":["135952396","160014892","161885622","189218608","199210619"]},
+      {"place":3,"label":"3rd","team":"UNEEB MY LOVE","players":["93908802","126494027","196385296","315772868","876717320"]}
+    ]},
+    {"id":"s36conqueror","season":"S36","name":"Conqueror","at":1669943729,"podium":[
+      {"place":1,"label":"Champions","team":"Pure Damage","players":["80518956","86493830","184219860","207661840","272264716"]},
+      {"place":2,"label":"Runners-up","team":"LostGeneration","players":["109323696","110114350","162366919","208001478","208856485","257091712","1093345075"]},
+      {"place":3,"label":"3rd","team":"Peenix Pals","players":["66455933","80875284","90143300","122002400","139555918"]}
     ]}
   ]
 }

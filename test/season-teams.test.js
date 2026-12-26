@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { lineupsOf, seasonTeams, offDate, playoffSeriesOf } from "../scripts/sync/season-teams.js";
+import { abandoned, lineupsOf, seasonTeams, offDate, playoffSeriesOf } from "../scripts/sync/season-teams.js";
 
 // A made-up season: two divisions of four teams (1-4 and 11-14), each playing a round robin weekly.
 // Team t's players are t*10+1 ... t*10+5.
@@ -72,4 +72,13 @@ test("games played off PlayOn's date go to the series with their score", () => {
 test("a lost bracket's series come from its games, two nights running as one", () => {
   const x = playoffSeriesOf([game(1, 0, 1, 2, "a"), game(2, 0, 2, 1, "b"), game(3, 1, 1, 2, "b"), game(4, 1, 1, 2, "a"), game(5, 7, 1, 2, "a")]);
   assert.deepEqual(x.map((s) => [s.id, s.home_score, s.away_score, s.loose]), [[1, 3, 1, true], [5, 1, 0, true]]);
+});
+
+test("a lobby abandoned and played again isn't a game", () => {
+  const g = (match_id, start_time, duration, from = 1) => ({ match_id, start_time, duration, players: Array.from({ length: 10 }, (_, i) => ({ account_id: from + i })) });
+  // 1 runs on after its players start 2; 3 starts once 2 is over; 4 is other players at the same time.
+  assert.deepEqual(abandoned([g(3, 6000, 2000), g(1, 0, 3100), g(2, 1000, 2400), g(4, 1100, 2400, 50)]), [1]);
+  // Players with a hidden profile (no account id) don't count as the same player.
+  const hidden = (id, t) => ({ match_id: id, start_time: t, duration: 3000, players: Array.from({ length: 10 }, () => ({ account_id: null })) });
+  assert.deepEqual(abandoned([hidden(1, 0), hidden(2, 600)]), []);
 });
