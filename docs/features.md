@@ -465,7 +465,7 @@ since its auction (`lib/minis.js` miniWeight; ~0.40 for Spring 2026, 0.20 for Sp
 past season's × 0.7 each year since it ended (`lib/seasons-past.js` seasonWeight; ~0.89 for S47 in Dec 2026). The
 breakdown shows the weighted count ("43 games in all leagues, counted as 28.2"). The league's tier
 list, stat ranks and comparisons stay this league only, a fresh start each season: **<league> only**
-shows the letter the tier list does. Tabs: Stats, Compare, Heroes, Combat, Laning, Items, Map, Games.
+shows the letter the tier list does. Tabs: Stats, Compare, Heroes, Combat, Laning, Items, Map, Games. Each tab is built the first time it is opened (`pages/player.js` `later`), and only then loads what it alone needs (overall ranks, all-time totals).
 Also: the average gold curve against the division's core and support averages, record
 by the team's pick number (1st … last pick) with a flag for a big last-pick gap. Games is the
 list; game analysis (one game against their usual) sits at the bottom of Stats, and a row's

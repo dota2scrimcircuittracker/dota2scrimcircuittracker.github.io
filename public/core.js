@@ -952,14 +952,19 @@ export function keepTabInView(bar) {
   requestAnimationFrame(() => { reveal(); edge(); });
   return reveal;
 }
-export function wirePlayerTabs() {
+// onOpen(id, panel): called for the tab the page opens on and for each one picked after, so a page can
+// fill a tab when it is first opened.
+export function wirePlayerTabs(onOpen = null) {
   const bar = app.querySelector(".pp-tabs");
   if (!bar) return;
   if (subtabsMoved()) sideBar([{ label: "Sections", el: bar }], () => bar.querySelector('[aria-selected="true"]')?.textContent.trim());
   const btns = [...bar.querySelectorAll("[role=tab]")];
   const withTab = (id) => { const u = new URL(location.href); u.searchParams.set("tab", id); return u.pathname + u.search + u.hash; };
   // The tab this history entry shows, so Back to it (or a reload) opens it again.
-  history.replaceState({ ...history.state, tab: btns.find((x) => x.getAttribute("aria-selected") === "true")?.dataset.tab }, "");
+  const first = btns.find((x) => x.getAttribute("aria-selected") === "true");
+  history.replaceState({ ...history.state, tab: first?.dataset.tab }, "");
+  const opened = (b) => b && onOpen?.(b.dataset.tab, document.getElementById(b.getAttribute("aria-controls")));
+  opened(first);
   const reveal = keepTabInView(bar);
   const pick = (b, focus = false, push = true) => {
     for (const x of btns) {
@@ -968,6 +973,7 @@ export function wirePlayerTabs() {
       x.tabIndex = on ? 0 : -1;
       document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
     }
+    opened(b);
     reveal(b);
     if (focus) b.focus();
     try { localStorage.setItem(bar.dataset.store, b.dataset.tab); } catch {}
