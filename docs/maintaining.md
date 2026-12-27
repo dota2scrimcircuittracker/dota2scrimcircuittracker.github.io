@@ -17,7 +17,7 @@ npm run rules:test      # evaluate the Firestore rules against sample requests (
 The deploy build (preview pages, sitemap, trimmed data files, `404.html`) locally:
 
 ```
-cp -r public _site && node scripts/deploy/version-scripts.js _site && node scripts/deploy/share-pages.js _site && node scripts/deploy/lite-data.js _site && node scripts/deploy/card-data.js _site && cp _site/index.html _site/404.html
+cp -r public _site && node scripts/deploy/version-scripts.js _site && node scripts/deploy/share-pages.js _site && node scripts/deploy/lite-data.js _site && node scripts/deploy/profile-games.js _site && node scripts/deploy/card-data.js _site && cp _site/index.html _site/404.html
 node server.js _site    # serves it like GitHub Pages (PORT=3001 to run beside npm start)
 ```
 
@@ -106,6 +106,12 @@ to `_site/` and adds:
   pubs, about a third of the download, for the "overall" ranks and search on other divisions'
   pages. `test/lite.test.js` checks the ranks and search come out the same from both; if a stat
   starts reading a dropped field, it fails. Without them (`npm start`), the full files load.
+- **Profile files**, `data/profile/` (`scripts/deploy/profile-games.js`, `public/lib/profile-games.js`):
+  one gzipped file per team per league with every detail of that team's games, and `index.json`, which
+  lists the files each player is in. A profile's All leagues view loads only those, not whole
+  divisions. The same step rewrites the division files without line breaks, which makes room for
+  them. Without them (`npm start`), the full files load. `test/profile-games.test.js` checks both
+  give the same games.
 - **`404.html`**, a copy of the app: GitHub Pages serves it for any other address, and the app
   opens that route.
 
@@ -351,7 +357,7 @@ PlayOn left tied is scored from its night's games (Heroic's 2–2, really 1–2)
 totals, draft history or parse requests (the replays have expired). A new past season: add its divisions' PlayOn ids, Dota
 league id and last night to the table (oldest season first) and its months to `SPANS`, sync each, set each `hero`
 (most-picked with hero art, no two in a season the same), add its collections to `knownColl()` in the Firestore rules, then run
-`gen-trophies.js`, `gen-player-names.js` and `gen-past-players.js` (who played in which past season, so a profile loads only those files).
+`gen-trophies.js`, `gen-player-names.js` and `gen-past-players.js` (who played in which past season, so a profile loads only those files under `npm start`; the deploy has smaller ones).
 S44's, S43's and S41's opening nights (May 22 and Jan 30, 2025; May 23, 2024) are mostly missing: OpenDota's lists for those leagues don't have the games.
 The Winter Mini's scouting files use only the newest past season.
 

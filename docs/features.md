@@ -454,7 +454,7 @@ For players on the team's roster with at least one recorded game for it; stand-i
 its final standings. Covers every season and mini the site has (Season 40 on, minis since 2024); a league's
 show once its grand final is played. Hidden for players with none.
 
-**All leagues** (AD2L profiles, the default; only the past seasons the player has a game in are loaded, `data/past-players.json`): a player who also played in another S48 division
+**All leagues** (AD2L profiles, the default; only the games of the teams the player played for are loaded, `data/profile/`): a player who also played in another S48 division
 (stand-in games), a mini or a past season gets those games on their profile too (`parts/combined.js`,
 matched by account). A dropdown on the right of the header picks **All leagues** or **<league> only**
 (`?leagues=this`) and lists each league with its game count and tier weight. **Profiles** beside it links their Stratz, OpenDota, Dotabuff and PlayOn pages. Record, cards, best
