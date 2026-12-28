@@ -38,6 +38,9 @@ export async function overallHeroes(src) {
   if (src.past) return () => [];
   try {
     const leagues = await allLeagues(src);
+    // Rating every hero takes about 0.1s a league (kept in heroRankCache): a pause before each, so
+    // the page answers clicks and scrolling in between instead of freezing for all of them.
+    for (const { matches } of leagues) { await new Promise((r) => setTimeout(r)); heroRanks(matches, null, floorOf(src)); }
     return (hero) => leagues.flatMap(({ key, matches }) => (heroRanks(matches, null, floorOf(src)).get(hero) ?? []).map((p) => ({ ...p, league: key })))
       .sort((a, b) => b.rating_exact - a.rating_exact);
   } catch (e) { console.warn("overall ranks unavailable", e); return null; }

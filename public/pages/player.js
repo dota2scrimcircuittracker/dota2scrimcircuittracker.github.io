@@ -3,9 +3,12 @@ import { playerHistory, hasDetails, draftSlotRecord, compareLines } from "../lib
 import { tierList, gameRatings, rankLabel, playerTier } from "../lib/tiers.js";
 import { otherLeagueGames } from "../parts/combined.js";
 import { byPlayer } from "../lib/timeline.js";
+import { hasCombat } from "../lib/combat.js";
+import { hasItems } from "../lib/items.js";
+import { playerLane } from "../lib/lanes.js";
 import { wireCharts } from "../lib/charts.js";
 import { collectWards, wireWardMaps } from "../lib/wardmap.js";
-import { playerDeathsHtml, wireDeathMaps } from "../lib/deathmap.js";
+import { hasDeaths, playerDeathsHtml, wireDeathMaps } from "../lib/deathmap.js";
 import { towerSummaryHtml, wireTowerMaps } from "../lib/towermap.js";
 import { info } from "../lib/glossary.js";
 import { app, pageHead, floorOf, teamLink, profileLinks, esc, pct, fmt, dec, portrait, playerTabs, mapCard, wardView, crumbs, wirePlayerTabs, wireMapCards, sortableTable, when, heroLink, heroHref, playerHref, SOURCES, here, navigate } from "../core.js";
@@ -33,18 +36,22 @@ import { plusSlot, startPlusLevels } from "../lib/hero-levels.js";
 // Player page tier breakdown: a modal over the page. The page can't scroll while it's open
 // (the dialog's own body scrolls); Escape, the ×, a click on the backdrop or leaving the page
 // closes it.
-function wireTierModal() {
+// `body`: its breakdown, built the first time it opens (about 140 KB for a player with many games).
+function wireTierModal(body) {
   const dlg = document.getElementById("tier-modal"), open = document.getElementById("tier-open");
   if (!dlg || !open) return;
   // The lock follows the dialog's `open` attribute, however it closes (the close event can
   // wait for a repaint, so it isn't relied on).
   const lock = () => document.documentElement.classList.toggle("modal-open", dlg.open);
   new MutationObserver(lock).observe(dlg, { attributes: true, attributeFilter: ["open"] });
-  open.onclick = () => { dlg.showModal(); dlg.querySelector(".tm-body").scrollTop = 0; };
-  document.querySelectorAll("[data-open-tier]").forEach((b) => (b.onclick = open.onclick));
+  let filled = false;
+  open.onclick = () => {
+    const box = dlg.querySelector(".tm-body");
+    if (!filled) { filled = true; box.innerHTML = body(); }
+    dlg.showModal(); box.scrollTop = 0;
+  };
   dlg.querySelector(".tm-close").onclick = () => dlg.close();
-  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
-  dlg.querySelectorAll("a[href^='#']").forEach((a) => a.addEventListener("click", () => dlg.close()));
+  dlg.addEventListener("click", (e) => { if (e.target === dlg || e.target.closest("a[href^='#']")) dlg.close(); });
 }
 window.addEventListener("hashchange", () => document.documentElement.classList.remove("modal-open"));
 
@@ -58,6 +65,8 @@ function wireMenus(app) {
   document.addEventListener("click", outside);
   row.addEventListener("keydown", (e) => { const d = e.key === "Escape" && row.querySelector("details[open]"); if (d) { d.open = false; d.querySelector("summary").focus(); } });
 }
+
+const idle = () => new Promise((r) => (window.requestIdleCallback ? requestIdleCallback(r, { timeout: 1000 }) : setTimeout(r, 30)));
 
 export async function renderPlayer(src, key) {
   app.innerHTML = loading(src.kicker, "Player");
@@ -87,8 +96,10 @@ export async function renderPlayer(src, key) {
   const detailed = matches.filter(hasDetails), model = await tierRef(src);
   const laneCuts_ = await laneCutsOf(src);
   const tl = tierList(detailed, { model, minGames: floorOf(src) });
-  const rows = statRows(detailed), ratings = heroRanks(detailed, model);
-  const gameRated = h.games.map((g) => gameRatings(g.m, detailed, { model }));
+  // Each game's ratings, for the Stats and Heroes tabs. Worked out a game at a time while the page is
+  // idle (rateWhenIdle, below), so those tabs open at once; opened sooner, they do the rest.
+  const rated = [], rateGame = (i) => (rated[i] ??= gameRatings(h.games[i].m, detailed, { model }));
+  const gameRated = () => h.games.map((_, i) => rateGame(i));
   const leagueTier = tl.tiers.flatMap(({ tier, players }) => players.map((p) => ({ ...p, tier }))).find((p) => p.key === key);
   // All leagues: one rating over every game, rated against this league's field; mini games count
   // for less (their `weight`), so the tier list's letter (this league only) can differ.
@@ -136,32 +147,97 @@ export async function renderPlayer(src, key) {
   const radar = mainStats.length >= 3 ? `<button type="button" class="card radar-card t-${tierOf.tier}" data-open-tier title="Open the tier breakdown">
       <div class="k">Tier profile · 0–100 <span class="rc-go" aria-hidden="true">↗</span></div>
       ${radarSvg([{ name: s.name, cls: "rc-shape", scores: roleScores(tierOf) }], mainStats.map((x) => x.metric), `${s.name}'s tier stats, 0 to 100`)}</button>` : "";
-  const tabs = playerTabs(pageTabs(PLAYER_TABS, src, [
-      ["stats", `<div class="cards player-cards reveal${radar ? " has-radar" : ""}" style="--cols:${Math.ceil((cards.length + 3) / 2)}">${radar}${cards.map(([k, v, t, tip], i) => `<div class="card" style="--i:${i}"><div class="k">${k}${info(tip)}</div><div class="v">${v}</div><div class="s">${t}</div></div>`).join("")}
+  const gamesTable = () => sortableTable(document.getElementById("t"), [
+    ["date", "Date", (v, r) => `${when(new Date(v))} <button type="button" class="ga-go" data-analyze="${r.gi}" title="Analyze this game">Analyze</button>`, "l"],
+    ["hero", "Hero", (v, r) => `<span class="hero-cell">${portrait(v)}${plusSlot(r.acct, v, r.at)}${heroLink(src, v)}</span>`, "l"],
+    ["won", "Result", (v) => `<span class="res ${v ? "w" : "l"}">${v ? "Win" : "Loss"}</span>`],
+    ["tags", "Tags", (v, r) => tagsHtml(r.tag_list), "l"],
+    ["vs", "Opponent", (v, r) => teamLink(r.lg ? SOURCES[r.lg] : src, v, r.vs_id), "l"],
+    ...(combined ? [["league", "League", (v, r) => (r.lg ? `<a href="${SOURCES[r.lg].root}/">${esc(v)}</a>` : esc(v)), "l"]] : []),
+    ["kills", "K"], ["deaths", "D"], ["assists", "A"],
+    ["net_worth", "Net worth", fmt, "", "gold"], ["gpm", "GPM"], ["xpm", "XPM"],
+    ["hero_damage", "Hero dmg", fmt, "", "ember"], ["kill_participation", "KP", pct],
+    ...(s.combat_games ? [["fb", "First blood", fbCell, "", null, "first_blood"]] : []),
+    ...(s.map_games ? [["obs", "Obs"], ["sen", "Sentries"], ["dewards", "Dewards"], ["stacks", "Stacks"]] : []),
+    ["link", "", (v) => `<a href="${v}" title="Open game">→</a>`],
+  ], h.games.map((g, gi) => ({
+    ...tagCells(gameTags(g.m, tagContext(mine), g.p.team)),
+    lg: g.m.league ?? null, league: g.m.league ? SOURCES[g.m.league].division ?? "Scrims" : src.division,
+    gi, obs: g.p.obs_placed ?? null, sen: g.p.sen_placed ?? null, stacks: g.p.camps_stacked ?? null, fb: fbRole(g.m, g.p),
+    dewards: g.p.obs_killed == null ? null : g.p.obs_killed + g.p.sen_killed,
+    date: g.m.createdAt ? +g.m.createdAt : 0, hero: g.p.hero, acct: g.p.account_id, at: g.m.start_time, won: g.won ? 1 : 0, vs: vsOf(g).name, vs_id: vsOf(g).id ?? null,
+    kills: g.p.kills, deaths: g.p.deaths, assists: g.p.assists, net_worth: g.p.net_worth, gpm: g.p.gpm, xpm: g.p.xpm,
+    hero_damage: g.p.hero_damage, kill_participation: g.p.kill_participation ?? null, link: gsrc.link(g.m),
+  })), "date", { toolbar: true });
+  // Tabs built the first time they open: a player with many seasons has 3 MB of them, and building
+  // them all at once froze the page. `has`: whether there's anything to show (a tab without is left
+  // out). `wire` runs once its content is in.
+  const isMe = byPlayer(key), games = h.games;
+  const later = {
+    stats: { has: true, html: () => `<div class="cards player-cards reveal${radar ? " has-radar" : ""}" style="--cols:${Math.ceil((cards.length + 3) / 2)}">${radar}${cards.map(([k, v, t, tip], i) => `<div class="card" style="--i:${i}"><div class="k">${k}${info(tip)}</div><div class="v">${v}</div><div class="s">${t}</div></div>`).join("")}
           ${bestCard("Most damage", h.best.damage, fmt(h.best.damage.p.hero_damage), cards.length)}
           ${bestCard("Best KDA", h.best.kda, `${h.best.kda.p.kills}/${h.best.kda.p.deaths}/${h.best.kda.p.assists}`, cards.length + 1)}
           ${bestCard("Top GPM", h.best.gpm, fmt(h.best.gpm.p.gpm), cards.length + 2)}
         </div>
-        <div id="stat-ranks-box" data-key="${esc(key)}">${statRanksHtml(src, key, rows, null)}</div>
+        <div id="stat-ranks-box" data-key="${esc(key)}">${statRanksHtml(src, key, statRows(detailed), null)}</div>
         <h2 id="game-analysis">Game analysis${info("game_analysis")}</h2>
-        <div id="game-box" data-key="${esc(key)}">${gameAnalysisHtml(gsrc, "player", h.games, 0, gameRated)}</div>`],
-      ["compare", compareHtml(key)],
-      ["heroes", `<div id="hero-ranks-box" data-key="${esc(key)}">${heroRanksHtml(src, key, h, ratings, null)}</div>
+        <div id="game-box" data-key="${esc(key)}">${gameAnalysisHtml(gsrc, "player", games, 0, gameRated())}</div>`,
+      wire: (el) => {
+        wireCharts(el); wireWardMaps(el);
+        el.querySelectorAll("[data-open-tier]").forEach((b) => (b.onclick = () => document.getElementById("tier-open")?.click()));
+        wireGameAnalysis(gsrc, "player", games, gameRated(), mine);
+        // Overall places fill in once every league has loaded.
+        if (src.ad2l) overallStats(src).then((os) => { const box = el.querySelector("#stat-ranks-box"); if (box) box.innerHTML = statRanksHtml(src, key, statRows(detailed), os ?? []); });
+      } },
+    compare: { has: true, html: () => compareHtml(key), wire: () => {
+      // No games in this league (All leagues view): Compare lines up their games elsewhere.
+      const cmp = compareLines(detailed, mine.filter(hasDetails), key);
+      const cmpTiers = new Map([...tl.tiers.flatMap(({ tier, players }) => players.map((p) => ({ ...p, tier }))), ...tl.unranked].map((p) => [p.key, p]));
+      if (cmp.elsewhere && allTier) cmpTiers.set(key, allTier);
+      wireCompare(src, key, cmp.players, cmpTiers, { matches: detailed, own: cmp.elsewhere ? mine.filter(hasDetails) : null, cuts: laneCuts_ }, cmp.elsewhere);
+    } },
+    heroes: { has: true, html: () => `<div id="hero-ranks-box" data-key="${esc(key)}">${heroRanksHtml(src, key, h, heroRanks(detailed, model), null)}</div>
         ${src.ad2l ? `<div id="plus-box" data-key="${esc(key)}"></div>` : ""}
-        ${draftSlotHtml(draftSlotRecord(mine, byPlayer(key)), src, s.name, rateOf(h.games, gameRated))}
+        ${draftSlotHtml(draftSlotRecord(mine, isMe), src, s.name, rateOf(games, gameRated()))}
         ${src.ad2l ? `<details class="how pubs-fold"><summary>Pubs and other leagues</summary>
-          ${pubSection(src, key)}${pubPrepHtml(src, key, h.games)}<div id="alltime-box" data-key="${esc(key)}"></div></details>` : ""}`],
-      ["combat", combatTabHtml(src, mine, byPlayer(key), s.name)],
-      ["lanes", lanesPageHtml(src, mine, byPlayer(key), laneCuts_, { name: s.name })],
-      ["items", playerItemsHtml(src, mine, h.games)],
-      ["map", mapCard([
-        ["wards", "Wards", "ward_map", wardView(collectWards(mine, byPlayer(key)), s.name)],
-        ["deaths", "Deaths", "player_deaths", playerDeathsHtml(mine, byPlayer(key), { name: s.name })],
-        ["towers", "Towers", "player_towers", towerSummaryHtml(mine, byPlayer(key), { name: s.name })],
-      ])],
-      ["games", `<h2>Every game</h2><p class="table-note">Analyze opens a game in depth on the Stats tab.</p>
+          ${pubSection(src, key)}${pubPrepHtml(src, key, games)}<div id="alltime-box" data-key="${esc(key)}"></div></details>` : ""}`,
+      wire: (el) => {
+        wireCharts(el);
+        if (!src.ad2l) return;
+        overallHeroes(src).then((oh) => { const box = el.querySelector("#hero-ranks-box"); if (box) box.innerHTML = heroRanksHtml(src, key, h, heroRanks(detailed, model), oh ?? (() => [])); });
+        // Dota Plus hero levels arrive on their own (lib/hero-levels.js).
+        startPlusLevels().then((data) => { const box = el.querySelector("#plus-box"); if (box && data) box.innerHTML = plusHeroesHtml(src, data, key); });
+        // All-time totals load from the division's draft file (not part of the main data).
+        const league = roster?.team?.league ?? src.key;
+        Promise.all([import("../parts/cmdraft.js"), import("../lib/herogrid.js")]).then(async ([cm, hg]) => [hg, await cm.draftData(league)]).then(([hg, data]) => {
+          const box = el.querySelector("#alltime-box");
+          if (!box || !data?.totals || !data.heroes) return;
+          const list = hg.decodeTotals(data.totals[key], data.heroes);
+          if (list.pubs.length || list.lobby.length) box.innerHTML = allTimeSection(src, list, key);
+        }).catch(() => {});
+      } },
+    combat: { has: games.some((g) => hasDetails(g.m) && hasCombat(g.p)), html: () => combatTabHtml(src, mine, isMe, s.name), wire: wireCharts },
+    lanes: { has: !!laneCuts_ && games.some((g) => playerLane(g.m, g.p, laneCuts_)), html: () => lanesPageHtml(src, mine, isMe, laneCuts_, { name: s.name }), wire: wireCharts },
+    items: { has: games.some((g) => hasItems(g.p)), html: () => playerItemsHtml(src, mine, games), wire: wireItemHeroes },
+    map: { has: games.some((g) => g.p.obs_pos?.length || g.p.sen_pos?.length || hasDeaths(g.m) || g.m.buildings?.length), html: () => mapCard([
+        ["wards", "Wards", "ward_map", wardView(collectWards(mine, isMe), s.name)],
+        ["deaths", "Deaths", "player_deaths", playerDeathsHtml(mine, isMe, { name: s.name })],
+        ["towers", "Towers", "player_towers", towerSummaryHtml(mine, isMe, { name: s.name })],
+      ]), wire: (el) => { wireMapCards(el); wireWardMaps(el); wireDeathMaps(el); wireTowerMaps(el); } },
+    // Its box is there from the start: the Stats tab's game analysis listens on it for Analyze.
+    games: { shell: `<h2>Every game</h2><p class="table-note">Analyze opens a game in depth on the Stats tab.</p>
         <div id="t"></div>
-`],
+`, wire: () => { gamesTable(); openTab("stats"); } },
+  };
+  const openTab = (id, el = document.getElementById(`pp-panel-${id}`)) => {
+    const t = later[id];
+    if (!t || !el) return;
+    delete later[id];
+    if (t.html) el.innerHTML = t.html();
+    t.wire?.(el);
+  };
+  const tabs = playerTabs(pageTabs(PLAYER_TABS, src, [
+      ...Object.entries(later).map(([id, t]) => [id, t.shell ?? (t.has ? "<!-- built when opened -->" : "")]),
       // Their Feed posts, loaded when the tab opens (parts/collection.js mountProfileFeed).
       ["feed", /^\d+$/.test(key) ? `<div class="profile-feed-box"></div>` : ""],
       // Achievements and their reward packs, loaded when the tab opens (parts/achievements.js).
@@ -221,9 +297,9 @@ export async function renderPlayer(src, key) {
           <small>${tierOf.role === "core" ? "Core" : "Support"} · ${combined ? `${tierOf.raw_games} games in all leagues, counted as ${tierOf.games.toFixed(1)}` : `${tierOf.games} games · ${tierOf.wins}–${tierOf.games - tierOf.wins}`} · <a href="${src.root}/players">full method on the Players page</a></small></div>
         <button type="button" class="tm-close" aria-label="Close">×</button>
       </div>
-      <div class="tm-body">${tierBreakdown(gsrc, tierOf)}</div>
+      <div class="tm-body"></div>
     </dialog>` : ""}`;
-  wirePlayerTabs();
+  wirePlayerTabs(openTab);
   wireMenus(app);
   app.querySelectorAll("[data-scope-href]").forEach((b) => (b.onclick = () => navigate(b.dataset.scopeHref)));
   const inGameName=h.games[0]?.p.inGameName??roster?.inGameName??s.name;
@@ -237,64 +313,8 @@ export async function renderPlayer(src, key) {
   if(src.ad2l&&/^\d+$/.test(key)) { const t=app.querySelector("#pp-tab-wrapped"); if(t&&t.getAttribute("aria-selected")!=="true") t.hidden=true; import("./wrapped.js").then(m=>m.mountPlayerWrapped(app,key)).catch(()=>{}); }
   // ?stream=card: only this player's card, for OBS; otherwise Fav and Brown get the link to it.
   if(/^\d+$/.test(key)) import("../parts/stream-card.js").then(m=>m.isStreamCard()?m.startStreamCard():m.mountStreamLink(app,inGameName)).catch(()=>{});
-  wireItemHeroes();
-  wireCharts(app);
-  wireTierModal();
-  wireMapCards(app);
-  wireWardMaps(app);
-  wireDeathMaps(app);
-  wireTowerMaps(app);
-  // No games in this league (All leagues view): Compare lines up their games elsewhere.
-  const cmp = compareLines(detailed, mine.filter(hasDetails), key);
-  const cmpTiers = new Map([...tl.tiers.flatMap(({ tier, players }) => players.map((p) => ({ ...p, tier }))), ...tl.unranked].map((p) => [p.key, p]));
-  if (cmp.elsewhere && allTier) cmpTiers.set(key, allTier);
-  wireCompare(src, key, cmp.players, cmpTiers, { matches: detailed, own: cmp.elsewhere ? mine.filter(hasDetails) : null, cuts: laneCuts_ }, cmp.elsewhere);
-  // Overall places fill in once every league has loaded (still this player's page?).
-  if (src.ad2l) Promise.all([overallStats(src), overallHeroes(src)]).then(([os, oh]) => {
-    const box = (id) => { const el = document.getElementById(id); return el?.dataset.key === key ? el : null; };
-    const sb = box("stat-ranks-box"), hb = box("hero-ranks-box");
-    if (sb) sb.innerHTML = statRanksHtml(src, key, rows, os ?? []);
-    if (hb) hb.innerHTML = heroRanksHtml(src, key, h, ratings, oh ?? (() => []));
-  });
-
-  // Dota Plus hero levels arrive on their own (lib/hero-levels.js).
-  if (src.ad2l) startPlusLevels().then((data) => {
-    const el = document.getElementById("plus-box");
-    if (el?.dataset.key === key && data) el.innerHTML = plusHeroesHtml(src, data, key);
-  });
-
-  // All-time totals load from the division's draft file (not part of the main data).
-  if (src.ad2l) {
-    const league = roster?.team?.league ?? src.key;
-    Promise.all([import("../parts/cmdraft.js"), import("../lib/herogrid.js")]).then(async ([cm, hg]) => [hg, await cm.draftData(league)]).then(([hg, data]) => {
-      const el = document.getElementById("alltime-box");
-      if (el?.dataset.key !== key || !data?.totals || !data.heroes) return;
-      const list = hg.decodeTotals(data.totals[key], data.heroes);
-      if (list.pubs.length || list.lobby.length) el.innerHTML = allTimeSection(src, list, key);
-    }).catch(() => {});
-  }
-
-  sortableTable(document.getElementById("t"), [
-    ["date", "Date", (v, r) => `${when(new Date(v))} <button type="button" class="ga-go" data-analyze="${r.gi}" title="Analyze this game">Analyze</button>`, "l"],
-    ["hero", "Hero", (v, r) => `<span class="hero-cell">${portrait(v)}${plusSlot(r.acct, v, r.at)}${heroLink(src, v)}</span>`, "l"],
-    ["won", "Result", (v) => `<span class="res ${v ? "w" : "l"}">${v ? "Win" : "Loss"}</span>`],
-    ["tags", "Tags", (v, r) => tagsHtml(r.tag_list), "l"],
-    ["vs", "Opponent", (v, r) => teamLink(r.lg ? SOURCES[r.lg] : src, v, r.vs_id), "l"],
-    ...(combined ? [["league", "League", (v, r) => (r.lg ? `<a href="${SOURCES[r.lg].root}/">${esc(v)}</a>` : esc(v)), "l"]] : []),
-    ["kills", "K"], ["deaths", "D"], ["assists", "A"],
-    ["net_worth", "Net worth", fmt, "", "gold"], ["gpm", "GPM"], ["xpm", "XPM"],
-    ["hero_damage", "Hero dmg", fmt, "", "ember"], ["kill_participation", "KP", pct],
-    ...(s.combat_games ? [["fb", "First blood", fbCell, "", null, "first_blood"]] : []),
-    ...(s.map_games ? [["obs", "Obs"], ["sen", "Sentries"], ["dewards", "Dewards"], ["stacks", "Stacks"]] : []),
-    ["link", "", (v) => `<a href="${v}" title="Open game">→</a>`],
-  ], h.games.map((g, gi) => ({
-    ...tagCells(gameTags(g.m, tagContext(mine), g.p.team)),
-    lg: g.m.league ?? null, league: g.m.league ? SOURCES[g.m.league].division ?? "Scrims" : src.division,
-    gi, obs: g.p.obs_placed ?? null, sen: g.p.sen_placed ?? null, stacks: g.p.camps_stacked ?? null, fb: fbRole(g.m, g.p),
-    dewards: g.p.obs_killed == null ? null : g.p.obs_killed + g.p.sen_killed,
-    date: g.m.createdAt ? +g.m.createdAt : 0, hero: g.p.hero, acct: g.p.account_id, at: g.m.start_time, won: g.won ? 1 : 0, vs: vsOf(g).name, vs_id: vsOf(g).id ?? null,
-    kills: g.p.kills, deaths: g.p.deaths, assists: g.p.assists, net_worth: g.p.net_worth, gpm: g.p.gpm, xpm: g.p.xpm,
-    hero_damage: g.p.hero_damage, kill_participation: g.p.kill_participation ?? null, link: gsrc.link(g.m),
-  })), "date", { toolbar: true });
-  wireGameAnalysis(gsrc, "player", h.games, gameRated, mine);
+  wireTierModal(() => tierBreakdown(gsrc, tierOf));
+  const head = app.querySelector(".pp-head");
+  const rateWhenIdle = async () => { for (let i = 0; i < h.games.length; i++) { await idle(); if (!head.isConnected) return; rateGame(i); } };
+  rateWhenIdle();
 }

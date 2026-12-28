@@ -15,6 +15,7 @@ import { listMatches } from "./lib/store.js";
 import { info } from "./lib/glossary.js";
 import { ordinal, RANK_STATS, RANK_GROUPS } from "./lib/ranks.js";
 import { routeOf, sharePath } from "./lib/share.js";
+import { unzipJson } from "./lib/profile-games.js";
 import { withNicknames, loadNicknames, displayName, nicknameOf } from "./lib/nicknames.js";
 import { plateName } from "./lib/nameplates.js";
 import { DIVISIONS as DIVISION_LIST, fullName, SEASON, unpostedTime } from "./lib/divisions.js";
@@ -237,13 +238,18 @@ async function loadDivision(file) {
   const res = await fetch(file, { cache: "no-cache" });
   if (!res.ok) throw new Error("The AD2L data hasn't been published yet.");
   const [raw] = await Promise.all([res.json(), loadNicknames()]);
+  return prepared(raw);
+}
+// A division file (or a profile's part of one, parts/combined.js) as the pages read it: today's
+// names, no remakes, derived stats. After loadNicknames.
+async function prepared(raw) {
   if (raw.mini) {
     const names = await playerCommonNames();
     withCommonNames(raw, (id) => nicknameOf(id) ?? names[id]?.name ?? null);
   }
   const d = withNicknames(raw);
   // A mini's file has no stages: its first night is the group stage, the rest the playoffs.
-  if (d.mini && d.regular_end == null) ({ series: d.series, regularEnd: d.regular_end } = miniStages(d.series));
+  if (d.mini && d.series && d.regular_end == null) ({ series: d.series, regularEnd: d.regular_end } = miniStages(d.series));
   d.games = d.games.filter((g) => !isRemake(g)).map((g) => withDerived({ ...g, createdAt: new Date(g.start_time * 1000) }));
   return d;
 }
@@ -253,6 +259,16 @@ export const divCache = {}, divReady = {};
 export function divData(key) {
   return divReady[key] ??= loadDivision(divInfo(key).file).then((d) => (teamTags(d.teams), divCache[key] = d))
     .catch((e) => { delete divReady[key]; throw e; });
+}
+// One team's games in a division, from the deploy's profile files (scripts/deploy/profile-games.js).
+const teamReady = {};
+export const teamGames = (file) => (teamReady[file] ??= loadTeam(file).catch((e) => { delete teamReady[file]; throw e; }));
+async function loadTeam(file) {
+  if (MINI_FILES.has(`data/${file.split("-")[0]}.json`)) playerCommonNames();
+  const [raw] = await Promise.all([fetch(`data/profile/${file}.json.gz`, { cache: "no-cache" }).then(unzipJson), loadNicknames()]);
+  const d = await prepared(raw);
+  teamTags(d.teams);
+  return d.games;
 }
 // Another division's games for the overall ranks and search: the deploy's trimmed copy
 // (scripts/deploy/lite-data.js: no timelines, ward spots or items; the ranks come out the same, at
@@ -936,14 +952,19 @@ export function keepTabInView(bar) {
   requestAnimationFrame(() => { reveal(); edge(); });
   return reveal;
 }
-export function wirePlayerTabs() {
+// onOpen(id, panel): called for the tab the page opens on and for each one picked after, so a page can
+// fill a tab when it is first opened.
+export function wirePlayerTabs(onOpen = null) {
   const bar = app.querySelector(".pp-tabs");
   if (!bar) return;
   if (subtabsMoved()) sideBar([{ label: "Sections", el: bar }], () => bar.querySelector('[aria-selected="true"]')?.textContent.trim());
   const btns = [...bar.querySelectorAll("[role=tab]")];
   const withTab = (id) => { const u = new URL(location.href); u.searchParams.set("tab", id); return u.pathname + u.search + u.hash; };
   // The tab this history entry shows, so Back to it (or a reload) opens it again.
-  history.replaceState({ ...history.state, tab: btns.find((x) => x.getAttribute("aria-selected") === "true")?.dataset.tab }, "");
+  const first = btns.find((x) => x.getAttribute("aria-selected") === "true");
+  history.replaceState({ ...history.state, tab: first?.dataset.tab }, "");
+  const opened = (b) => b && onOpen?.(b.dataset.tab, document.getElementById(b.getAttribute("aria-controls")));
+  opened(first);
   const reveal = keepTabInView(bar);
   const pick = (b, focus = false, push = true) => {
     for (const x of btns) {
@@ -952,6 +973,7 @@ export function wirePlayerTabs() {
       x.tabIndex = on ? 0 : -1;
       document.getElementById(x.getAttribute("aria-controls")).hidden = !on;
     }
+    opened(b);
     reveal(b);
     if (focus) b.focus();
     try { localStorage.setItem(bar.dataset.store, b.dataset.tab); } catch {}

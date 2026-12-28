@@ -459,7 +459,7 @@ For players on the team's roster with at least one recorded game for it; stand-i
 its final standings. Covers every season and mini the site has (Season 30 on, minis since 2024); a league's
 show once its grand final is played. Hidden for players with none.
 
-**All leagues** (AD2L profiles, the default; only the past seasons the player has a game in are loaded, `data/past-players.json`): a player who also played in another S48 division
+**All leagues** (AD2L profiles, the default; only the games of the teams the player played for are loaded, `data/profile/`): a player who also played in another S48 division
 (stand-in games), a mini or a past season gets those games on their profile too (`parts/combined.js`,
 matched by account). A dropdown on the right of the header picks **All leagues** or **<league> only**
 (`?leagues=this`) and lists each league with its game count and tier weight. **Profiles** beside it links their Stratz, OpenDota, Dotabuff and PlayOn pages. Record, cards, best
@@ -470,7 +470,7 @@ since its auction (`lib/minis.js` miniWeight; ~0.40 for Spring 2026, 0.20 for Sp
 past season's × 0.7 each year since it ended (`lib/seasons-past.js` seasonWeight; ~0.89 for S47 in Dec 2026). The
 breakdown shows the weighted count ("43 games in all leagues, counted as 28.2"). The league's tier
 list, stat ranks and comparisons stay this league only, a fresh start each season: **<league> only**
-shows the letter the tier list does. Tabs: Stats, Compare, Heroes, Combat, Laning, Items, Map, Games.
+shows the letter the tier list does. Tabs: Stats, Compare, Heroes, Combat, Laning, Items, Map, Games. Each tab is built the first time it is opened (`pages/player.js` `later`), and only then loads what it alone needs (overall ranks, all-time totals).
 Also: the average gold curve against the division's core and support averages, record
 by the team's pick number (1st … last pick) with a flag for a big last-pick gap. Games is the
 list; game analysis (one game against their usual) sits at the bottom of Stats, and a row's
