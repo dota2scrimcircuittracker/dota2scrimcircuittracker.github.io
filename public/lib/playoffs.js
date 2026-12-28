@@ -397,6 +397,47 @@ export function bracket(seeds, ratings, choose, { fixed = false, blank = false, 
   return { matches: ms, pick, modelPick, fixed, pickSet, champion: ms.at(-1).winner };
 }
 
+// A finished bracket drawn from its own links (S35 and older; scripts/sync/past-brackets.js): each playoff series'
+// `to` is [the series its winner went to, the one its loser went to], null for out. Those seasons' brackets came in
+// several shapes, up to 16 teams, some with half of them starting in the lower bracket. Same matches as bracket(); weeks count back
+// from the grand final, so a match is as late as the one it feeds allows. Null when no series has links.
+export function linkedBracket(series, isByeId = () => false) {
+  const list = series.filter((x) => x.post && x.to), of = new Map(list.map((x) => [x.id, x]));
+  const gf = list.find((x) => x.to[0] == null);
+  if (!gf) return null;
+  const left = new Map();
+  const depth = (x) => left.get(x.id) ?? left.set(x.id, x === gf ? 0 : 1 + Math.max(...x.to.filter((id) => of.has(id)).map((id) => depth(of.get(id))))).get(x.id);
+  const weeks = Math.max(...list.map(depth)) + 1;
+  const side = (x) => (x === gf ? "final" : x.to[1] != null ? "upper" : "lower");
+  // Upper round 1 is one night, also where a loser's first lower match was a bye; the lower matches of that night share its week.
+  const uppers = list.filter((x) => side(x) === "upper"), night = Math.min(...uppers.map((x) => x.time));
+  const first = Math.min(...list.filter((x) => side(x) === "upper" || (side(x) === "lower" && Math.abs(x.time - night) < 86400)).map((x) => weeks - depth(x)));
+  const week = (x) => (side(x) === "upper" && !uppers.some((y) => y.to[0] === x.id) ? first : weeks - depth(x));
+  // The matches on the same side whose winners play in this one, the lines drawn into it.
+  const from = (x) => list.filter((y) => y.to[0] === x.id && (x === gf || side(y) === side(x))).sort((a, b) => a.id - b.id);
+  const lowerWeeks = [...new Set(list.filter((x) => side(x) === "lower").map(week))].sort((a, b) => a - b);
+  const upperWeeks = [...new Set(list.filter((x) => side(x) === "upper").map(week))].sort((a, b) => a - b);
+  const label = (x) => {
+    if (x === gf) return "Grand final";
+    const s = side(x), k = (s === "upper" ? upperWeeks : lowerWeeks).indexOf(week(x)), name = s === "upper" ? "Upper" : "Lower";
+    if (x.to[0] === gf.id) return `${name} final`;
+    if ((s === "lower" || k > 0) && of.get(x.to[0])?.to[0] === gf.id) return `${name} semifinal`;
+    return `${name} round ${k + 1}`;
+  };
+  const matches = [], count = { upper: 0, lower: 0 };
+  const add = (x) => {
+    const fs = from(x).map(add), s = side(x), a = isByeId(x.home) ? null : x.home, b = isByeId(x.away) ? null : x.away;
+    const base = { id: x === gf ? "gf" : `${s === "upper" ? "u" : "l"}${++count[s]}`, side: s, week: week(x), bestOf: seriesBestOf(x) ?? 3, label: label(x), from: fs.map((m) => m.id), a, b };
+    const done = isPlayed(x) && x.home_score !== x.away_score, home = x.home_score > x.away_score;
+    if (!done) matches.push({ ...base, winner: TBD, loser: TBD, open: true });
+    else if ((a == null) !== (b == null) && (home ? a : b) != null) matches.push({ ...base, winner: a ?? b, loser: null, bye: true });
+    else matches.push({ ...base, winner: home ? a : b, loser: home ? b : a, real: true, mine: false, series_id: x.id, score: [Math.max(x.home_score, x.away_score), Math.min(x.home_score, x.away_score)], result: [x.home_score, x.away_score] });
+    return matches.at(-1);
+  };
+  add(gf);
+  return { matches, linked: true, pick: null, modelPick: null, fixed: true, pickSet: true, champion: matches.at(-1).winner };
+}
+
 // ---------- the whole picture ----------
 
 // A finished season's bracket as PlayOn played it (its series carry `post`, lib/divisions.js
@@ -469,6 +510,8 @@ export function playoffPicture(teams, series, ratings, { split = false, call, ch
       const seeds = playedSeeds(table.rows.map((r) => r.id), series.filter((x) => ids.includes(x.home) || ids.includes(x.away))) ?? table.rows.slice(0, 8).map((r) => r.id);
       if (!past) for (const tb of table.tiebreakers) for (const m of tb.matches) actual.mark(m);
       if (split) return { division: div, lines, ...table, bracket: null };
+      const linked = past ? linkedBracket(series, (id) => isBye(teams.find((t) => t.id === id))) : null;
+      if (linked) return { division: div, lines, ...table, bracket: linked };
       return { division: div, lines, ...table, bracket: asPicked ? bracket(seeds, ratings, own, { blank }) : actual.markAll(bracket(seeds, ratings, actual.chooser(seeds, choose), { blank, pickSet: actual.seedPick(seeds) != null, posted: actual.posted })) };
     }),
   };

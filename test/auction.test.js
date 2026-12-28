@@ -128,6 +128,8 @@ test("commonNames: newest rostered season first, stand-in names only as a fallba
   const now = [{ teams: [{ players: [p(1, "New")] }], games: [{ players: [p(1, "New"), p(2, "Stand-in"), p(3, "Sub")] }] }, null];
   const before = [{ teams: [{ players: [p(1, "Old"), p(2, "Regular")] }], games: [] }];
   assert.deepEqual([...commonNames([now, before])].sort(), [["1", "New"], ["2", "Regular"], ["3", "Sub"]]);
+  // A name of only a private-use or zero-width character shows as nothing: skipped for an older one.
+  assert.deepEqual([...commonNames([[{ teams: [{ players: [p(1, "\ue06b"), p(2, "\u200b"), p(3, "ツ")] }], games: [] }], before])], [["3", "ツ"], ["1", "Old"], ["2", "Regular"]]);
 });
 
 test("placeLabels: side-by-side names don't overlap, and one with no room is left out", () => {

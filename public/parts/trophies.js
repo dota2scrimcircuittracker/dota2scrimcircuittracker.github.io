@@ -5,7 +5,7 @@
 import { esc, DIVISIONS, PAST } from "../core.js";
 import { SEASON } from "../lib/divisions.js";
 import { trophiesOf } from "../lib/trophies-of.js";
-import { pastSeason } from "../lib/seasons-past.js";
+import { PAST_BY_SEASON, pastSeason } from "../lib/seasons-past.js";
 
 let file = null;
 const trophyFile = () => (file ??= fetch("data/trophies.json", { cache: "no-cache" })
@@ -55,7 +55,7 @@ export function trophyCaseHtml(list) {
       <span>${esc(name)}</span><small title="${esc(t.team)}">${esc(t.team)}</small></span>`;
     return `<li class="tc-${t.place ?? (t.group ? "played" : "po")}${t.mini ? " tc-mini" : ""}">${href ? `<a href="${href}">${inner}</a>` : `<div>${inner}</div>`}</li>`;
   };
-  return `<section class="trophy-case" aria-label="Trophy case"><h2>Trophy case <small>${list.length} finish${list.length === 1 ? "" : "es"} · AD2L since Season 36, minis since 2024${list.some(guessed) ? " · * worked out from the games" : ""}</small></h2><ul>${list.map(item).join("")}</ul></section>`;
+  return `<section class="trophy-case" aria-label="Trophy case"><h2>Trophy case <small>${list.length} finish${list.length === 1 ? "" : "es"} · AD2L since ${PAST_BY_SEASON.at(-1).long}, minis since 2024${list.some(guessed) ? " · * worked out from the games" : ""}</small></h2><ul>${list.map(item).join("")}</ul></section>`;
 }
 
 export async function mountTrophyCase(host, account) {

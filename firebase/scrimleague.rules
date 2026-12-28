@@ -16,7 +16,7 @@
 
       // One regex, not a list: every list element counts against the expression budget
       // below, and the fifth collection pushed the worst-case upload over 1000.
-      function knownColl() { return coll.matches('matches|(ad2l|heroic|conqueror|warrior|challenger|voyager|explorer|(s3[6-9]|s4[0-7])(explorer|voyager|challenger|warrior|conqueror|champion|heroic|aegis)|spring24|winter25|summer25|spring26|winter26)_unticketed'); }
+      function knownColl() { return coll.matches('matches|(ad2l|heroic|conqueror|warrior|challenger|voyager|explorer|(s3[0-9]|s4[0-7])(explorer|voyager|challenger|warrior|conqueror|champion|heroic|aegis|crusader|archon|contender|intermediate|divine)|spring24|winter25|summer25|spring26|winter26)_unticketed'); }
 
       // Anyone may read: the league tables are the point. The limit bound applies to
       // `list` because Firestore evaluates it against the query's potential result set.
