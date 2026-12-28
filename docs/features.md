@@ -163,11 +163,14 @@ and change it: [maintaining.md](maintaining.md).
     pubs and officials, and recent pubs (`data/mini-pubs.json` from `scripts/minis/mini-pubs.js`, one
     OpenDota call per sign-up, last 60 days: games, win rate, positions guessed from lane and farm,
     top heroes, last 10 games). Position cells leave off positions a player rates 1 or 2.
-- **Past seasons** (`/s47explorer/` … `/s47aegis/`, back to `/s38voyager/` … `/s38heroic/`; a group per season, Heroic and Aegis
+- **Past seasons** (`/s47explorer/` … `/s47aegis/`, back to `/s36explorer/` … `/s36champion/`; a group per season, Heroic and Aegis
   apart in S47 and S46) — each season's divisions, read-only like the minis. Teams and group-stage results are PlayOn's;
   each roster is who played for the team that season (learned from its games, most games first).
   A finished league: Content opens on the grand final's week, and the Bracket (Teams and Content)
-  is the playoffs as played, each week dated by its own night, champion filled in. No Wrapped notice. The list lives in
+  is the playoffs as played, each week dated by its own night, champion filled in. PlayOn has no brackets for S37, S36 and S40 Explorer/Voyager. S37 Voyager's is made from the games and
+  its champions' own season review. Nine more (`fromGames` in the table) are made from the games alone, and labelled "worked out from the
+  games" on the Bracket, on Content and in the trophy case (a * by the league). S37 Explorer, S37 Warrior and S40 Explorer/Voyager miss a
+  series: their Bracket lists the playoff series found, with no rounds, champion or trophies. No Wrapped notice. The list lives in
   `public/lib/seasons-past.js`.
 - **League switching** keeps the tab you're on: Players in Champion → Warrior opens Warrior's
   Players. A team, game or player page opens that tab's list.
@@ -451,7 +454,7 @@ newest first: a gold, silver or bronze cup for a top-three finish in an AD2L div
 mini, and a numbered medal for any other playoff place. A season that ended in the group stage gets a star medal,
 with its group-stage place beside it.
 For players on the team's roster with at least one recorded game for it; stand-ins don't get one. A mini's two beaten semifinalists share 3rd (3rd–4th). A division finish opens that season's bracket, a mini's
-its final standings. Covers every season and mini the site has (Season 40 on, minis since 2024); a league's
+its final standings. Covers every season and mini the site has (Season 36 on, minis since 2024); a league's
 show once its grand final is played. Hidden for players with none.
 
 **All leagues** (AD2L profiles, the default; only the past seasons the player has a game in are loaded, `data/past-players.json`): a player who also played in another S48 division

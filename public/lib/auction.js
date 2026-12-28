@@ -87,7 +87,7 @@ export function commonNames(seasons) {
     const seen = new Map(), onRoster = new Set();
     const add = (p, n) => {
       const id = keyOf(p), name = p.name?.trim();
-      if (!id || !name || /^(account ?d+|anonymous)$/i.test(name)) return;
+      if (!id || !name || /^(account ?\d+|anonymous)$/i.test(name)) return;
       const c = seen.get(id) ?? seen.set(id, new Map()).get(id);
       c.set(name, (c.get(name) ?? 0) + n);
     };

@@ -9,6 +9,7 @@ import { withDraft, draftData, draftDataFor, draftAt } from "../parts/cmdraft.js
 import { strengthOfSchedule, gameWins } from "../lib/schedule.js";
 import { info } from "../lib/glossary.js";
 import { weekStart, DIVISIONS, teamLink, pct, esc, app, pageHead, playerTabs, sortableTable, SOURCES, wirePlayerTabs } from "../core.js";
+import { pastSeason } from "../lib/seasons-past.js";
 import { groupStage, isPostseason, withAnnounced, announcedRole, postseasonRows, regularEndOf, bracketLost } from "../lib/divisions.js";
 import { postseason } from "../lib/playoffs.js";
 import { pageTabs, STANDINGS_TABS } from "../lib/pagetabs.js";
@@ -326,7 +327,7 @@ export async function renderStandings(src) {
   const bracketHtml = src.key === NEXT_MINI.key ? playoffBracketHtml(src, mstage) : src.all || src.mini ? "" : bracketLost(d.series)
     ? `<p class="table-note keep">PlayOn no longer has this bracket. These are the playoff matches found from their games, so the rounds and the champion aren't marked.</p>${matchesHtml(src, d, ratings, isPostseason)}`
     : regularEndOf(d) != null
-    ? `<section class="wkb-box"><p class="table-note">${src.past ? "The playoffs as they were played." : `Results so far, no picks. <span class="po-maybe-note">A dashed box marks a match whose teams could still change.</span> Pick your own on <a href="${src.root}/predict?tab=bracket">Predict</a>.`}</p><div id="st-bracket"></div></section>`
+    ? `<section class="wkb-box"><p class="table-note${pastSeason(src.key)?.fromGames ? " keep" : ""}">${src.past ? (pastSeason(src.key)?.fromGames ? "Worked out from the games: PlayOn no longer has this bracket, so the rounds and the champion come from who played whom, and who won." : "The playoffs as they were played.") : `Results so far, no picks. <span class="po-maybe-note">A dashed box marks a match whose teams could still change.</span> Pick your own on <a href="${src.root}/predict?tab=bracket">Predict</a>.`}</p><div id="st-bracket"></div></section>`
     : `<div class="panel empty">The bracket shows once the group stage ends.</div>`;
 
   const updated = new Date(d.updated).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
