@@ -12,7 +12,7 @@ import { typedAccount } from "../lib/steam-id.js";
 import { teamProblem, MAX_PLAYERS, MAX_OWNED, TEAM_NAME_MAX } from "../lib/private-teams.js";
 import { rankLabel } from "../lib/tiers.js";
 import { steamRank } from "../lib/scout.js";
-import { lowestLeague, overCap, CALCULATOR_URL, LINEUP, IMMORTAL } from "../lib/ad2l-calculator.js";
+import { lowestLeague, overCap, LEAGUES, CALCULATOR_URL, LINEUP, IMMORTAL } from "../lib/ad2l-calculator.js";
 import { rosterTeams, myRequests, myOffers, TEAM_KEY } from "../lib/scheduler.js";
 import { steamAccount, steamLoginUrl, listPrivateTeams, createPrivateTeam, updatePrivateTeam, deletePrivateTeam, listScrimRequests, listScrimOffers, cancelScrimRequest, withdrawScrimOffer } from "../lib/store.js";
 
@@ -105,17 +105,19 @@ export async function renderTeamBuilder(src, id = "") {
 
   // ---------- the answer ----------
   const short = (k) => esc(DIVISIONS[k].short);
+  const league = (k) => LEAGUES.find((l) => l.key === k);
+  const leagueName = (k) => (league(k).name ? esc(league(k).name) : short(league(k).div));
   const drawLeague = () => {
     const ps = starters().map((p) => ({ ...p, rank: rankOf(p.account_id), mmr: mmrOf(p.account_id) }));
-    const low = lowestLeague(ps, ALL_DIVS), blank = ps.filter((p) => !p.rank), noMmr = ps.filter((p) => p.rank === IMMORTAL && !p.mmr);
-    const d = low.key && division(low.key), f = low.fits[low.key], left = LINEUP - low.counted;
+    const low = lowestLeague(ps, LEAGUES.map((l) => l.key)), blank = ps.filter((p) => !p.rank), noMmr = ps.filter((p) => p.rank === IMMORTAL && !p.mmr);
+    const lowDiv = low.key && league(low.key).div, d = lowDiv && division(lowDiv), f = low.fits[low.key], left = LINEUP - low.counted;
     const score = f?.average != null ? `Average MMR ${f.average.toLocaleString("en-US")}.` : f?.total != null ? `Calculator total ${signed(f.total)}.` : "";
     const others = left === 1 ? "The last player" : `The other ${left}`;
     const room = f?.total != null ? `${others} can add up to ${signed(-f.total)} at most.` : "";
     const [big, say] = !low.counted ? ["—", ps.length ? "" : "Add players, or load a whole AD2L team."]
       : !low.key ? ["None", "These players are over every league's limit."]
-      : low.needsMmr ? [`${short(low.key)}?`, `Depends on MMR. Add it for ${esc(names(noMmr))}.`]
-      : [short(low.key), low.final ? score : `${score} ${room}`];
+      : low.needsMmr ? [`${leagueName(low.key)}?`, `Depends on MMR. Add it for ${esc(names(noMmr))}.`]
+      : [leagueName(low.key), low.final ? score : `${score} ${room}`];
     const v = $(".tb-verdict");
     v.style.cssText = d ? `--vc: ${d.color}; --vl: ${d.light}` : "";
     v.innerHTML = `<h2>${low.counted && !low.final ? `Lowest league still open <span>${low.counted} of ${LINEUP} players</span>` : "Lowest league you qualify for"}</h2>
@@ -128,16 +130,16 @@ export async function renderTeamBuilder(src, id = "") {
         : x.state === "cap" ? ["high", "Too high", `${over[0].name}${over.length > 1 ? ` +${over.length - 1}` : ""} over cap`]
         : x.state === "mmr" ? ["", "Needs MMR", ""]
         : [x.state, x.state !== "fits" ? "Too high" : low.final ? "Fits" : "Open", x.average != null ? `${x.average.toLocaleString("en-US")} average` : signed(x.total)];
-      return `<li class="${cls}${k === low.key ? " on" : ""}"><b>${short(k)}</b><small>${esc(note)}</small><span>${word}</span></li>`;
+      return `<li class="${cls}${k === low.key ? " on" : ""}"><b>${leagueName(k)}</b><small>${esc(note)}</small><span>${word}</span></li>`;
     };
-    $(".tb-ladder").innerHTML = `<h2 id="tb-lh">Every league</h2>${low.counted ? `<ul>${ALL_DIVS.map(line).join("")}</ul>` : ""}
+    $(".tb-ladder").innerHTML = `<h2 id="tb-lh">Every league</h2>${low.counted ? `<ul>${LEAGUES.map((l) => line(l.key)).join("")}</ul>` : ""}
       <p>Same math as <a href="${CALCULATOR_URL}" target="_blank" rel="noopener">AD2L's calculator</a>: 0 or lower fits. It uses today's ranks, so a team that has climbed since sign-ups can read above its league. Admins also count alt accounts and have the final say.</p>`;
 
     // The team's division follows the answer until its maker picks one.
     const sel = form.elements.div;
     if (sel) {
-      if (!div) sel.value = low.key ?? (ALL_DIVS.includes(src.key) ? src.key : ALL_DIVS[0]);
-      $(".tb-divnote").textContent = ["high", "cap"].includes(low.fits[sel.value]?.state) ? `These players are too high for ${DIVISIONS[sel.value].short}. You can still save the team for scrims.`
+      if (!div) sel.value = lowDiv ?? (ALL_DIVS.includes(src.key) ? src.key : ALL_DIVS[0]);
+      $(".tb-divnote").textContent = low.counted && LEAGUES.filter((l) => l.div === sel.value).every((l) => ["high", "cap"].includes(low.fits[l.key]?.state)) ? `These players are too high for ${DIVISIONS[sel.value].short}. You can still save the team for scrims.`
         : "Sets which scrims you can answer. Can't be changed later.";
     }
     $(".tb-join").hidden = me == null || onTeam(me);
