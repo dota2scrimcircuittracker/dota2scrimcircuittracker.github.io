@@ -38,7 +38,7 @@ function infoHtml(cup, past) {
     <button type="button" class="cup-info-close" data-info-close aria-label="Close">✕</button>
     <h3>How it works and what you win</h3>
     <div class="cup-how">
-      <section><h4>1. Enter</h4><p>Up to ${cup.maxEntries} of your saved cards, each as <b>Artistic</b> or <b>Funny</b>. Entries close <b>${esc(when(cup.votingAt))}</b>.</p></section>
+      <section><h4>1. Enter</h4><p>Up to ${cup.maxEntries} of your saved cards, each as <b>Artistic</b> or <b>Funny</b>. Entries close <b>${esc(when(cup.votingAt))}</b>${cup.delayedDays ? ` (pushed back ${cup.delayedDays} days)` : ''}.</p></section>
       <section><h4>2. Vote</h4><p>Up to five cards at a time: <b>2 votes</b> to one, <b>1 vote</b> to another. The top 2 move on, the rest drop to the losers bracket. There, only the top card moves on.</p></section>
       <section><h4>3. Win, in each bracket</h4><ul class="cup-prizes"><li><b data-rarity="legendary">1st</b> Legendary pack</li><li><b data-rarity="epic">2nd</b> Epic pack</li><li><b data-rarity="rare">3rd</b> Rare pack</li></ul><p><b class="cup-arcana">All three</b> become Arcana cards in ${esc(cup.packs ?? 'the next mini')} packs and design a new signature, border or finish.</p></section>
     </div>
