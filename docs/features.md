@@ -1066,8 +1066,8 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   mode, as Customize's do, `lib/perf-mode.js` liftPerf): a card-design contest for player
   packs in the next mini, with two lanes in a sub-tab switcher: **Artistic** (craft and taste) and
   **Funny** (the best joke), each its own bracket so a meme card never beats a carefully made one.
-  **Arcana Cup 2** is for Season 49: entries close midnight ET as 2027 starts (Fri Jan 1), round 1 runs to midnight ET Sun Jan 3, then a
-  round a day (28 cards, cup 1's biggest lane, would finish Fri Jan 8). Cup 1 (Oct-Nov 2026) was for the Winter
+  **Arcana Cup 2** is for Season 49: entries close midnight ET as Wed Jan 6 2027 starts (pushed back 5 days from Jan 1), round 1 runs to midnight ET Fri Jan 8, then a
+  round a day (28 cards, cup 1's biggest lane, would finish Wed Jan 13). Cup 1 (Oct-Nov 2026) was for the Winter
   Mini: its results stay linked in the info bubble ("Last cup"), its podium is still the Arcana cards in packs
   (`ARCANA_CUP_ID`), and the S48 review shows it.
   **Up to five cards at a time** (cup 2 on, `format: 'groups'`, `lib/cup-groups.js`): cards meet in groups of up to five,
@@ -1119,10 +1119,10 @@ play the whole Heroic/Aegis game. Predict's "Your name" bar hides on this tab (F
   removes one with a Remove button (any time, either lane). Before voting the entry is deleted; during
   voting it stays in the bracket as a forfeit (its match is settled at once and the opponent moves
   on) and never wins a prize. Each removal is a strike against its owner; at 3 they can't enter any
-  more (withdrawing your own entry is not a strike). **Launch notice** (`lib/cup-notice.js`): until entries
-  close, every visitor gets a one-time card on launch (after the tour invite, never over it) with the days
-  left and an "Enter the Cup" button; either button dismisses it for good (`cup-notice-<id>`). Every player with a collection also gets one
-  notification when a cup opens (`cupOpening`, sent once: `cup:<id>:opening-sent`), which replaces that card. Rules `lib/arcana-cup.js` (dates in `CUP`,
+  more (withdrawing your own entry is not a strike). **Entry notice** (`lib/cup-notice.js`): until entries
+  close, every visitor who hasn't entered a card gets a card on each visit (after the tour invite, never over it) with the days
+  left and an "Enter the Cup" button; either button dismisses it for that visit (`cup-notice-<id>` in sessionStorage). Every player with a collection also gets one
+  notification when a cup opens (`cupOpening`, sent once: `cup:<id>:opening-sent`) and one if it is pushed back (`delayedDays`), which replaces that card for the visit. Rules `lib/arcana-cup.js` (dates in `CUP`,
   lanes in `CATEGORIES`), page `parts/arcana-cup.js`, data in the collection Worker
   (`cup:<id>:<lane>:*`, `cup:<id>:entry:*`, `cup:<id>:strikes:*`). Test cup on localhost:
   `?cupPractice=1#/gallery/cup` (`parts/arcana-cup-practice.js`) plays both lanes in the browser, entry phase to
