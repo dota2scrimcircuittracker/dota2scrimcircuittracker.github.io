@@ -111,6 +111,10 @@ export async function galleryCards() {
 export async function cupView(id=null) {
   const r=await fetch(`${COLLECTION_API}/cup${id==null?'':`?id=${id}`}`);if(!r.ok)throw new Error('The Arcana Cup is unavailable. Try again shortly.');return r.json();
 }
+// Whether the signed-in player has a card in the current cup; false when signed out.
+export async function enteredCup() {
+  return await steamAccount()!=null&&(await collectionAction('cup-mine')).entries.length>0;
+}
 // The Feed (lib/feed.js): a page of posts older than before (ms), or the single post.
 export async function feedPosts({before=null,post=null,account=null,type=[],exclude=[],sort='new',range='all',offset=0,from=null}={}) {
   const params=new URLSearchParams({...(from?{from:from.join(',')}:{}),...(before?{before}:{}),...(account!=null?{account}:{}),...(type.length?{type:[].concat(type).join(',')}:{}),...(exclude.length?{exclude:[].concat(exclude).join(',')}:{}),...(sort!=='new'?{sort}:{}),...(sort==='top'&&range!=='all'?{range}:{}),...(offset?{offset}:{})}).toString();

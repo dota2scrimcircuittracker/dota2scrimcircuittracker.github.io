@@ -13,16 +13,18 @@ import { seedGroups, groupLateSeats, groupRounds, cleanBallot, ballotCounts, dec
 // UTC. Entries close and round 1 opens at votingAt; entries are open from the moment a cup ships.
 //   season: the season whose review shows its results (lib/divisions.js SEASON.name)
 //   packs: what its Arcana player cards are for
+//   delayedDays: how far its start was pushed back once entries were open; every player is told
+//     (lib/cup-notice.js delayText). Raise it along with votingAt.
 //   format: 'groups' = up to five cards at a time, a 2-vote and a 1-vote each, ending in a 1v1 final
 //     (lib/cup-groups.js). None = cup 1's two cards at a time, kept for its results.
 // Cup 1: midnight ET Sat Oct 31 2026 (EDT, so 04:00 UTC Nov 1), extended a day from Fri Oct 30.
-// Cup 2: midnight ET as 2027 starts (EST, so 05:00 UTC Jan 1). Rounds turn over at midnight ET.
+// Cup 2: midnight ET as Wed Jan 6 2027 starts (EST, so 05:00 UTC), pushed back 5 days from Jan 1. Rounds turn over at midnight ET.
 // Three entries a player, two at most in one category: 2+1 either way. Round 1 runs 48 hours
 // (firstRoundMs), every later round 24; last-minute entries are taken until round 1 closes.
 const LIMITS = { firstRoundMs: 48 * 36e5, roundMs: 24 * 36e5, maxEntries: 3, maxPerCategory: 2 };
 export const CUPS = Object.freeze([
   Object.freeze({ id: 1, name: 'Arcana Cup', season: 'S48', packs: 'the Winter Mini 2026', votingAt: Date.UTC(2026, 10, 1, 4), ...LIMITS }),
-  Object.freeze({ id: 2, name: 'Arcana Cup 2', season: 'S49', packs: 'Season 49', format: 'groups', votingAt: Date.UTC(2027, 0, 1, 5), ...LIMITS }),
+  Object.freeze({ id: 2, name: 'Arcana Cup 2', season: 'S49', packs: 'Season 49', format: 'groups', votingAt: Date.UTC(2027, 0, 6, 5), delayedDays: 5, ...LIMITS }),
 ]);
 export const CUP = CUPS.at(-1);
 // The cup whose podium is the Arcana player cards in packs now: cup 1's, for the Winter Mini. Move it

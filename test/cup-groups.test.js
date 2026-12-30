@@ -213,9 +213,9 @@ test('vault: opening a cup tells every player once, and not after voting starts'
     const rows=new Map(),storage={get:async k=>structuredClone(rows.get(k)),put:async(k,v)=>rows.set(k,structuredClone(v)),delete:async k=>rows.delete(k),list:async({prefix})=>new Map([...rows].filter(([k])=>k.startsWith(prefix)).map(([k,v])=>[k,structuredClone(v)]))};storage.transaction=fn=>fn(storage);
     rows.set('user:801',{coins:5,notices:[{kind:'cup',text:'old round',at:1},{kind:'reply',text:'hi',at:2}]});rows.set('user:802',{coins:7});
     const vault=new CosmeticsVault({storage});vault.cupConfig={...cup,id:2,name:'Arcana Cup 2',packs:'Season 49'};vault.clock=()=>at;
-    return {rows,ask:()=>vault.fetch(new Request('https://vault/cup'))};
+    return {rows,vault,ask:()=>vault.fetch(new Request('https://vault/cup'))};
   };
-  const {rows,ask}=build(500);
+  const {rows,vault,ask}=build(500);
   await ask();
   const told=rows.get('user:801').notices;
   assert.deepEqual(told.map(x=>x.kind),['reply','cup']);assert.equal(rows.get('user:801').coins,5);
@@ -223,6 +223,10 @@ test('vault: opening a cup tells every player once, and not after voting starts'
   assert.equal(rows.get('user:802').notices.length,1);
   rows.set('user:802',{coins:7,notices:[]});await ask();
   assert.equal(rows.get('user:802').notices.length,0);
+  // Pushed back while entries are open: everyone hears the new date, once.
+  vault.cupConfig={...vault.cupConfig,votingAt:2000,delayedDays:5};await ask();await ask();
+  const moved=rows.get('user:802').notices;
+  assert.equal(moved.length,1);assert.deepEqual([moved[0].opens,moved[0].closesAt],[2,2000]);assert.match(moved[0].text,/^Arcana Cup 2 is pushed back 5 days\./);
   const late=build(1000);await late.ask();
   assert.equal(late.rows.get('user:802').notices,undefined);
 });

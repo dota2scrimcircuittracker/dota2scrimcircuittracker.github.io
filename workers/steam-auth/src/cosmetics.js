@@ -1,6 +1,6 @@
 import { grantLogin, applyPackGrants, rollPack, recycleCards, ARCANA_PACK, openArcanaUpgrade, saveCardDesign, setCardPreferences, setCardName, setCardOrder, CARD_SLOTS, slotCount, cardAppearance, cardDesignState, setNickname, shownNickname, setProfileBackground, setWrappedPin } from '../../../public/lib/cosmetics-engine.js';
 import { designKey, castVote, tally, RATINGS, isPlainDesign } from '../../../public/lib/card-ratings.js';
-import { openingText } from '../../../public/lib/cup-notice.js';
+import { openingText, delayText } from '../../../public/lib/cup-notice.js';
 import { statsFor } from '../../../public/lib/card-bonus.js';
 import { PACK_CARDS_MAX, beforeLock, tiebreakOpen, WINTER } from '../../../public/lib/winter.js';
 import { assignSlots, selfDecides } from '../../../public/lib/player-cards.js';
@@ -378,13 +378,15 @@ export class CosmeticsVault {
     return out;
   }
   // Entries are open: everyone with a collection hears about it, once a cup, the first time anything
-  // asks for the cup after the Worker that opens it is deployed.
+  // asks for the cup after the Worker that opens it is deployed. A cup pushed back while entries are
+  // open (delayedDays) tells everyone the new date the same way, once a date.
   async cupOpening(txn,now,cup) {
     if(cup.format!=='groups'||now>=cup.votingAt)return;
-    const done=`cup:${cup.id}:opening-sent`;
-    if(await txn.get(done))return;
-    await txn.put(done,now);
-    const notice={kind:'cup',opens:cup.id,step:null,closesAt:cup.votingAt,from:ADMIN_ACCOUNT,fromName:'Fav',text:openingText(cup),at:now};
+    const done=`cup:${cup.id}:opening-sent`,opened=await txn.get(done),delayed=cup.delayedDays?`cup:${cup.id}:delay-sent:${cup.votingAt}`:null;
+    if(opened&&(!delayed||await txn.get(delayed)))return;
+    if(!opened)await txn.put(done,now);
+    if(delayed)await txn.put(delayed,now);
+    const notice={kind:'cup',opens:cup.id,step:null,closesAt:cup.votingAt,from:ADMIN_ACCOUNT,fromName:'Fav',text:opened?delayText(cup):openingText(cup),at:now};
     for(const [k,state] of await txn.list({prefix:'user:',limit:5000})) {
       await txn.put(k,pushNotice({...state,notices:(state.notices??[]).filter(x=>x.kind!=='cup')},notice));cupTouched(txn,k);
     }

@@ -990,9 +990,10 @@ import("./lib/tour.js").then((m) => m.initTour({
     window.dispatchEvent(new HashChangeEvent("hashchange"));
   },
 })).catch((e) => console.warn("tour unavailable", e));
-// Arcana Cup: a one-time notice to enter a card design while entries are open.
+// Arcana Cup: a notice on every visit to enter a card design, while entries are open and you haven't.
 import("./lib/cup-notice.js").then((m) => m.initCupNotice({
   here,
+  entered: () => import("./lib/cosmetics.js").then((c) => c.enteredCup()),
   go: (h) => { history.pushState(null, "", addressOf(h)); window.dispatchEvent(new HashChangeEvent("hashchange")); },
 })).catch((e) => console.warn("cup notice unavailable", e));
 // Free agents: a card asking them to set or update their status on their profile.
