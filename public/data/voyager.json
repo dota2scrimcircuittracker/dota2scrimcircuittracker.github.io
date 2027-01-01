@@ -2,7 +2,7 @@
  "season": "S48 Voyager League - Amateur Dota 2 League",
  "playon_season_id": 671,
  "league_id": 20077,
- "updated": "2027-01-01T10:15:38.731Z",
+ "updated": "2027-01-01T12:23:58.501Z",
  "teams": [
   {
    "id": 14530,
@@ -64847,6 +64847,13 @@
    1
   ],
   "188978071": [
+   1798797971,
+   "Silencer",
+   1,
+   6,
+   11,
+   34,
+   1,
    1798792680,
    "Naga Siren",
    1,

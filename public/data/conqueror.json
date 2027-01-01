@@ -2,7 +2,7 @@
  "season": "S48 Conqueror League - Amateur Dota 2 League",
  "playon_season_id": 674,
  "league_id": 20077,
- "updated": "2027-01-01T10:25:41.035Z",
+ "updated": "2027-01-01T12:29:23.516Z",
  "teams": [
   {
    "id": 15009,
@@ -124228,13 +124228,6 @@
    15,
    13,
    15,
-   1,
-   1796212706,
-   "Rubick",
-   0,
-   2,
-   10,
-   11,
    1
   ]
  }

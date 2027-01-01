@@ -2,7 +2,7 @@
  "season": "S48 Challenger League - Amateur Dota 2 League",
  "playon_season_id": 672,
  "league_id": 20077,
- "updated": "2027-01-01T10:19:01.475Z",
+ "updated": "2027-01-01T12:25:46.108Z",
  "teams": [
   {
    "id": 14764,
@@ -84329,6 +84329,13 @@
    1
   ],
   "32858408": [
+   1798795486,
+   "Faceless Void",
+   0,
+   5,
+   9,
+   23,
+   1,
    1798351716,
    "Nature's Prophet",
    1,
@@ -87010,6 +87017,13 @@
    1
   ],
   "87858096": [
+   1798798481,
+   "Faceless Void",
+   1,
+   21,
+   1,
+   17,
+   1,
    1798794106,
    "Sven",
    0,
